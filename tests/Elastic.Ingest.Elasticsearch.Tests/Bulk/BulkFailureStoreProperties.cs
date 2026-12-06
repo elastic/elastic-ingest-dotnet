@@ -18,8 +18,8 @@ namespace Elastic.Ingest.Elasticsearch.Tests.Bulk;
 /// </summary>
 public class BulkFailureStoreProperties
 {
-	private static readonly Gen<string> Stores = Gen.OneOfConst<string>(null, null, "used", "failed", "not_enabled", "something_new", "USED", "");
-	private static readonly Gen<int> Statuses = Gen.OneOfConst(200, 201, 400, 409, 500);
+	private static readonly Gen<string> Stores = Gen.OneOf<string>(null, null, "used", "failed", "not_enabled", "something_new", "USED", "");
+	private static readonly Gen<int> Statuses = Gen.OneOf(200, 201, 400, 409, 500);
 
 	/// <summary>The status the documentation gives each value the server can send.</summary>
 	private static BulkFailureStoreStatus Expected(string store) => store switch
