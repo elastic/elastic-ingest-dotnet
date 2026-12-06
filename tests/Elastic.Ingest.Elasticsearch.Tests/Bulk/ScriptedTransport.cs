@@ -24,6 +24,14 @@ public record ScriptedResponse(int HttpStatus, int[] ItemStatuses = null, Except
 
 	public ScriptedResponse After(TimeSpan delay) => this with { Delay = delay };
 
+	/// <summary>
+	/// The failure_store value the server reports per item, null for an item it has nothing to say about. Like the server, the scripted
+	/// transport only writes it when the request asked for it with <c>items.*.failure_store</c> in its filter_path.
+	/// </summary>
+	public string[] FailureStores { get; init; }
+
+	public ScriptedResponse WithFailureStores(params string[] stores) => this with { FailureStores = stores };
+
 	public static ScriptedResponse Raw(string body, int http = 200) => new(http, null, null, body);
 	public static ScriptedResponse WithoutErrorsFlag(params int[] statuses) => new(200, statuses, null, null, false);
 	public static ScriptedResponse Items(params int[] statuses) => new(200, statuses);
@@ -157,7 +165,7 @@ public sealed class ScriptedTransport
 				await Task.Yield();
 
 				var body = response.RawBody is not null ? Encoding.UTF8.GetBytes(response.RawBody)
-					: response.ItemStatuses is null ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(BuildBody(response.ItemStatuses, response.IncludeErrorsFlag, captured, attempt));
+					: response.ItemStatuses is null ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(BuildBody(response.ItemStatuses, response.IncludeErrorsFlag, captured, attempt, response.FailureStores));
 				return await _inner.BuildResponseAsync<TResponse>(endpoint, boundConfiguration, postData, cancellationToken, body, response.HttpStatus, "application/json").ConfigureAwait(false);
 			}
 			finally { Interlocked.Decrement(ref owner._inflight); }
@@ -168,10 +176,11 @@ public sealed class ScriptedTransport
 		/// reports _id (echoing an explicit id, otherwise generated as "gen-{attempt}-{position}") and _index
 		/// (the action's index or the path target, resolved to "{name}-000001" for require_alias actions).
 		/// </summary>
-		private static string BuildBody(int[] statuses, bool includeErrorsFlag, CapturedRequest request, int attempt)
+		private static string BuildBody(int[] statuses, bool includeErrorsFlag, CapturedRequest request, int attempt, string[] failureStores)
 		{
 			var wantId = request.PathAndQuery.Contains("items.*._id", StringComparison.Ordinal);
 			var wantIndex = request.PathAndQuery.Contains("items.*._index", StringComparison.Ordinal);
+			var wantFailureStore = request.PathAndQuery.Contains("items.*.failure_store", StringComparison.Ordinal);
 			var actions = wantId || wantIndex ? ParseActions(request) : System.Array.Empty<(string Id, string Index, bool Alias)>();
 			var target = request.Path.EndsWith("/_bulk", StringComparison.Ordinal) ? request.Path[..^"/_bulk".Length] : null;
 
@@ -196,6 +205,8 @@ public sealed class ScriptedTransport
 					if (wantId) sb.Append("\"_id\":").Append(System.Text.Json.JsonSerializer.Serialize(id ?? $"gen-{attempt}-{i}")).Append(',');
 				}
 				sb.Append("\"status\":").Append(s);
+				if (wantFailureStore && failureStores is not null && i < failureStores.Length && failureStores[i] is { } store)
+					sb.Append(",\"failure_store\":").Append(System.Text.Json.JsonSerializer.Serialize(store));
 				if (s is < 200 or > 299)
 					sb.Append(",\"error\":{\"type\":\"t").Append(s).Append("\",\"reason\":\"r").Append(s).Append("\"}");
 				sb.Append("}}");

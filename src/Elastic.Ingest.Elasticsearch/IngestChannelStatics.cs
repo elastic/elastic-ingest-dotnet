@@ -55,7 +55,52 @@ internal static class IngestChannelStatics
 			extra += ",items.*._id";
 		if ((track & Track.Index) != 0 && !bulkPathAndQuery.Contains("items.*._index", System.StringComparison.Ordinal))
 			extra += ",items.*._index";
+		if ((track & Track.FailureStore) != 0 && !bulkPathAndQuery.Contains("items.*.failure_store", System.StringComparison.Ordinal))
+			extra += ",items.*.failure_store";
 		return extra.Length == 0 ? bulkPathAndQuery : bulkPathAndQuery.Replace(DefaultBulkFilterPath, DefaultBulkFilterPath + extra);
+	}
+
+	/// <summary>
+	/// Appends the <c>pipeline</c>, <c>require_data_stream</c> and <c>include_source_on_error</c> parameters, in that order, to a bulk url.
+	/// A parameter that is not set is not sent, so with none set the url is returned as it is. The pipeline id is escaped.
+	/// </summary>
+	public static string WithBulkParameters(string bulkPathAndQuery, string? pipeline, bool requireDataStream, bool? includeSourceOnError)
+	{
+		if (pipeline is null && !requireDataStream && includeSourceOnError is null)
+			return bulkPathAndQuery;
+
+		var url = new System.Text.StringBuilder(bulkPathAndQuery, bulkPathAndQuery.Length + 64);
+		var separator = HasQuery(bulkPathAndQuery) ? '&' : '?';
+		if (pipeline is not null)
+		{
+			url.Append(separator).Append("pipeline=").Append(System.Uri.EscapeDataString(pipeline));
+			separator = '&';
+		}
+		if (requireDataStream)
+		{
+			url.Append(separator).Append("require_data_stream=true");
+			separator = '&';
+		}
+		if (includeSourceOnError is { } include)
+			url.Append(separator).Append("include_source_on_error=").Append(include ? "true" : "false");
+		return url.ToString();
+	}
+
+	// a loop: string.Contains(char) does not exist on netstandard2.0, and the analyzers ask for it on the newer targets
+	private static bool HasQuery(string url)
+	{
+		foreach (var c in url)
+			if (c == '?')
+				return true;
+		return false;
+	}
+
+	/// <summary>Throws when a pipeline id is set but empty or whitespace, which would send <c>pipeline=</c> and fail every request.</summary>
+	public static string? ValidatePipeline(string? pipeline, string paramName)
+	{
+		if (pipeline is not null && string.IsNullOrWhiteSpace(pipeline))
+			throw new System.ArgumentException("A pipeline id must not be empty or whitespace. Use null to send no pipeline.", paramName);
+		return pipeline;
 	}
 
 	public static readonly HashSet<int> RetryStatusCodes =

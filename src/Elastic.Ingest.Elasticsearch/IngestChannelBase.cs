@@ -60,7 +60,12 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : Tr
 
 	// BulkPathAndQuery can change at runtime (catalog channels switch index), so the identity variant is derived per export
 	private string EffectiveBulkPathAndQuery =>
-		Options.ReturnItemIdentity == Track.None ? BulkPathAndQuery : WithItemIdentity(BulkPathAndQuery, Options.ReturnItemIdentity);
+		WithBulkParameters(
+			Options.ReturnItemIdentity == Track.None ? BulkPathAndQuery : WithItemIdentity(BulkPathAndQuery, Options.ReturnItemIdentity),
+			Options.Pipeline,
+			Options.RequireDataStream,
+			Options.IncludeSourceOnError
+		);
 
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}.RetryAllItems"/>
 	protected override bool RetryAllItems(BulkResponse response) => response.ApiCallDetails.HttpStatusCode == 429;
