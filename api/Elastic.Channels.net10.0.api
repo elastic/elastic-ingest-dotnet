@@ -16,6 +16,7 @@ namespace Elastic.Channels
     BufferOptions()
     BoundedChannelFullMode BoundedChannelFullMode { get; set; }
     Func<int, TimeSpan> ExportBackoffPeriod { get; set; }
+    int ExportGuaranteedSlots { get; set; }
     int? ExportMaxConcurrency { get; set; }
     int ExportMaxRetries { get; set; }
     Func<Exception, bool> ExportRetryOnException { get; set; }
@@ -23,6 +24,7 @@ namespace Elastic.Channels
     long? OutboundBufferMaxBytes { get; set; }
     TimeSpan OutboundBufferMaxLifetime { get; set; }
     int OutboundBufferMaxSize { get; set; }
+    ExportConcurrencyLimiter? SharedExportLimiter { get; set; }
     TimeProvider TimeProvider { get; set; }
     CountdownEvent? WaitHandle { get; set; }
 
@@ -79,6 +81,21 @@ namespace Elastic.Channels
     Action? PublishToInboundChannelFailureCallback { get; set; }
     Action? PublishToOutboundChannelCallback { get; set; }
     Action? PublishToOutboundChannelFailureCallback { get; set; }
+
+  sealed class ExportConcurrencyLimiter
+    ExportConcurrencyLimiter(int total)
+    int Held { get; }
+    int Total { get; }
+    int Waiting { get; }
+    ExportConcurrencyLimiter.Registration Register(int guaranteed)
+    sealed class Lease : IDisposable
+      void Dispose()
+    sealed class Registration : IDisposable
+      int Guaranteed { get; }
+      int HeldSlots { get; }
+      ValueTask<ExportConcurrencyLimiter.Lease> AcquireAsync(CancellationToken ctx = default)
+      void Dispose()
+      ExportConcurrencyLimiter.Lease? TryAcquire()
 
   interface IBufferedChannel<in TEvent> : IDisposable
     IChannelDiagnosticsListener? DiagnosticsListener { get; }
