@@ -20,7 +20,7 @@ namespace Elastic.Ingest.Elasticsearch.Tests.Bulk;
 /// </summary>
 public class OrchestratorDrainTests
 {
-	private static ElasticsearchTypeContext Context(string writeTarget, string readAlias, string pattern) =>
+	internal static ElasticsearchTypeContext Context(string writeTarget, string readAlias, string pattern) =>
 		new(
 			() => "{}", () => "{}", () => "{}", "test-hash", "settings-hash", "mappings-hash",
 			new IndexStrategy { WriteTarget = writeTarget, DatePattern = "yyyy.MM.dd.HHmmss" },
@@ -34,7 +34,7 @@ public class OrchestratorDrainTests
 			BatchIndexDateFieldName: "batch_index_date",
 			LastUpdatedFieldName: "last_updated");
 
-	private static ScriptedResponse Answer(CapturedRequest r, Func<CapturedRequest, bool> slow) =>
+	internal static ScriptedResponse Answer(CapturedRequest r, Func<CapturedRequest, bool> slow) =>
 		r.Path.EndsWith("_bulk", StringComparison.Ordinal)
 			? ScriptedResponse.Items(Enumerable.Repeat(201, ScriptedTransport.CountOperations(r)).ToArray()).After(slow(r) ? BulkAnswerTime : TimeSpan.Zero)
 			: r.Path.Contains("_tasks", StringComparison.Ordinal) ? ScriptedResponse.Raw("{\"completed\":true}")
@@ -42,19 +42,19 @@ public class OrchestratorDrainTests
 			: ScriptedResponse.Raw("{}");
 
 	// a slow bulk request answers after this long on the fake clock, the drain gives up long before that
-	private static readonly TimeSpan BulkAnswerTime = TimeSpan.FromSeconds(10);
-	private static readonly TimeSpan DrainBudget = TimeSpan.FromSeconds(2);
+	internal static readonly TimeSpan BulkAnswerTime = TimeSpan.FromSeconds(10);
+	internal static readonly TimeSpan DrainBudget = TimeSpan.FromSeconds(2);
 
 	// every bulk request takes a while to answer, everything else is answered at once
-	private static ScriptedTransport SlowBulk(TimeProvider time) => new((_, r) => Answer(r, _ => true), time);
+	internal static ScriptedTransport SlowBulk(TimeProvider time) => new((_, r) => Answer(r, _ => true), time);
 
 	// only the bulk requests for the secondary index take a while to answer
-	private static ScriptedTransport SlowSecondaryBulk(TimeProvider time) =>
+	internal static ScriptedTransport SlowSecondaryBulk(TimeProvider time) =>
 		new((_, r) => Answer(r, x => x.Path.Contains("secondary-docs", StringComparison.Ordinal)), time);
 
 	// Runs CompleteAsync and moves the fake clock while a slow bulk request waits to answer: nothing before that point may use up the
 	// drain budget, or the test would pass without the drain ever being asked to wait for the slow request.
-	private static async Task<bool> CompleteWhenSlowBulkIsInFlight(Func<TimeSpan, Task<bool>> complete, ScriptedTransport t, FakeTimeProvider time)
+	internal static async Task<bool> CompleteWhenSlowBulkIsInFlight(Func<TimeSpan, Task<bool>> complete, ScriptedTransport t, FakeTimeProvider time)
 	{
 		var completion = complete(DrainBudget);
 		for (var i = 0; !completion.IsCompleted; i++)
@@ -70,18 +70,10 @@ public class OrchestratorDrainTests
 		return completed;
 	}
 
-	private static bool ChangesTheCluster(CapturedRequest r) =>
+	internal static bool ChangesTheCluster(CapturedRequest r) =>
 		r.Path.Contains("_delete_by_query", StringComparison.Ordinal)
 		|| r.Path.Contains("_reindex", StringComparison.Ordinal)
 		|| r.Path.Contains("_aliases", StringComparison.Ordinal);
-
-	// only the bulk requests for the secondary index take a while to answer
-	private static ScriptedTransport SlowSecondaryBulk() => new((_, r) => r.Path.EndsWith("_bulk", StringComparison.Ordinal)
-		? ScriptedResponse.Items(Enumerable.Repeat(201, ScriptedTransport.CountOperations(r)).ToArray())
-			.After(r.Path.Contains("secondary-docs", StringComparison.Ordinal) ? TimeSpan.FromSeconds(3) : TimeSpan.Zero)
-		: r.Path.Contains("_tasks", StringComparison.Ordinal) ? ScriptedResponse.Raw("{\"completed\":true}")
-		: r.Path.Contains("_delete_by_query", StringComparison.Ordinal) || r.Path.Contains("_reindex", StringComparison.Ordinal) ? ScriptedResponse.Raw("{\"task\":\"n:1\"}")
-		: ScriptedResponse.Raw("{}"));
 
 	[Test]
 	public async Task IncrementalCompleteChangesNothingWhenTheDrainDidNotFinish()
