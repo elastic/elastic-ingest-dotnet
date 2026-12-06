@@ -301,7 +301,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// </summary>
 	/// <param name="maxWait">
 	/// The longest to wait. When not given, an estimate from <see cref="DrainRequestTimeout"/> and the number of exports still
-	/// to run, so an export that never finishes does not hold the caller forever.
+	/// to run, plus the backoff the retries of those exports wait, so an export that never finishes does not hold the caller forever.
 	/// </param>
 	/// <param name="ctx">Cancels the wait with an <see cref="OperationCanceledException"/>.</param>
 	/// <returns><c>true</c> when the channel drained, <c>false</c> when <paramref name="maxWait"/> passed, or the channel was disposed, first.</returns>
@@ -324,8 +324,15 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 
 	private TimeSpan ExpectedDrainTime()
 	{
-		var exportsToRun = (long)Math.Ceiling(Math.Max(0, Interlocked.Read(ref _pendingItems)) / (double)BatchExportSize) + MaxConcurrency;
-		return TimeSpan.FromTicks(DrainRequestTimeout.Ticks * exportsToRun);
+		var batches = (long)Math.Ceiling(Math.Max(0, Interlocked.Read(ref _pendingItems)) / (double)BatchExportSize);
+		var exportsToRun = batches + MaxConcurrency;
+		// a batch whose items are retried sleeps its backoff before every new attempt, in its export slot: the batches that run
+		// together wait together, so the waits add up per round of exports and not per batch
+		var backoff = 0L;
+		for (var i = 0; i < Options.BufferOptions.ExportMaxRetries; i++)
+			backoff += Options.BufferOptions.ExportBackoffPeriod(i).Ticks;
+		var rounds = Math.Max(1, (batches + MaxConcurrency - 1) / MaxConcurrency);
+		return TimeSpan.FromTicks(DrainRequestTimeout.Ticks * exportsToRun + backoff * rounds);
 	}
 
 #pragma warning restore VSTHRD003

@@ -14,7 +14,7 @@ The channels were rebuilt around explicit states, and the defects that came out 
 options.BufferOptions.ExportRetryOnException = e => e is TimeoutException;
 ```
 
-**`WaitForDrainAsync` answers `true` only when nothing is left.** It used to return `true` while batches still waited behind a running export. It is also truly asynchronous now: it used to block the calling thread for up to the wait before returning its task. Without a `maxWait` the limit is `DrainRequestTimeout` times the exports still to run.
+**`WaitForDrainAsync` answers `true` only when nothing is left.** It used to return `true` while batches still waited behind a running export. It is also truly asynchronous now: it used to block the calling thread for up to the wait before returning its task. Without a `maxWait` the limit is `DrainRequestTimeout` times the exports still to run, plus the `ExportBackoffPeriod` of the retries they may wait for.
 
 **A whole request answered with 429 is retried.** The channel used to drop the batch. When a page is split by `OutboundBufferMaxBytes`, only the sub-batch that failed is retried or rejected, and the results of the others stay with their documents. A sub-batch that got no answer at all is reported as rejected, not retried.
 
