@@ -3,3 +3,4 @@ toc:
   - file: ilm-and-lifecycle.md
   - file: custom-strategies.md
   - file: serialization.md
+  - file: metrics.md
