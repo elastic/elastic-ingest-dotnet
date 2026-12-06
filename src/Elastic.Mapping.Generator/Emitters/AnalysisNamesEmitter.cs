@@ -104,11 +104,7 @@ internal static class AnalysisNamesEmitter
 		sb.AppendLine($"{indent}}}");
 	}
 
-	private static void EmitAnalyzersAccessorClass(
-		StringBuilder sb,
-		string indent,
-		ImmutableArray<AnalysisComponentModel> components
-	)
+	private static void EmitAnalyzersAccessorClass(StringBuilder sb, string indent, ImmutableArray<AnalysisComponentModel> components)
 	{
 		sb.AppendLine($"{indent}/// <summary>Analyzer accessor with built-in and custom analyzers.</summary>");
 		sb.AppendLine($"{indent}public sealed class AnalyzersAccessor : global::Elastic.Mapping.Analysis.AnalyzersAccessor");
@@ -123,11 +119,7 @@ internal static class AnalysisNamesEmitter
 		sb.AppendLine($"{indent}}}");
 	}
 
-	private static void EmitTokenizersAccessorClass(
-		StringBuilder sb,
-		string indent,
-		ImmutableArray<AnalysisComponentModel> components
-	)
+	private static void EmitTokenizersAccessorClass(StringBuilder sb, string indent, ImmutableArray<AnalysisComponentModel> components)
 	{
 		sb.AppendLine($"{indent}/// <summary>Tokenizer accessor with built-in and custom tokenizers.</summary>");
 		sb.AppendLine($"{indent}public sealed class TokenizersAccessor : global::Elastic.Mapping.Analysis.TokenizersAccessor");
@@ -142,11 +134,7 @@ internal static class AnalysisNamesEmitter
 		sb.AppendLine($"{indent}}}");
 	}
 
-	private static void EmitTokenFiltersAccessorClass(
-		StringBuilder sb,
-		string indent,
-		ImmutableArray<AnalysisComponentModel> components
-	)
+	private static void EmitTokenFiltersAccessorClass(StringBuilder sb, string indent, ImmutableArray<AnalysisComponentModel> components)
 	{
 		sb.AppendLine($"{indent}/// <summary>Token filter accessor with built-in and custom token filters.</summary>");
 		sb.AppendLine($"{indent}public sealed class TokenFiltersAccessor : global::Elastic.Mapping.Analysis.TokenFiltersAccessor");
@@ -161,11 +149,7 @@ internal static class AnalysisNamesEmitter
 		sb.AppendLine($"{indent}}}");
 	}
 
-	private static void EmitCharFiltersAccessorClass(
-		StringBuilder sb,
-		string indent,
-		ImmutableArray<AnalysisComponentModel> components
-	)
+	private static void EmitCharFiltersAccessorClass(StringBuilder sb, string indent, ImmutableArray<AnalysisComponentModel> components)
 	{
 		sb.AppendLine($"{indent}/// <summary>Char filter accessor with built-in and custom char filters.</summary>");
 		sb.AppendLine($"{indent}public sealed class CharFiltersAccessor : global::Elastic.Mapping.Analysis.CharFiltersAccessor");
@@ -180,11 +164,7 @@ internal static class AnalysisNamesEmitter
 		sb.AppendLine($"{indent}}}");
 	}
 
-	private static void EmitNormalizersAccessorClass(
-		StringBuilder sb,
-		string indent,
-		ImmutableArray<AnalysisComponentModel> components
-	)
+	private static void EmitNormalizersAccessorClass(StringBuilder sb, string indent, ImmutableArray<AnalysisComponentModel> components)
 	{
 		sb.AppendLine($"{indent}/// <summary>Normalizer accessor with custom normalizers.</summary>");
 		sb.AppendLine($"{indent}public sealed class NormalizersAccessor : global::Elastic.Mapping.Analysis.NormalizersAccessor");

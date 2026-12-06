@@ -43,12 +43,12 @@ public class BulkResponse : ElasticsearchResponse
 
 internal sealed class ResponseItemsConverter : JsonConverter<IReadOnlyCollection<BulkResponseItem>>
 {
-	public static readonly IReadOnlyCollection<BulkResponseItem> EmptyBulkItems =
-		new ReadOnlyCollection<BulkResponseItem>(new List<BulkResponseItem>());
+	public static readonly IReadOnlyCollection<BulkResponseItem> EmptyBulkItems = new ReadOnlyCollection<BulkResponseItem>(new List<BulkResponseItem>());
 
 	public override IReadOnlyCollection<BulkResponseItem> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
 	{
-		if (reader.TokenType != JsonTokenType.StartArray) return EmptyBulkItems;
+		if (reader.TokenType != JsonTokenType.StartArray)
+			return EmptyBulkItems;
 
 		var list = new List<BulkResponseItem>();
 		var depth = reader.CurrentDepth;

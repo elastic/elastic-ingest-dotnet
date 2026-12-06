@@ -32,12 +32,10 @@ public sealed class ServerReindex
 
 		if (options.Body == null)
 		{
-			_source = options.Source
-				?? (options.SourceContext != null ? options.SourceContext.ResolveWriteAlias() : null)
-				?? throw new InvalidOperationException("Either Source or SourceContext must be provided on ServerReindexOptions when Body is not set.");
-			_destination = options.Destination
-				?? (options.DestinationContext != null ? options.DestinationContext.ResolveWriteAlias() : null)
-				?? throw new InvalidOperationException("Either Destination or DestinationContext must be provided on ServerReindexOptions when Body is not set.");
+			_source = options.Source ?? (options.SourceContext != null ? options.SourceContext.ResolveWriteAlias() : null) ??
+				throw new InvalidOperationException("Either Source or SourceContext must be provided on ServerReindexOptions when Body is not set.");
+			_destination = options.Destination ?? (options.DestinationContext != null ? options.DestinationContext.ResolveWriteAlias() : null) ??
+				throw new InvalidOperationException("Either Destination or DestinationContext must be provided on ServerReindexOptions when Body is not set.");
 		}
 		else
 		{
@@ -69,7 +67,10 @@ public sealed class ServerReindex
 		ReindexProgress? last = null;
 		await foreach (var progress in MonitorAsync(ctx).ConfigureAwait(false))
 			last = progress;
-		return last ?? new ReindexProgress { IsCompleted = true };
+		return last ?? new ReindexProgress
+		{
+			IsCompleted = true
+		};
 	}
 
 	private async Task<string> StartReindexAsync(CancellationToken ctx)
@@ -77,18 +78,12 @@ public sealed class ServerReindex
 		var url = BuildUrl();
 		var body = BuildBody();
 
-		var response = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.POST, url, PostData.String(body), cancellationToken: ctx
-		).ConfigureAwait(false);
+		var response = await _transport.RequestAsync<JsonResponse>(HttpMethod.POST, url, PostData.String(body), cancellationToken: ctx).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
-			throw new Exception(
-				$"Failed to start _reindex: {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			throw new Exception($"Failed to start _reindex: {response}", response.ApiCallDetails.OriginalException);
 
-		return response.Get<string>("task")
-			?? throw new Exception("Reindex response did not contain a 'task' field.");
+		return response.Get<string>("task") ?? throw new Exception("Reindex response did not contain a 'task' field.");
 	}
 
 	private string BuildUrl()
@@ -185,7 +180,8 @@ public sealed class ServerReindex
 			var first = true;
 			foreach (var kvp in remote.Headers)
 			{
-				if (!first) sb.Append(',');
+				if (!first)
+					sb.Append(',');
 				sb.Append('"').Append(kvp.Key).Append(@""":""").Append(kvp.Value).Append('"');
 				first = false;
 			}
@@ -215,16 +211,10 @@ public sealed class ServerReindex
 	/// <c>true</c> for the <c>GET /_reindex/{id}</c> shape (9.5.0+);
 	/// <c>false</c> for the legacy <c>GET /_tasks/{id}</c> shape.
 	/// </param>
-	public static ReindexProgress ParseProgress(
-		string taskId, JsonResponse response, bool isReindexApi)
-	{
-		return isReindexApi
-			? ParseReindexApiProgress(taskId, response)
-			: ParseTaskApiProgress(taskId, response);
-	}
+	public static ReindexProgress ParseProgress(string taskId, JsonResponse response, bool isReindexApi) =>
+		isReindexApi ? ParseReindexApiProgress(taskId, response) : ParseTaskApiProgress(taskId, response);
 
-	internal static ReindexProgress ParseProgress(
-		string taskId, JsonResponse response, ReindexTaskMonitor.ApiShape shape) =>
+	internal static ReindexProgress ParseProgress(string taskId, JsonResponse response, ReindexTaskMonitor.ApiShape shape) =>
 		ParseProgress(taskId, response, shape == ReindexTaskMonitor.ApiShape.ReindexApi);
 
 	/// <summary>
@@ -242,9 +232,7 @@ public sealed class ServerReindex
 
 		var id = response.Get<string>("id") ?? taskId;
 		var startMillis = response.Get<long>("start_time_in_millis");
-		DateTimeOffset? startTime = startMillis > 0
-			? DateTimeOffset.FromUnixTimeMilliseconds(startMillis)
-			: null;
+		DateTimeOffset? startTime = startMillis > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(startMillis) : null;
 
 		return new ReindexProgress
 		{
@@ -277,13 +265,15 @@ public sealed class ServerReindex
 				continue;
 
 			var cause = obj["cause"];
-			list.Add(new ReindexFailure(
-				Index: obj["index"]?.GetValue<string>(),
-				Id: obj["id"]?.GetValue<string>(),
-				Status: obj["status"]?.GetValue<int>(),
-				CauseType: cause?["type"]?.GetValue<string>(),
-				CauseReason: cause?["reason"]?.GetValue<string>()
-			));
+			list.Add(
+				new ReindexFailure(
+					Index: obj["index"]?.GetValue<string>(),
+					Id: obj["id"]?.GetValue<string>(),
+					Status: obj["status"]?.GetValue<int>(),
+					CauseType: cause?["type"]?.GetValue<string>(),
+					CauseReason: cause?["reason"]?.GetValue<string>()
+				)
+			);
 		}
 		return list;
 	}

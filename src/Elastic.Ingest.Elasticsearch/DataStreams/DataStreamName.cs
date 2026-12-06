@@ -20,15 +20,30 @@ public record DataStreamName
 	/// <summary> User-configurable arbitrary grouping</summary>
 	public string Namespace { get; init; }
 
-	private static readonly char[] BadCharacters = { '\\', '/', '*', '?', '"', '<', '>', '|', ' ', ',', '#' };
+	private static readonly char[] BadCharacters = {
+		'\\',
+		'/',
+		'*',
+		'?',
+		'"',
+		'<',
+		'>',
+		'|',
+		' ',
+		',',
+		'#'
+	};
 	private static readonly string BadCharactersError = string.Join(", ", BadCharacters.Select(c => $"'{c}'").ToArray());
 
 	/// <inheritdoc cref="DataStreamName"/>
 	public DataStreamName(string type, string dataSet = "generic", string @namespace = "default")
 	{
-		if (string.IsNullOrEmpty(type)) throw new ArgumentException($"{nameof(type)} can not be null or empty", nameof(type));
-		if (string.IsNullOrEmpty(dataSet)) throw new ArgumentException($"{nameof(dataSet)} can not be null or empty", nameof(dataSet));
-		if (string.IsNullOrEmpty(@namespace)) throw new ArgumentException($"{nameof(@namespace)} can not be null or empty", nameof(@namespace));
+		if (string.IsNullOrEmpty(type))
+			throw new ArgumentException($"{nameof(type)} can not be null or empty", nameof(type));
+		if (string.IsNullOrEmpty(dataSet))
+			throw new ArgumentException($"{nameof(dataSet)} can not be null or empty", nameof(dataSet));
+		if (string.IsNullOrEmpty(@namespace))
+			throw new ArgumentException($"{nameof(@namespace)} can not be null or empty", nameof(@namespace));
 		if (type.IndexOfAny(BadCharacters) > 0)
 			throw new ArgumentException($"{nameof(type)} can not contain any of {BadCharactersError}", nameof(type));
 		if (dataSet.IndexOfAny(BadCharacters) > 0)
@@ -50,7 +65,8 @@ public record DataStreamName
 	/// <inheritdoc cref="object.ToString"/>>
 	public override string ToString()
 	{
-		if (_stringValue != null) return _stringValue;
+		if (_stringValue != null)
+			return _stringValue;
 
 		_stringValue = $"{Type}-{DataSet}-{Namespace}";
 		return _stringValue;

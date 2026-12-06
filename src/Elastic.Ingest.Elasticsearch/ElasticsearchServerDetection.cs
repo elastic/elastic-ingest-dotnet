@@ -15,36 +15,23 @@ internal static class ElasticsearchServerDetection
 	{
 		var rootInfo = transport.Request<JsonResponse>(HttpMethod.GET, "/");
 		if (rootInfo.ApiCallDetails.HttpStatusCode is not 200)
-			throw new Exception(
-				$"Failed to detect server: {rootInfo}",
-				rootInfo.ApiCallDetails.OriginalException
-			);
+			throw new Exception($"Failed to detect server: {rootInfo}", rootInfo.ApiCallDetails.OriginalException);
 		return rootInfo.Get<string>("version.build_flavor") == "serverless";
 	}
 
 	public static async Task<bool> IsServerlessAsync(ITransport transport, CancellationToken ctx = default)
 	{
-		var rootInfo = await transport.RequestAsync<JsonResponse>(HttpMethod.GET, "/", cancellationToken: ctx)
-			.ConfigureAwait(false);
+		var rootInfo = await transport.RequestAsync<JsonResponse>(HttpMethod.GET, "/", cancellationToken: ctx).ConfigureAwait(false);
 		if (rootInfo.ApiCallDetails.HttpStatusCode is not 200)
-			throw new Exception(
-				$"Failed to detect server: {rootInfo}",
-				rootInfo.ApiCallDetails.OriginalException
-			);
+			throw new Exception($"Failed to detect server: {rootInfo}", rootInfo.ApiCallDetails.OriginalException);
 		return rootInfo.Get<string>("version.build_flavor") == "serverless";
 	}
 
 	public static int GetShardCount(ITransport transport, string index)
 	{
-		var response = transport.Request<JsonResponse>(
-			HttpMethod.GET,
-			$"/{index}/_settings?filter_path=*.settings.index.number_of_shards"
-		);
+		var response = transport.Request<JsonResponse>(HttpMethod.GET, $"/{index}/_settings?filter_path=*.settings.index.number_of_shards");
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
-			throw new Exception(
-				$"Failed to get shard count for index '{index}': {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			throw new Exception($"Failed to get shard count for index '{index}': {response}", response.ApiCallDetails.OriginalException);
 		return ParseShardCount(response);
 	}
 
@@ -56,10 +43,7 @@ internal static class ElasticsearchServerDetection
 			cancellationToken: ctx
 		).ConfigureAwait(false);
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
-			throw new Exception(
-				$"Failed to get shard count for index '{index}': {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			throw new Exception($"Failed to get shard count for index '{index}': {response}", response.ApiCallDetails.OriginalException);
 		return ParseShardCount(response);
 	}
 

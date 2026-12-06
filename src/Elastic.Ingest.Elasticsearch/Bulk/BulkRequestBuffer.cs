@@ -38,7 +38,8 @@ internal sealed class BulkRequestBuffer : IDisposable
 	{
 		var writer = _cachedWriter;
 		_cachedWriter = null;
-		if (writer is null) return new Utf8JsonWriter(Body, WriterOptions);
+		if (writer is null)
+			return new Utf8JsonWriter(Body, WriterOptions);
 		writer.Reset(Body);
 		return writer;
 	}
@@ -97,6 +98,7 @@ internal sealed class BulkRequestBuffer : IDisposable
 		Body.Dispose();
 		var ends = _ends;
 		_ends = Array.Empty<int>();
-		if (ends.Length > 0) _intPool.Return(ends);
+		if (ends.Length > 0)
+			_intPool.Return(ends);
 	}
 }

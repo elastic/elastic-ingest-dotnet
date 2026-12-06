@@ -11,12 +11,20 @@ namespace Elastic.Ingest.Apm;
 
 internal static class ApmChannelStatics
 {
-	public static readonly byte[] LineFeed = [(byte)'\n'];
+	public static readonly byte[] LineFeed =
+	[
+		(byte)'\n'
+	];
 
-	public static readonly RequestConfiguration RequestConfig = new() { ContentType = "application/x-ndjson" };
+	public static readonly RequestConfiguration RequestConfig = new()
+	{
+		ContentType = "application/x-ndjson"
+	};
 
 	public static readonly JsonSerializerOptions SerializerOptions = new()
 	{
-		DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, MaxDepth = 64, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+		DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+		MaxDepth = 64,
+		Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
 	};
 }

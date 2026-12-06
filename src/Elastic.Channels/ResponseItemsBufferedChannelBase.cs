@@ -13,8 +13,7 @@ namespace Elastic.Channels;
 /// <summary>
 /// Channel options to <see cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}"/>
 /// </summary>
-public abstract class ResponseItemsChannelOptionsBase<TEvent, TResponse, TBulkResponseItem>
-	: ChannelOptionsBase<TEvent, TResponse>
+public abstract class ResponseItemsChannelOptionsBase<TEvent, TResponse, TBulkResponseItem> : ChannelOptionsBase<TEvent, TResponse>
 {
 	/// <summary> Subscribe to be notified of events that can not be stored in Elasticsearch</summary>
 	public Action<List<(TEvent, TBulkResponseItem)>>? ServerRejectionCallback { get; set; }
@@ -26,19 +25,18 @@ public abstract class ResponseItemsChannelOptionsBase<TEvent, TResponse, TBulkRe
 /// individual write failures.
 /// </para>
 /// </summary>
-public abstract class ResponseItemsBufferedChannelBase<TChannelOptions, TEvent, TResponse, TBulkResponseItem>
-	: BufferedChannelBase<TChannelOptions, TEvent, TResponse>
-	where TChannelOptions : ResponseItemsChannelOptionsBase<TEvent, TResponse, TBulkResponseItem>
-	where TResponse : class, new()
-	where TEvent : class
+public abstract class ResponseItemsBufferedChannelBase<TChannelOptions, TEvent, TResponse, TBulkResponseItem> : BufferedChannelBase<TChannelOptions, TEvent, TResponse> where TChannelOptions : ResponseItemsChannelOptionsBase<TEvent, TResponse, TBulkResponseItem> where TResponse : class, new() where TEvent : class
 {
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}"/>
-	protected ResponseItemsBufferedChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, TResponse>>? callbackListeners)
-		: base(options, callbackListeners) { }
+	protected ResponseItemsBufferedChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, TResponse>>? callbackListeners) : base(
+			options,
+			callbackListeners
+		)
+	{ }
 
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}"/>
-	protected ResponseItemsBufferedChannelBase(TChannelOptions options)
-		: base(options) { }
+	protected ResponseItemsBufferedChannelBase(TChannelOptions options) : base(options)
+	{ }
 
 	/// <summary> Based on <typeparamref name="TResponse"/> should return a bool indicating if retry is needed</summary>
 	protected abstract bool Retry(TResponse response);
@@ -67,9 +65,7 @@ public abstract class ResponseItemsBufferedChannelBase<TChannelOptions, TEvent, 
 	protected abstract bool RejectEvent((TEvent, TBulkResponseItem) item);
 
 	/// <inheritdoc cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}.RetryBuffer"/>>
-	protected override ArraySegment<TEvent> RetryBuffer(TResponse response, ArraySegment<TEvent> currentBuffer,
-		IWriteTrackingBuffer statistics
-	)
+	protected override ArraySegment<TEvent> RetryBuffer(TResponse response, ArraySegment<TEvent> currentBuffer, IWriteTrackingBuffer statistics)
 	{
 		if (!Retry(response))
 		{
@@ -80,7 +76,8 @@ public abstract class ResponseItemsBufferedChannelBase<TChannelOptions, TEvent, 
 		var backOffWholeRequest = RetryAllItems(response);
 
 		// if we are not retrying the whole request find out if individual items need retrying
-		if (backOffWholeRequest) return currentBuffer;
+		if (backOffWholeRequest)
+			return currentBuffer;
 
 		// the usual case, and nothing to match
 		if (AllItemsSucceeded(response))

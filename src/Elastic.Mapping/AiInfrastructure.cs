@@ -49,7 +49,8 @@ public sealed class AiInfrastructure
 		string enrichPolicyName,
 		string enrichPolicyBody,
 		string pipelineName,
-		string pipelineBody)
+		string pipelineBody
+	)
 	{
 		LookupIndexName = lookupIndexName;
 		LookupIndexMapping = lookupIndexMapping;
@@ -73,5 +74,6 @@ public sealed class AiInfrastructure
 			provider.EnrichPolicyName,
 			provider.EnrichPolicyBody,
 			provider.PipelineName,
-			provider.PipelineBody);
+			provider.PipelineBody
+		);
 }

@@ -18,7 +18,9 @@ internal static class ContextEmitter
 
 	private static readonly HashSet<string> WellKnownPlaceholders = new(StringComparer.OrdinalIgnoreCase)
 	{
-		"env", "environment", "namespace"
+		"env",
+		"environment",
+		"namespace"
 	};
 
 	private record TemplatePlaceholder(string Name, bool IsWellKnown);
@@ -36,8 +38,7 @@ internal static class ContextEmitter
 		return placeholders.OrderBy(p => p.IsWellKnown).ThenBy(p => p.Name).ToList();
 	}
 
-	private static bool IsTemplated(TypeRegistration reg) =>
-		!string.IsNullOrEmpty(reg.IndexConfig?.NameTemplate);
+	private static bool IsTemplated(TypeRegistration reg) => !string.IsNullOrEmpty(reg.IndexConfig?.NameTemplate);
 
 	public static string Emit(ContextMappingModel model)
 	{
@@ -83,7 +84,9 @@ internal static class ContextEmitter
 		// Emit All as IReadOnlyDictionary<Type, TypeFieldMetadata>
 		// Deduplicate by type — variants of the same type share identical field metadata
 		sb.AppendLine("\t/// <summary>Type field metadata for all registered document types.</summary>");
-		sb.AppendLine("\tpublic static global::System.Collections.Generic.IReadOnlyDictionary<global::System.Type, global::Elastic.Mapping.TypeFieldMetadata> All { get; } =");
+		sb.AppendLine(
+			"\tpublic static global::System.Collections.Generic.IReadOnlyDictionary<global::System.Type, global::Elastic.Mapping.TypeFieldMetadata> All { get; } ="
+		);
 		sb.AppendLine("\t\tnew global::System.Collections.Generic.Dictionary<global::System.Type, global::Elastic.Mapping.TypeFieldMetadata>");
 		sb.AppendLine("\t\t{");
 		var emittedTypes = new HashSet<string>();
@@ -112,9 +115,7 @@ internal static class ContextEmitter
 
 	private static void EmitRegisterServiceProvider(StringBuilder sb, ContextMappingModel model, string indent)
 	{
-		var registrationsWithConfig = model.TypeRegistrations
-			.Where(r => r.ConfigurationClassName != null)
-			.ToList();
+		var registrationsWithConfig = model.TypeRegistrations.Where(r => r.ConfigurationClassName != null).ToList();
 
 		if (registrationsWithConfig.Count == 0)
 			return;
@@ -130,7 +131,9 @@ internal static class ContextEmitter
 		foreach (var reg in registrationsWithConfig)
 		{
 			var typeFqn = reg.TypeFullyQualifiedName;
-			sb.AppendLine($"{indent}\t{reg.ResolverName}Resolver._configOverride = serviceProvider.GetService(typeof({IConfigureElasticsearchFqn}<global::{typeFqn}>)) as {IConfigureElasticsearchFqn}<global::{typeFqn}>;");
+			sb.AppendLine(
+				$"{indent}\t{reg.ResolverName}Resolver._configOverride = serviceProvider.GetService(typeof({IConfigureElasticsearchFqn}<global::{typeFqn}>)) as {IConfigureElasticsearchFqn}<global::{typeFqn}>;"
+			);
 		}
 
 		sb.AppendLine($"{indent}}}");
@@ -175,14 +178,18 @@ internal static class ContextEmitter
 		{
 			if (reg.ConfigureAnalysisReference == "_configureElasticsearch_ConfigureAnalysis")
 			{
-				sb.AppendLine($"{indent}\tprivate static global::Elastic.Mapping.Analysis.AnalysisBuilder _configureElasticsearch_ConfigureAnalysis(global::Elastic.Mapping.Analysis.AnalysisBuilder a) =>");
+				sb.AppendLine(
+					$"{indent}\tprivate static global::Elastic.Mapping.Analysis.AnalysisBuilder _configureElasticsearch_ConfigureAnalysis(global::Elastic.Mapping.Analysis.AnalysisBuilder a) =>"
+				);
 				sb.AppendLine($"{indent}\t\t_GetConfig().ConfigureAnalysis(a);");
 				sb.AppendLine();
 			}
 
 			if (reg.IndexSettingsReference == "_configureElasticsearch_IndexSettings")
 			{
-				sb.AppendLine($"{indent}\tprivate static global::System.Collections.Generic.IReadOnlyDictionary<string, string>? _configureElasticsearch_IndexSettings =>");
+				sb.AppendLine(
+					$"{indent}\tprivate static global::System.Collections.Generic.IReadOnlyDictionary<string, string>? _configureElasticsearch_IndexSettings =>"
+				);
 				sb.AppendLine($"{indent}\t\t_GetConfig().IndexSettings;");
 				sb.AppendLine();
 			}
@@ -193,7 +200,9 @@ internal static class ContextEmitter
 		EmitRuntimeContext(sb, reg, indent + "\t");
 
 		// Context instance
-		sb.AppendLine($"{indent}\t/// <summary>{(templated ? "Base context with mappings and settings. Use <see cref=\"CreateContext\"/> to resolve the name template." : "Elasticsearch context metadata.")}</summary>");
+		sb.AppendLine(
+			$"{indent}\t/// <summary>{(templated ? "Base context with mappings and settings. Use <see cref=\"CreateContext\"/> to resolve the name template." : "Elasticsearch context metadata.")}</summary>"
+		);
 		sb.AppendLine($"{indent}\t{contextVisibility} global::Elastic.Mapping.ElasticsearchTypeContext {contextFieldName} {{ get; }} = new(");
 		sb.AppendLine($"{indent}\t\t_GetSettingsJson,");
 		sb.AppendLine($"{indent}\t\t_GetMappingJson,");
@@ -210,7 +219,9 @@ internal static class ContextEmitter
 
 		sb.AppendLine($"{indent}\t\tglobal::Elastic.Mapping.EntityTarget.{reg.EntityConfig.EntityTarget},");
 		sb.AppendLine($"{indent}\t\tDataStreamMode: global::Elastic.Mapping.DataStreamMode.{reg.EntityConfig.DataStreamMode},");
-		sb.AppendLine($"{indent}\t\tWiredStreamIngestEndpoint: global::Elastic.Mapping.WiredStreamIngestEndpoint.{reg.EntityConfig.WiredStreamIngestEndpoint},");
+		sb.AppendLine(
+			$"{indent}\t\tWiredStreamIngestEndpoint: global::Elastic.Mapping.WiredStreamIngestEndpoint.{reg.EntityConfig.WiredStreamIngestEndpoint},"
+		);
 
 		EmitAccessorDelegate(sb, reg.IngestProperties.IdPropertyName, typeFqn, "GetId", false, indent + "\t\t");
 		EmitAccessorDelegate(sb, reg.IngestProperties.ContentHashPropertyName, typeFqn, "GetContentHash", false, indent + "\t\t");
@@ -251,17 +262,17 @@ internal static class ContextEmitter
 			sb.AppendLine($"{indent}\t\tLastUpdatedFieldName: null,");
 
 		// AI enrichment provider — when IndexVariant is set, only attach to the matching variant
-		if (model.AiEnrichment != null
-			&& model.AiEnrichment.DocumentTypeFullyQualifiedName == reg.TypeFullyQualifiedName
-			&& (model.AiEnrichment.IndexVariant == null || model.AiEnrichment.IndexVariant == reg.Variant))
+		if (
+			model.AiEnrichment != null && model.AiEnrichment.DocumentTypeFullyQualifiedName == reg.TypeFullyQualifiedName &&
+			(model.AiEnrichment.IndexVariant == null || model.AiEnrichment.IndexVariant == reg.Variant)
+		)
 			sb.AppendLine($"{indent}\t\tAiEnrichmentProvider: new {model.AiEnrichment.DocumentTypeName}AiEnrichmentProvider(),");
 		else
 			sb.AppendLine($"{indent}\t\tAiEnrichmentProvider: null,");
 
 		// MappingVersion from [Index] or [DataStream] attribute
 		// MappingVersionFromAssembly takes precedence over MappingVersion
-		var useAssemblyVersion = (reg.IndexConfig?.MappingVersionFromAssembly ?? false)
-			|| (reg.DataStreamConfig?.MappingVersionFromAssembly ?? false);
+		var useAssemblyVersion = (reg.IndexConfig?.MappingVersionFromAssembly ?? false) || (reg.DataStreamConfig?.MappingVersionFromAssembly ?? false);
 		var mappingVersion = reg.IndexConfig?.MappingVersion ?? reg.DataStreamConfig?.MappingVersion;
 		if (useAssemblyVersion)
 			sb.AppendLine($"{indent}\t\tMappingVersion: typeof({model.ContextTypeName}).Assembly.GetName().Version?.ToString(),");
@@ -287,7 +298,9 @@ internal static class ContextEmitter
 		}
 
 		// Hash accessors — delegate to runtime-computed values that include all overrides
-		sb.AppendLine($"{indent}\t/// <summary>Combined hash of settings and mappings (includes ConfigureMappings, ConfigureAnalysis, IndexSettings).</summary>");
+		sb.AppendLine(
+			$"{indent}\t/// <summary>Combined hash of settings and mappings (includes ConfigureMappings, ConfigureAnalysis, IndexSettings).</summary>"
+		);
 		sb.AppendLine($"{indent}\tpublic string Hash => _runtimeContext.Value.Hash;");
 		sb.AppendLine();
 		sb.AppendLine($"{indent}\t/// <summary>Hash of full settings JSON (includes ConfigureAnalysis, IndexSettings).</summary>");
@@ -345,9 +358,7 @@ internal static class ContextEmitter
 			if (paramName is "namespace" or "environment")
 				paramName = "@" + paramName;
 
-			parameters.Add(p.IsWellKnown
-				? $"string? {paramName} = null"
-				: $"string {paramName}");
+			parameters.Add(p.IsWellKnown ? $"string? {paramName} = null" : $"string {paramName}");
 		}
 
 		sb.AppendLine();
@@ -406,14 +417,17 @@ internal static class ContextEmitter
 		// Build the expression for the ConfigureAnalysis parameter
 		string analysisExpr;
 		if (analysisRef != null)
-			analysisExpr = $"(global::System.Func<global::Elastic.Mapping.Analysis.AnalysisBuilder, global::Elastic.Mapping.Analysis.AnalysisBuilder>){analysisRef}";
+			analysisExpr =
+				$"(global::System.Func<global::Elastic.Mapping.Analysis.AnalysisBuilder, global::Elastic.Mapping.Analysis.AnalysisBuilder>){analysisRef}";
 		else
 			analysisExpr = "null";
 
 		// Build the expression for the IndexSettings parameter
 		var indexSettingsExpr = indexSettingsRef ?? "null";
 
-		sb.AppendLine($"{indent}private static readonly global::System.Lazy<(string IndexJson, string Hash, string SettingsHash, string MappingsHash)> _runtimeContext = new(static () =>");
+		sb.AppendLine(
+			$"{indent}private static readonly global::System.Lazy<(string IndexJson, string Hash, string SettingsHash, string MappingsHash)> _runtimeContext = new(static () =>"
+		);
 		sb.AppendLine($"{indent}{{");
 		sb.AppendLine($"{indent}\tvar fullSettings = global::Elastic.Mapping.ElasticsearchTypeContext.BuildFullSettingsJson(");
 		sb.AppendLine($"{indent}\t\t_GetSettingsJson(), {analysisExpr}, {indexSettingsExpr});");
@@ -503,7 +517,9 @@ internal static class ContextEmitter
 			}
 			else if (propertyType == "System.DateTime" || propertyType == "System.DateTime?")
 			{
-				sb.AppendLine($"{indent}GetTimestamp: static (obj) => {{ var v = ((global::{typeFqn})obj).{propertyName}; return new global::System.DateTimeOffset(v); }},");
+				sb.AppendLine(
+					$"{indent}GetTimestamp: static (obj) => {{ var v = ((global::{typeFqn})obj).{propertyName}; return new global::System.DateTimeOffset(v); }},"
+				);
 			}
 			else
 			{
@@ -520,7 +536,9 @@ internal static class ContextEmitter
 	{
 		sb.AppendLine($"{indent}private sealed class _MappingContext : global::Elastic.Mapping.IElasticsearchMappingContext");
 		sb.AppendLine($"{indent}{{");
-		sb.AppendLine($"{indent}\tpublic global::System.Collections.Generic.IReadOnlyDictionary<global::System.Type, global::Elastic.Mapping.TypeFieldMetadata> All => {model.ContextTypeName}.All;");
+		sb.AppendLine(
+			$"{indent}\tpublic global::System.Collections.Generic.IReadOnlyDictionary<global::System.Type, global::Elastic.Mapping.TypeFieldMetadata> All => {model.ContextTypeName}.All;"
+		);
 		sb.AppendLine($"{indent}}}");
 	}
 

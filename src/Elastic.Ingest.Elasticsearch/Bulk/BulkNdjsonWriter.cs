@@ -69,10 +69,10 @@ internal static class BulkNdjsonWriter
 	}
 
 	/// <summary>Writes a complete operation (action line, document, suffix) using <paramref name="typeInfo"/> for the document.</summary>
-	public static void Write<TBody>(IBufferWriter<byte> buffer, Utf8JsonWriter writer, in BulkAction action,
-		TBody body, JsonTypeInfo<TBody> typeInfo)
+	public static void Write<TBody>(IBufferWriter<byte> buffer, Utf8JsonWriter writer, in BulkAction action, TBody body, JsonTypeInfo<TBody> typeInfo)
 	{
-		if (!WritePrefix(buffer, writer, in action)) return;
+		if (!WritePrefix(buffer, writer, in action))
+			return;
 
 		JsonSerializer.Serialize(writer, body, typeInfo);
 		writer.Flush();

@@ -22,11 +22,7 @@ internal sealed record ContextMappingModel(
 /// When analysis is discovered via delegation to a shared factory, the keys are emitted
 /// once under this base type's name so generic code constrained on the base can reference them.
 /// </summary>
-internal sealed record AnalysisAnchorModel(
-	string Name,
-	string Namespace,
-	string FullyQualifiedName
-);
+internal sealed record AnalysisAnchorModel(string Name, string Namespace, string FullyQualifiedName);
 
 /// <summary>
 /// Represents a single type registration within a context (via [Entity&lt;T&gt;]).

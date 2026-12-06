@@ -18,10 +18,16 @@ internal static class TimeProviderExtensions
 	public static async Task DelayAsync(this TimeProvider timeProvider, TimeSpan delay, CancellationToken cancellationToken = default)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
-		if (delay <= TimeSpan.Zero) return;
+		if (delay <= TimeSpan.Zero)
+			return;
 
 		var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-		using var timer = timeProvider.CreateTimer(static state => ((TaskCompletionSource<bool>)state!).TrySetResult(true), completion, delay, Timeout.InfiniteTimeSpan);
+		using var timer = timeProvider.CreateTimer(
+			static state => ((TaskCompletionSource<bool>)state!).TrySetResult(true),
+			completion,
+			delay,
+			Timeout.InfiniteTimeSpan
+		);
 		using var registration = cancellationToken.Register(static state => ((TaskCompletionSource<bool>)state!).TrySetCanceled(), completion);
 #pragma warning disable VSTHRD003 // the task is the completion source this method owns
 		await completion.Task.ConfigureAwait(false);

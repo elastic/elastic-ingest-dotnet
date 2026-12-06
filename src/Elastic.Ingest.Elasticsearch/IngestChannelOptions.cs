@@ -14,8 +14,7 @@ namespace Elastic.Ingest.Elasticsearch;
 /// Provide an <see cref="ElasticsearchTypeContext"/> for zero-config automatic strategy resolution,
 /// or provide an explicit <see cref="IIngestStrategy{TEvent}"/> for full control.
 /// </summary>
-public class IngestChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent>
-	where TEvent : class
+public class IngestChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent> where TEvent : class
 {
 	/// <summary>
 	/// Zero-config: auto-infers strategy from the <see cref="ElasticsearchTypeContext"/>.
@@ -24,15 +23,18 @@ public class IngestChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent>
 	/// When <paramref name="indexNameOverride"/> is provided, it is used verbatim as the write target
 	/// (useful for reusing an existing index behind a write alias).
 	/// </summary>
-	public IngestChannelOptions(ITransport transport, ElasticsearchTypeContext typeContext,
-		DateTimeOffset? batchTimestamp = null, string? indexNameOverride = null)
-		: this(transport, IngestStrategies.ForContext<TEvent>(typeContext, batchTimestamp, indexNameOverride), typeContext) { }
+	public IngestChannelOptions(
+		ITransport transport,
+		ElasticsearchTypeContext typeContext,
+		DateTimeOffset? batchTimestamp = null,
+		string? indexNameOverride = null
+	) : this(transport, IngestStrategies.ForContext<TEvent>(typeContext, batchTimestamp, indexNameOverride), typeContext)
+	{ }
 
 	/// <summary>
 	/// Explicit strategy with optional mapping context.
 	/// </summary>
-	public IngestChannelOptions(ITransport transport, IIngestStrategy<TEvent> strategy,
-		ElasticsearchTypeContext? typeContext = null) : base(transport)
+	public IngestChannelOptions(ITransport transport, IIngestStrategy<TEvent> strategy, ElasticsearchTypeContext? typeContext = null) : base(transport)
 	{
 		Strategy = strategy ?? throw new ArgumentNullException(nameof(strategy));
 		TypeContext = typeContext;

@@ -30,7 +30,8 @@ public static class ElasticAgentBuilderServiceExtensions
 		this IServiceCollection services,
 		AgentTransportConfiguration configuration,
 		string agentId,
-		string? connectorId = null)
+		string? connectorId = null
+	)
 	{
 		var client = new AgentBuilderClient(configuration);
 
@@ -50,7 +51,8 @@ public static class ElasticAgentBuilderServiceExtensions
 		ITransport transport,
 		string agentId,
 		string? space = null,
-		string? connectorId = null)
+		string? connectorId = null
+	)
 	{
 		var client = new AgentBuilderClient(transport, space);
 

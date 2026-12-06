@@ -74,9 +74,7 @@ public class IlmPolicyStep : IBootstrapStep
 
 	private static async Task<bool> PolicyExistsAsync(ITransport transport, string name, CancellationToken ctx)
 	{
-		var response = await transport.RequestAsync<StringResponse>(
-			HttpMethod.GET, $"_ilm/policy/{name}", cancellationToken: ctx
-		).ConfigureAwait(false);
+		var response = await transport.RequestAsync<StringResponse>(HttpMethod.GET, $"_ilm/policy/{name}", cancellationToken: ctx).ConfigureAwait(false);
 		return response.ApiCallDetails.HttpStatusCode is 200;
 	}
 
@@ -89,35 +87,30 @@ public class IlmPolicyStep : IBootstrapStep
 	private async Task<bool> PutPolicyAsync(BootstrapContext context, CancellationToken ctx)
 	{
 		var body = $@"{{ ""policy"": {_policyJson} }}";
-		var response = await context.Transport.RequestAsync<StringResponse>(
-			HttpMethod.PUT, $"_ilm/policy/{_policyName}", PostData.String(body), cancellationToken: ctx
-		).ConfigureAwait(false);
+		var response = await context
+			.Transport
+			.RequestAsync<StringResponse>(HttpMethod.PUT, $"_ilm/policy/{_policyName}", PostData.String(body), cancellationToken: ctx)
+			.ConfigureAwait(false);
 
-		if (response.ApiCallDetails.HasSuccessfulStatusCode) return true;
+		if (response.ApiCallDetails.HasSuccessfulStatusCode)
+			return true;
 
 		return context.BootstrapMethod == BootstrapMethod.Silent
 			? false
-			: throw new Exception(
-				$"Failure to create ILM policy `{_policyName}`: {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			: throw new Exception($"Failure to create ILM policy `{_policyName}`: {response}", response.ApiCallDetails.OriginalException);
 	}
 
 	private bool PutPolicy(BootstrapContext context)
 	{
 		var body = $@"{{ ""policy"": {_policyJson} }}";
-		var response = context.Transport.Request<StringResponse>(
-			HttpMethod.PUT, $"_ilm/policy/{_policyName}", PostData.String(body)
-		);
+		var response = context.Transport.Request<StringResponse>(HttpMethod.PUT, $"_ilm/policy/{_policyName}", PostData.String(body));
 
-		if (response.ApiCallDetails.HasSuccessfulStatusCode) return true;
+		if (response.ApiCallDetails.HasSuccessfulStatusCode)
+			return true;
 
 		return context.BootstrapMethod == BootstrapMethod.Silent
 			? false
-			: throw new Exception(
-				$"Failure to create ILM policy `{_policyName}`: {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			: throw new Exception($"Failure to create ILM policy `{_policyName}`: {response}", response.ApiCallDetails.OriginalException);
 	}
 
 	private static string BuildPolicyJson(string? hotMaxAge, string? deleteMinAge)
@@ -126,9 +119,7 @@ public class IlmPolicyStep : IBootstrapStep
 			? $@"""hot"": {{ ""actions"": {{ ""rollover"": {{ ""max_age"": ""{hotMaxAge}"" }} }} }}"
 			: @"""hot"": { ""actions"": { ""rollover"": { ""max_age"": ""30d"" } } }";
 
-		var deletePhase = deleteMinAge != null
-			? $@", ""delete"": {{ ""min_age"": ""{deleteMinAge}"", ""actions"": {{ ""delete"": {{}} }} }}"
-			: "";
+		var deletePhase = deleteMinAge != null ? $@", ""delete"": {{ ""min_age"": ""{deleteMinAge}"", ""actions"": {{ ""delete"": {{}} }} }}" : "";
 
 		return $@"{{ ""phases"": {{ {hotPhase}{deletePhase} }} }}";
 	}

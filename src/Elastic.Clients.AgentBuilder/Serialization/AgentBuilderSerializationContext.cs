@@ -74,7 +74,5 @@ namespace Elastic.Clients.AgentBuilder;
 [JsonSerializable(typeof(ListPluginsResponse))]
 [JsonSerializable(typeof(PluginManagedAssets))]
 [JsonSerializable(typeof(InstallPluginRequest))]
-[JsonSourceGenerationOptions(
-	PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower,
-	DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 public sealed partial class AgentBuilderSerializationContext : JsonSerializerContext;

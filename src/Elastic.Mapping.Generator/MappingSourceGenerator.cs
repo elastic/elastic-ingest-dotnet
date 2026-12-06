@@ -37,11 +37,9 @@ public class MappingSourceGenerator : IIncrementalGenerator
 
 	public void Initialize(IncrementalGeneratorInitializationContext context)
 	{
-		var contextDeclarations = context.SyntaxProvider
-			.CreateSyntaxProvider(
-				predicate: static (node, _) => IsCandidateContextClass(node),
-				transform: static (ctx, ct) => GetContextModel(ctx, ct)
-			)
+		var contextDeclarations = context
+			.SyntaxProvider
+			.CreateSyntaxProvider(predicate: static (node, _) => IsCandidateContextClass(node), transform: static (ctx, ct) => GetContextModel(ctx, ct))
 			.Where(static model => model != null)
 			.Select(static (model, _) => model!);
 
@@ -83,15 +81,13 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		if (symbol is not INamedTypeSymbol contextSymbol)
 			return null;
 
-		var contextAttr = contextSymbol.GetAttributes()
-			.FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == ElasticsearchMappingContextAttributeName);
+		var contextAttr = contextSymbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == ElasticsearchMappingContextAttributeName);
 
 		if (contextAttr == null)
 			return null;
 
 		INamedTypeSymbol? jsonContextSymbol = null;
-		var jsonContextArg = contextAttr.NamedArguments
-			.FirstOrDefault(a => a.Key == "JsonContext");
+		var jsonContextArg = contextAttr.NamedArguments.FirstOrDefault(a => a.Key == "JsonContext");
 		if (jsonContextArg.Key != null && jsonContextArg.Value.Value is INamedTypeSymbol jcs)
 			jsonContextSymbol = jcs;
 
@@ -164,8 +160,7 @@ public class MappingSourceGenerator : IIncrementalGenerator
 				}
 			}
 
-			aiEnrichment = AiEnrichmentAnalyzer.Analyze(
-				documentType, role, lookupIndexName, writeAlias, matchField, indexVariant, stjConfig, ct);
+			aiEnrichment = AiEnrichmentAnalyzer.Analyze(documentType, role, lookupIndexName, writeAlias, matchField, indexVariant, stjConfig, ct);
 		}
 
 		return new ContextMappingModel(
@@ -182,7 +177,8 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		INamedTypeSymbol contextSymbol,
 		StjContextConfig? stjConfig,
 		Compilation compilation,
-		CancellationToken ct)
+		CancellationToken ct
+	)
 	{
 		var typeArg = attr.AttributeClass?.TypeArguments.FirstOrDefault();
 		if (typeArg is not INamedTypeSymbol targetType)
@@ -208,7 +204,20 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		var ingestProperties = AnalyzeIngestProperties(targetType, stjConfig);
 		ExtractConfigAndVariant(attr, out var configClassName, out var configTypeSymbol, out var variant);
 
-		return BuildTypeRegistration(targetType, contextSymbol, stjConfig, indexConfig, null, entityConfig, ingestProperties, configClassName, configTypeSymbol, variant, compilation, ct);
+		return BuildTypeRegistration(
+			targetType,
+			contextSymbol,
+			stjConfig,
+			indexConfig,
+			null,
+			entityConfig,
+			ingestProperties,
+			configClassName,
+			configTypeSymbol,
+			variant,
+			compilation,
+			ct
+		);
 	}
 
 	private static TypeRegistration? ProcessDataStreamAttribute(
@@ -217,16 +226,15 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		StjContextConfig? stjConfig,
 		string entityTarget,
 		Compilation compilation,
-		CancellationToken ct)
+		CancellationToken ct
+	)
 	{
 		var typeArg = attr.AttributeClass?.TypeArguments.FirstOrDefault();
 		if (typeArg is not INamedTypeSymbol targetType)
 			return null;
 
 		var dataStreamModeValue = GetNamedEnumArg(attr, "DataStreamMode", "Default");
-		var ingestEndpointValue = entityTarget == "WiredStream"
-			? GetNamedEnumArg(attr, "IngestEndpoint", "Logs")
-			: "Logs";
+		var ingestEndpointValue = entityTarget == "WiredStream" ? GetNamedEnumArg(attr, "IngestEndpoint", "Logs") : "Logs";
 		var entityConfig = new EntityConfigModel(entityTarget, dataStreamModeValue, ingestEndpointValue);
 
 		var type = GetNamedArg<string>(attr, "Type");
@@ -248,14 +256,23 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		var ingestProperties = AnalyzeIngestProperties(targetType, stjConfig);
 		ExtractConfigAndVariant(attr, out var configClassName, out var configTypeSymbol, out var variant);
 
-		return BuildTypeRegistration(targetType, contextSymbol, stjConfig, null, dataStreamConfig, entityConfig, ingestProperties, configClassName, configTypeSymbol, variant, compilation, ct);
+		return BuildTypeRegistration(
+			targetType,
+			contextSymbol,
+			stjConfig,
+			null,
+			dataStreamConfig,
+			entityConfig,
+			ingestProperties,
+			configClassName,
+			configTypeSymbol,
+			variant,
+			compilation,
+			ct
+		);
 	}
 
-	private static void ExtractConfigAndVariant(
-		AttributeData attr,
-		out string? configClassName,
-		out INamedTypeSymbol? configTypeSymbol,
-		out string? variant)
+	private static void ExtractConfigAndVariant(AttributeData attr, out string? configClassName, out INamedTypeSymbol? configTypeSymbol, out string? variant)
 	{
 		configClassName = null;
 		configTypeSymbol = null;
@@ -326,22 +343,26 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		}
 
 		return new IngestPropertyModel(
-			idPropName, idPropType,
-			contentHashPropName, contentHashPropType, contentHashFieldName,
-			timestampPropName, timestampPropType,
-			batchIndexDatePropName, batchIndexDateFieldName,
-			lastUpdatedPropName, lastUpdatedFieldName
+			idPropName,
+			idPropType,
+			contentHashPropName,
+			contentHashPropType,
+			contentHashFieldName,
+			timestampPropName,
+			timestampPropType,
+			batchIndexDatePropName,
+			batchIndexDateFieldName,
+			lastUpdatedPropName,
+			lastUpdatedFieldName
 		);
 	}
 
 	private static string ResolveJsonFieldName(IPropertySymbol prop, StjContextConfig? stjConfig) =>
-		prop.GetAttributes()
+		prop
+			.GetAttributes()
 			.Where(a => a.AttributeClass?.ToDisplayString() == JsonPropertyNameAttributeName)
 			.Select(a => a.ConstructorArguments.FirstOrDefault().Value as string)
-			.FirstOrDefault()
-		?? Analysis.TypeAnalyzer.ApplyNamingPolicy(
-			prop.Name,
-			stjConfig?.PropertyNamingPolicy ?? Model.NamingPolicy.Unspecified);
+			.FirstOrDefault() ?? Analysis.TypeAnalyzer.ApplyNamingPolicy(prop.Name, stjConfig?.PropertyNamingPolicy ?? Model.NamingPolicy.Unspecified);
 
 	/// <summary>
 	/// Checks whether the given type implements IConfigureElasticsearch&lt;TDocument&gt;
@@ -365,7 +386,8 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		INamedTypeSymbol? configTypeSymbol,
 		string? variant,
 		Compilation compilation,
-		CancellationToken ct)
+		CancellationToken ct
+	)
 	{
 		var typeModel = TypeAnalyzer.Analyze(targetType, stjConfig, indexConfig, dataStreamConfig, ct);
 		if (typeModel == null)
@@ -416,11 +438,13 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		IMethodSymbol? configClassMappings = null;
 		if (configTypeSymbol != null && !configClassImplementsInterface)
 		{
-			configClassAnalysis = configTypeSymbol.GetMembers("ConfigureAnalysis")
+			configClassAnalysis = configTypeSymbol
+				.GetMembers("ConfigureAnalysis")
 				.OfType<IMethodSymbol>()
 				.FirstOrDefault(m => m.IsStatic && m.Parameters.Length == 1);
 
-			configClassMappings = configTypeSymbol.GetMembers("ConfigureMappings")
+			configClassMappings = configTypeSymbol
+				.GetMembers("ConfigureMappings")
 				.OfType<IMethodSymbol>()
 				.FirstOrDefault(m => m.IsStatic && m.Parameters.Length == 1);
 		}
@@ -494,12 +518,8 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		}
 
 		// --- Build ConfigureMappings info ---
-		var hasConfigureMappings =
-			contextConfigureMappings != null ||
-			configClassImplementsInterface ||
-			configClassMappings != null ||
-			entityImplementsInterface ||
-			hasConfigureMappingsOnType;
+		var hasConfigureMappings = contextConfigureMappings != null || configClassImplementsInterface || configClassMappings != null ||
+			entityImplementsInterface || hasConfigureMappingsOnType;
 
 		// Context-level static method reference (only set for context-level methods)
 		var contextConfigureMappingsRef = contextConfigureMappings != null
@@ -510,17 +530,11 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		// Priority: context > configuration class (interface) > configuration class (legacy) > entity
 		string? indexSettingsRef = null;
 
-		var contextIndexSettings = contextSymbol
-			.GetMembers($"{resolverName}IndexSettings")
-			.OfType<IPropertySymbol>()
-			.FirstOrDefault(p => p.IsStatic);
+		var contextIndexSettings = contextSymbol.GetMembers($"{resolverName}IndexSettings").OfType<IPropertySymbol>().FirstOrDefault(p => p.IsStatic);
 
 		if (contextIndexSettings == null && !string.IsNullOrEmpty(variant))
 		{
-			contextIndexSettings = contextSymbol
-				.GetMembers($"{targetType.Name}IndexSettings")
-				.OfType<IPropertySymbol>()
-				.FirstOrDefault(p => p.IsStatic);
+			contextIndexSettings = contextSymbol.GetMembers($"{targetType.Name}IndexSettings").OfType<IPropertySymbol>().FirstOrDefault(p => p.IsStatic);
 		}
 
 		if (contextIndexSettings != null)
@@ -533,18 +547,14 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		}
 		else if (configTypeSymbol != null)
 		{
-			var configIndexSettings = configTypeSymbol.GetMembers("IndexSettings")
-				.OfType<IPropertySymbol>()
-				.FirstOrDefault(p => p.IsStatic);
+			var configIndexSettings = configTypeSymbol.GetMembers("IndexSettings").OfType<IPropertySymbol>().FirstOrDefault(p => p.IsStatic);
 			if (configIndexSettings != null)
 				indexSettingsRef = $"global::{configTypeSymbol.ToDisplayString()}.IndexSettings";
 		}
 
 		if (indexSettingsRef == null)
 		{
-			var typeIndexSettings = targetType.GetMembers("IndexSettings")
-				.OfType<IPropertySymbol>()
-				.FirstOrDefault(p => p.IsStatic);
+			var typeIndexSettings = targetType.GetMembers("IndexSettings").OfType<IPropertySymbol>().FirstOrDefault(p => p.IsStatic);
 			if (typeIndexSettings != null)
 				indexSettingsRef = $"global::{targetType.ToDisplayString()}.IndexSettings";
 		}
@@ -558,8 +568,15 @@ public class MappingSourceGenerator : IIncrementalGenerator
 
 		// --- Detect AddField/AddProperty misuse in ConfigureMappings ---
 		var misuseFindings = DetectMappingMisuse(
-			typeModel, targetType, contextConfigureMappings, configTypeSymbol,
-			configClassImplementsInterface, configClassMappings, entityImplementsInterface, ct);
+			typeModel,
+			targetType,
+			contextConfigureMappings,
+			configTypeSymbol,
+			configClassImplementsInterface,
+			configClassMappings,
+			entityImplementsInterface,
+			ct
+		);
 
 		return new TypeRegistration(
 			targetType.Name,
@@ -593,7 +610,8 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		bool configClassImplementsInterface,
 		IMethodSymbol? configClassMappings,
 		bool entityImplementsInterface,
-		CancellationToken ct)
+		CancellationToken ct
+	)
 	{
 		// Build the field-name → field-type map from known model properties.
 		var fieldNameToType = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -618,9 +636,7 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		// Configuration class via interface (Priority 2a)
 		if (configClassImplementsInterface && configTypeSymbol != null)
 		{
-			var method = configTypeSymbol.GetMembers("ConfigureMappings")
-				.OfType<IMethodSymbol>()
-				.FirstOrDefault(m => m.Parameters.Length == 1);
+			var method = configTypeSymbol.GetMembers("ConfigureMappings").OfType<IMethodSymbol>().FirstOrDefault(m => m.Parameters.Length == 1);
 			if (method != null)
 				allFindings.AddRange(AddPropertyFieldMisuseParser.Parse(method, fieldNameToType, ct));
 			return allFindings.ToImmutable();
@@ -636,9 +652,7 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		// Entity type via interface (Priority 3)
 		if (entityImplementsInterface)
 		{
-			var method = targetType.GetMembers("ConfigureMappings")
-				.OfType<IMethodSymbol>()
-				.FirstOrDefault(m => m.Parameters.Length == 1);
+			var method = targetType.GetMembers("ConfigureMappings").OfType<IMethodSymbol>().FirstOrDefault(m => m.Parameters.Length == 1);
 			if (method != null)
 				allFindings.AddRange(AddPropertyFieldMisuseParser.Parse(method, fieldNameToType, ct));
 		}
@@ -650,12 +664,11 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		INamedTypeSymbol typeSymbol,
 		Compilation compilation,
 		CancellationToken ct,
-		out bool viaDelegate)
+		out bool viaDelegate
+	)
 	{
 		viaDelegate = false;
-		var method = typeSymbol.GetMembers("ConfigureAnalysis")
-			.OfType<IMethodSymbol>()
-			.FirstOrDefault(m => m.Parameters.Length == 1);
+		var method = typeSymbol.GetMembers("ConfigureAnalysis").OfType<IMethodSymbol>().FirstOrDefault(m => m.Parameters.Length == 1);
 
 		if (method == null)
 			return AnalysisComponentsModel.Empty;
@@ -714,7 +727,8 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		"Only one [AiEnrichment<{0}>] is allowed across all mapping contexts. Remove the duplicate from '{1}'.",
 		"Elastic.Mapping",
 		DiagnosticSeverity.Error,
-		isEnabledByDefault: true);
+		isEnabledByDefault: true
+	);
 
 	private static void ExecuteAll(SourceProductionContext context, ImmutableArray<ContextMappingModel> models)
 	{
@@ -783,12 +797,15 @@ public class MappingSourceGenerator : IIncrementalGenerator
 			var anchor = kvp.Value.Anchor;
 			var mergedComponents = kvp.Value.Components;
 
-			var anchoredAnalysisSource = AnalysisNamesEmitter.EmitBaseAnchored(
-				anchor.Namespace, anchor.Name, mergedComponents);
+			var anchoredAnalysisSource = AnalysisNamesEmitter.EmitBaseAnchored(anchor.Namespace, anchor.Name, mergedComponents);
 			context.AddSource($"{anchor.Name}Analysis.g.cs", anchoredAnalysisSource);
 
 			var anchoredExtSource = MappingsBuilderEmitter.EmitBaseAnchoredAnalysisExtensions(
-				anchor.Namespace, anchor.Name, anchor.FullyQualifiedName, mergedComponents);
+				anchor.Namespace,
+				anchor.Name,
+				anchor.FullyQualifiedName,
+				mergedComponents
+			);
 			context.AddSource($"{anchor.Name}AnalysisExtensions.g.cs", anchoredExtSource);
 		}
 
@@ -801,11 +818,9 @@ public class MappingSourceGenerator : IIncrementalGenerator
 				var docFqn = model.AiEnrichment.DocumentTypeFullyQualifiedName;
 				if (aiEnrichmentTypes.ContainsKey(docFqn))
 				{
-					context.ReportDiagnostic(Diagnostic.Create(
-						DuplicateAiEnrichmentDiagnostic,
-						Location.None,
-						model.AiEnrichment.DocumentTypeName,
-						model.ContextTypeName));
+					context.ReportDiagnostic(
+						Diagnostic.Create(DuplicateAiEnrichmentDiagnostic, Location.None, model.AiEnrichment.DocumentTypeName, model.ContextTypeName)
+					);
 				}
 				else
 				{
@@ -821,26 +836,17 @@ public class MappingSourceGenerator : IIncrementalGenerator
 			{
 				foreach (var finding in reg.MisuseFindings)
 				{
-					var descriptor = finding.DiagnosticId == "EMAP001"
-						? MappingDiagnostics.AddFieldOnObjectParent
-						: MappingDiagnostics.AddPropertyOnLeafParent;
+					var descriptor = finding.DiagnosticId == "EMAP001" ? MappingDiagnostics.AddFieldOnObjectParent : MappingDiagnostics.AddPropertyOnLeafParent;
 
 					// Reconstruct the source location from the serialised span so the IDE
 					// can point at the string-literal argument in the ConfigureMappings method.
 					var location = !string.IsNullOrEmpty(finding.FilePath)
-						? Location.Create(
-							finding.FilePath,
-							new TextSpan(finding.SpanStart, finding.SpanLength),
-							new LinePositionSpan())
+						? Location.Create(finding.FilePath, new TextSpan(finding.SpanStart, finding.SpanLength), new LinePositionSpan())
 						: Location.None;
 
-					context.ReportDiagnostic(Diagnostic.Create(
-						descriptor,
-						location,
-						finding.ParentFieldName,
-						finding.FullPath,
-						finding.ChildSegment,
-						finding.ParentFieldType));
+					context.ReportDiagnostic(
+						Diagnostic.Create(descriptor, location, finding.ParentFieldName, finding.FullPath, finding.ChildSegment, finding.ParentFieldType)
+					);
 				}
 			}
 		}
@@ -862,7 +868,9 @@ public class MappingSourceGenerator : IIncrementalGenerator
 
 				// Emit generic-constrained extension methods for base-type properties.
 				// Group by declaring type FQN so each base type's class is emitted exactly once globally.
-				var baseGroups = reg.TypeModel.Properties
+				var baseGroups = reg
+					.TypeModel
+					.Properties
 					.Where(p => p.DeclaringTypeName != null && !p.IsIgnored)
 					.GroupBy(p => p.DeclaringTypeFullyQualifiedName!);
 				foreach (var group in baseGroups)
@@ -874,7 +882,13 @@ public class MappingSourceGenerator : IIncrementalGenerator
 					if (emittedBaseExtensionKeys.Add(baseKey))
 					{
 						var baseExtSource = MappingsBuilderEmitter.EmitBaseExtensionsClass(
-							declaringNs, declaringName, declaringFqn, group.ToList(), emittedNestedBuilders, mergedNestedTypes);
+							declaringNs,
+							declaringName,
+							declaringFqn,
+							group.ToList(),
+							emittedNestedBuilders,
+							mergedNestedTypes
+						);
 						context.AddSource($"{declaringName}MappingsExtensions.g.cs", baseExtSource);
 					}
 				}

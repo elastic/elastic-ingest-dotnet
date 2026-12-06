@@ -92,11 +92,7 @@ public sealed class PatternTokenizerBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenizerBuilder(PatternTokenizerBuilder builder)
 	{
-		builder._parent.SetDefinition(new PatternTokenizerDefinition(
-			builder._pattern,
-			builder._flags,
-			builder._group
-		));
+		builder._parent.SetDefinition(new PatternTokenizerDefinition(builder._pattern, builder._flags, builder._group));
 		return builder._parent;
 	}
 }
@@ -127,10 +123,7 @@ public sealed class CharGroupTokenizerBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenizerBuilder(CharGroupTokenizerBuilder builder)
 	{
-		builder._parent.SetDefinition(new CharGroupTokenizerDefinition(
-			builder._tokenizeOnChars.ToList(),
-			builder._maxTokenLength
-		));
+		builder._parent.SetDefinition(new CharGroupTokenizerDefinition(builder._tokenizeOnChars.ToList(), builder._maxTokenLength));
 		return builder._parent;
 	}
 }
@@ -162,18 +155,17 @@ public sealed class EdgeNGramTokenizerBuilder
 	/// <summary>Sets the token character classes to include.</summary>
 	public EdgeNGramTokenizerBuilder TokenChars(params string[] tokenChars)
 	{
-		_tokenChars = [.. tokenChars];
+		_tokenChars =
+		[
+			.. tokenChars
+		];
 		return this;
 	}
 
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenizerBuilder(EdgeNGramTokenizerBuilder builder)
 	{
-		builder._parent.SetDefinition(new EdgeNGramTokenizerDefinition(
-			builder._minGram,
-			builder._maxGram,
-			builder._tokenChars
-		));
+		builder._parent.SetDefinition(new EdgeNGramTokenizerDefinition(builder._minGram, builder._maxGram, builder._tokenChars));
 		return builder._parent;
 	}
 }
@@ -205,18 +197,17 @@ public sealed class NGramTokenizerBuilder
 	/// <summary>Sets the token character classes to include.</summary>
 	public NGramTokenizerBuilder TokenChars(params string[] tokenChars)
 	{
-		_tokenChars = [.. tokenChars];
+		_tokenChars =
+		[
+			.. tokenChars
+		];
 		return this;
 	}
 
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenizerBuilder(NGramTokenizerBuilder builder)
 	{
-		builder._parent.SetDefinition(new NGramTokenizerDefinition(
-			builder._minGram,
-			builder._maxGram,
-			builder._tokenChars
-		));
+		builder._parent.SetDefinition(new NGramTokenizerDefinition(builder._minGram, builder._maxGram, builder._tokenChars));
 		return builder._parent;
 	}
 }
@@ -263,12 +254,7 @@ public sealed class PathHierarchyTokenizerBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenizerBuilder(PathHierarchyTokenizerBuilder builder)
 	{
-		builder._parent.SetDefinition(new PathHierarchyTokenizerDefinition(
-			builder._delimiter,
-			builder._replacement,
-			builder._skip,
-			builder._reverse
-		));
+		builder._parent.SetDefinition(new PathHierarchyTokenizerDefinition(builder._delimiter, builder._replacement, builder._skip, builder._reverse));
 		return builder._parent;
 	}
 }

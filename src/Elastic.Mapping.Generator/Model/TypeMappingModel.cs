@@ -24,15 +24,9 @@ internal sealed record TypeMappingModel(
 	string? MappingsBuilderTypeName
 )
 {
-	public string FullTypeName =>
-		ContainingTypes.Length > 0
-			? $"{string.Join(".", ContainingTypes)}.{TypeName}"
-			: TypeName;
+	public string FullTypeName => ContainingTypes.Length > 0 ? $"{string.Join(".", ContainingTypes)}.{TypeName}" : TypeName;
 
-	public string FullyQualifiedName =>
-		string.IsNullOrEmpty(Namespace)
-			? FullTypeName
-			: $"{Namespace}.{FullTypeName}";
+	public string FullyQualifiedName => string.IsNullOrEmpty(Namespace) ? FullTypeName : $"{Namespace}.{FullTypeName}";
 }
 
 /// <summary>
@@ -72,11 +66,7 @@ internal sealed record DataStreamConfigModel(
 /// <summary>
 /// Represents the entity target and data stream mode inferred from the attribute type.
 /// </summary>
-internal sealed record EntityConfigModel(
-	string EntityTarget,
-	string DataStreamMode,
-	string WiredStreamIngestEndpoint = "Logs"
-);
+internal sealed record EntityConfigModel(string EntityTarget, string DataStreamMode, string WiredStreamIngestEndpoint = "Logs");
 
 /// <summary>
 /// Tracks which properties have [Id], [ContentHash], [Timestamp], [BatchIndexDate], [LastUpdated] attributes.

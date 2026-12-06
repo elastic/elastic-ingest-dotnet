@@ -26,8 +26,7 @@ public partial class AiEnrichmentOrchestrator
 
 	private JsonElement BuildLookupDocument(string matchValue, string partialDocJson)
 	{
-		var now = DateTimeOffset.UtcNow.UtcDateTime.ToString(
-			"yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+		var now = DateTimeOffset.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
 		var sb = new StringBuilder();
 		sb.Append('{');
@@ -70,7 +69,9 @@ public partial class AiEnrichmentOrchestrator
 		var response = await _transport.RequestAsync<StringResponse>(
 			HttpMethod.POST,
 			$"{_infra.LookupIndexName}/_bulk?filter_path=errors,items.*.status,items.*.error",
-			body, cancellationToken: ct).ConfigureAwait(false);
+			body,
+			cancellationToken: ct
+		).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
 			return updates.Count;
@@ -96,8 +97,7 @@ public partial class AiEnrichmentOrchestrator
 	}
 
 	private async Task RefreshAsync(string index, CancellationToken ct) =>
-		await _transport.RequestAsync<StringResponse>(
-			HttpMethod.POST, $"{index}/_refresh", PostData.Empty, cancellationToken: ct).ConfigureAwait(false);
+		await _transport.RequestAsync<StringResponse>(HttpMethod.POST, $"{index}/_refresh", PostData.Empty, cancellationToken: ct).ConfigureAwait(false);
 
 	private async Task BackfillAsync(string targetIndex, List<string> enrichedDocIds, CancellationToken ct)
 	{
@@ -111,23 +111,29 @@ public partial class AiEnrichmentOrchestrator
 			var query = JsonElements.Parse($"{{\"ids\":{{\"values\":[{idsJson}]}}}}");
 
 			await foreach (var _ in RunUpdateByQueryWithPollingAsync(targetIndex, query, ct).ConfigureAwait(false))
-			{
-			}
+			{ }
 		}
 	}
 
 	private async IAsyncEnumerable<JsonResponse> RunUpdateByQueryWithPollingAsync(
-		string targetIndex, JsonElement query,
+		string targetIndex,
+		JsonElement query,
 		[EnumeratorCancellation] CancellationToken ct,
-		TimeSpan? pollInterval = null)
+		TimeSpan? pollInterval = null
+	)
 	{
 		var interval = pollInterval ?? TimeSpan.FromSeconds(5);
 		var url = $"/{targetIndex}/_update_by_query?wait_for_completion=false&pipeline={_infra.PipelineName}";
 
 		var response = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.POST, url,
-			PostData.Serializable(new QueryRequest { Query = query }),
-			cancellationToken: ct).ConfigureAwait(false);
+			HttpMethod.POST,
+			url,
+			PostData.Serializable(new QueryRequest
+			{
+				Query = query
+			}),
+			cancellationToken: ct
+		).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
 			yield break;
@@ -136,8 +142,7 @@ public partial class AiEnrichmentOrchestrator
 		if (string.IsNullOrEmpty(taskId))
 			yield break;
 
-		await foreach (var taskResponse in ElasticsearchTaskMonitor.PollTaskAsync(
-			_transport, taskId, interval, ct).ConfigureAwait(false))
+		await foreach (var taskResponse in ElasticsearchTaskMonitor.PollTaskAsync(_transport, taskId, interval, ct).ConfigureAwait(false))
 		{
 			yield return taskResponse;
 		}

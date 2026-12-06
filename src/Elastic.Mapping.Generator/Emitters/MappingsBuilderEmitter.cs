@@ -51,7 +51,8 @@ internal static class MappingsBuilderEmitter
 		ContextMappingModel context,
 		TypeRegistration reg,
 		HashSet<string> emittedNestedBuilders,
-		IReadOnlyDictionary<string, NestedTypeModel> mergedNestedTypes)
+		IReadOnlyDictionary<string, NestedTypeModel> mergedNestedTypes
+	)
 	{
 		var sb = new StringBuilder();
 
@@ -63,60 +64,66 @@ internal static class MappingsBuilderEmitter
 			sb.AppendLine();
 		}
 
-		EmitExtensionMethodsClass(sb, reg.TypeModel, reg.TypeFullyQualifiedName, reg.TypeName, reg.AnalysisComponents, emittedNestedBuilders, mergedNestedTypes);
+		EmitExtensionMethodsClass(
+			sb,
+			reg.TypeModel,
+			reg.TypeFullyQualifiedName,
+			reg.TypeName,
+			reg.AnalysisComponents,
+			emittedNestedBuilders,
+			mergedNestedTypes
+		);
 
 		return sb.ToString();
 	}
 
-	private static string GetBuilderTypeForFieldType(string fieldType) =>
-		fieldType switch
-		{
-			FieldTypes.Text => TextFieldBuilderFqn,
-			FieldTypes.Keyword => KeywordFieldBuilderFqn,
-			FieldTypes.Date => DateFieldBuilderFqn,
-			FieldTypes.Long => LongFieldBuilderFqn,
-			FieldTypes.Integer => IntegerFieldBuilderFqn,
-			FieldTypes.Short => ShortFieldBuilderFqn,
-			FieldTypes.Byte => ByteFieldBuilderFqn,
-			FieldTypes.Double => DoubleFieldBuilderFqn,
-			FieldTypes.Float => FloatFieldBuilderFqn,
-			FieldTypes.Boolean => BooleanFieldBuilderFqn,
-			FieldTypes.Ip => IpFieldBuilderFqn,
-			FieldTypes.GeoPoint => GeoPointFieldBuilderFqn,
-			FieldTypes.GeoShape => GeoShapeFieldBuilderFqn,
-			FieldTypes.Nested => NestedFieldBuilderFqn,
-			FieldTypes.Object => ObjectFieldBuilderFqn,
-			FieldTypes.Completion => CompletionFieldBuilderFqn,
-			FieldTypes.DenseVector => DenseVectorFieldBuilderFqn,
-			FieldTypes.SemanticText => SemanticTextFieldBuilderFqn,
-			FieldTypes.Flattened => FlattenedFieldBuilderFqn,
-			_ => FieldBuilderFqn
-		};
+	private static string GetBuilderTypeForFieldType(string fieldType) => fieldType switch
+	{
+		FieldTypes.Text => TextFieldBuilderFqn,
+		FieldTypes.Keyword => KeywordFieldBuilderFqn,
+		FieldTypes.Date => DateFieldBuilderFqn,
+		FieldTypes.Long => LongFieldBuilderFqn,
+		FieldTypes.Integer => IntegerFieldBuilderFqn,
+		FieldTypes.Short => ShortFieldBuilderFqn,
+		FieldTypes.Byte => ByteFieldBuilderFqn,
+		FieldTypes.Double => DoubleFieldBuilderFqn,
+		FieldTypes.Float => FloatFieldBuilderFqn,
+		FieldTypes.Boolean => BooleanFieldBuilderFqn,
+		FieldTypes.Ip => IpFieldBuilderFqn,
+		FieldTypes.GeoPoint => GeoPointFieldBuilderFqn,
+		FieldTypes.GeoShape => GeoShapeFieldBuilderFqn,
+		FieldTypes.Nested => NestedFieldBuilderFqn,
+		FieldTypes.Object => ObjectFieldBuilderFqn,
+		FieldTypes.Completion => CompletionFieldBuilderFqn,
+		FieldTypes.DenseVector => DenseVectorFieldBuilderFqn,
+		FieldTypes.SemanticText => SemanticTextFieldBuilderFqn,
+		FieldTypes.Flattened => FlattenedFieldBuilderFqn,
+		_ => FieldBuilderFqn
+	};
 
-	private static string? GetFactoryMethodForFieldType(string fieldType) =>
-		fieldType switch
-		{
-			FieldTypes.Text => "Text",
-			FieldTypes.Keyword => "Keyword",
-			FieldTypes.Date => "Date",
-			FieldTypes.Long => "Long",
-			FieldTypes.Integer => "Integer",
-			FieldTypes.Short => "Short",
-			FieldTypes.Byte => "Byte",
-			FieldTypes.Double => "Double",
-			FieldTypes.Float => "Float",
-			FieldTypes.Boolean => "Boolean",
-			FieldTypes.Ip => "Ip",
-			FieldTypes.GeoPoint => "GeoPoint",
-			FieldTypes.GeoShape => "GeoShape",
-			FieldTypes.Nested => "Nested",
-			FieldTypes.Object => "Object",
-			FieldTypes.Completion => "Completion",
-			FieldTypes.DenseVector => "DenseVector",
-			FieldTypes.SemanticText => "SemanticText",
-			FieldTypes.Flattened => "Flattened",
-			_ => null
-		};
+	private static string? GetFactoryMethodForFieldType(string fieldType) => fieldType switch
+	{
+		FieldTypes.Text => "Text",
+		FieldTypes.Keyword => "Keyword",
+		FieldTypes.Date => "Date",
+		FieldTypes.Long => "Long",
+		FieldTypes.Integer => "Integer",
+		FieldTypes.Short => "Short",
+		FieldTypes.Byte => "Byte",
+		FieldTypes.Double => "Double",
+		FieldTypes.Float => "Float",
+		FieldTypes.Boolean => "Boolean",
+		FieldTypes.Ip => "Ip",
+		FieldTypes.GeoPoint => "GeoPoint",
+		FieldTypes.GeoShape => "GeoShape",
+		FieldTypes.Nested => "Nested",
+		FieldTypes.Object => "Object",
+		FieldTypes.Completion => "Completion",
+		FieldTypes.DenseVector => "DenseVector",
+		FieldTypes.SemanticText => "SemanticText",
+		FieldTypes.Flattened => "Flattened",
+		_ => null
+	};
 
 	private static void EmitExtensionMethodsClass(
 		StringBuilder sb,
@@ -133,7 +140,9 @@ internal static class MappingsBuilderEmitter
 
 		var nestedBuilders = new List<(string PropertyName, string FieldName, NestedTypeModel NestedType)>();
 
-		sb.AppendLine($"/// <summary>Extension methods for configuring {resolverName} mappings on <see cref=\"{MappingsBuilderFqn}{{TDocument}}\"/>.</summary>");
+		sb.AppendLine(
+			$"/// <summary>Extension methods for configuring {resolverName} mappings on <see cref=\"{MappingsBuilderFqn}{{TDocument}}\"/>.</summary>"
+		);
 		sb.AppendLine($"public static partial class {extensionClassName}");
 		sb.AppendLine("{");
 
@@ -182,28 +191,22 @@ internal static class MappingsBuilderEmitter
 	/// with a <c>where TDoc : global::{constraintFqn}</c> constraint and uses
 	/// <c>MappingsBuilder&lt;TDoc&gt;</c> as both receiver and return type.
 	/// </summary>
-	private static void EmitPropertyExtensionMethod(
-		StringBuilder sb,
-		string builderType,
-		PropertyMappingModel prop,
-		string? typeParam,
-		string? constraintFqn
-	)
+	private static void EmitPropertyExtensionMethod(StringBuilder sb, string builderType, PropertyMappingModel prop, string? typeParam, string? constraintFqn)
 	{
 		var inputBuilder = GetBuilderTypeForFieldType(prop.FieldType);
 		var factoryMethod = GetFactoryMethodForFieldType(prop.FieldType);
 
 		// For generic form: receiver/return is MappingsBuilder<TDoc> with constraint
-		var effectiveBuilderType = typeParam != null
-			? $"{MappingsBuilderFqn}<{typeParam}>"
-			: builderType;
+		var effectiveBuilderType = typeParam != null ? $"{MappingsBuilderFqn}<{typeParam}>" : builderType;
 		var genericSuffix = typeParam != null ? $"<{typeParam}>" : string.Empty;
 		var constraintClause = typeParam != null ? $" where {typeParam} : global::{constraintFqn}" : string.Empty;
 
 		if (factoryMethod != null)
 		{
 			sb.AppendLine($"\t/// <summary>Configure the {prop.PropertyName} field (maps to \"{prop.FieldName}\").</summary>");
-			sb.AppendLine($"\tpublic static {effectiveBuilderType} {prop.PropertyName}{genericSuffix}(this {effectiveBuilderType} self, global::System.Func<{inputBuilder}, {FieldBuilderFqn}> configure){constraintClause}");
+			sb.AppendLine(
+				$"\tpublic static {effectiveBuilderType} {prop.PropertyName}{genericSuffix}(this {effectiveBuilderType} self, global::System.Func<{inputBuilder}, {FieldBuilderFqn}> configure){constraintClause}"
+			);
 			sb.AppendLine("\t{");
 			sb.AppendLine($"\t\tself.AddFieldDirect(\"{prop.FieldName}\", fb => configure(fb.{factoryMethod}()));");
 			sb.AppendLine("\t\treturn self;");
@@ -212,7 +215,9 @@ internal static class MappingsBuilderEmitter
 		else
 		{
 			sb.AppendLine($"\t/// <summary>Configure the {prop.PropertyName} field (maps to \"{prop.FieldName}\").</summary>");
-			sb.AppendLine($"\tpublic static {effectiveBuilderType} {prop.PropertyName}{genericSuffix}(this {effectiveBuilderType} self, global::System.Func<{FieldBuilderFqn}, {FieldBuilderFqn}> configure){constraintClause}");
+			sb.AppendLine(
+				$"\tpublic static {effectiveBuilderType} {prop.PropertyName}{genericSuffix}(this {effectiveBuilderType} self, global::System.Func<{FieldBuilderFqn}, {FieldBuilderFqn}> configure){constraintClause}"
+			);
 			sb.AppendLine("\t{");
 			sb.AppendLine($"\t\tself.AddPropertyField(\"{prop.FieldName}\", configure);");
 			sb.AppendLine("\t\treturn self;");
@@ -220,18 +225,14 @@ internal static class MappingsBuilderEmitter
 		}
 	}
 
-	private static void EmitNestedPropertyOverload(
-		StringBuilder sb,
-		string builderType,
-		string propertyName,
-		string fieldName,
-		NestedTypeModel nestedType
-	)
+	private static void EmitNestedPropertyOverload(StringBuilder sb, string builderType, string propertyName, string fieldName, NestedTypeModel nestedType)
 	{
 		var nestedBuilderClassName = $"{nestedType.TypeName}NestedBuilder";
 
 		sb.AppendLine($"\t/// <summary>Configure nested properties of the {propertyName} field (maps to \"{fieldName}\").</summary>");
-		sb.AppendLine($"\tpublic static {builderType} {propertyName}(this {builderType} self, global::System.Func<{nestedBuilderClassName}, {nestedBuilderClassName}> configure)");
+		sb.AppendLine(
+			$"\tpublic static {builderType} {propertyName}(this {builderType} self, global::System.Func<{nestedBuilderClassName}, {nestedBuilderClassName}> configure)"
+		);
 		sb.AppendLine("\t{");
 		sb.AppendLine($"\t\tvar nested = new {nestedBuilderClassName}(\"{fieldName}\");");
 		sb.AppendLine("\t\t_ = configure(nested);");
@@ -240,13 +241,7 @@ internal static class MappingsBuilderEmitter
 		sb.AppendLine("\t}");
 	}
 
-	private static void EmitNestedBuilderClass(
-		StringBuilder sb,
-		string resolverName,
-		string propertyName,
-		string fieldName,
-		NestedTypeModel nestedType
-	)
+	private static void EmitNestedBuilderClass(StringBuilder sb, string resolverName, string propertyName, string fieldName, NestedTypeModel nestedType)
 	{
 		var nestedBuilderClassName = $"{nestedType.TypeName}NestedBuilder";
 
@@ -254,7 +249,9 @@ internal static class MappingsBuilderEmitter
 		sb.AppendLine($"public sealed class {nestedBuilderClassName}");
 		sb.AppendLine("{");
 		sb.AppendLine("\tprivate readonly string _parentPath;");
-		sb.AppendLine($"\tprivate readonly global::System.Collections.Generic.List<(string Path, global::Elastic.Mapping.Mappings.Definitions.IFieldDefinition Definition)> _fields = [];");
+		sb.AppendLine(
+			$"\tprivate readonly global::System.Collections.Generic.List<(string Path, global::Elastic.Mapping.Mappings.Definitions.IFieldDefinition Definition)> _fields = [];"
+		);
 		sb.AppendLine();
 		sb.AppendLine($"\tpublic {nestedBuilderClassName}(string parentPath) => _parentPath = parentPath;");
 		sb.AppendLine();
@@ -270,16 +267,14 @@ internal static class MappingsBuilderEmitter
 		}
 
 		sb.AppendLine();
-		sb.AppendLine($"\tpublic global::System.Collections.Generic.IReadOnlyList<(string Path, global::Elastic.Mapping.Mappings.Definitions.IFieldDefinition Definition)> GetFields() => _fields;");
+		sb.AppendLine(
+			$"\tpublic global::System.Collections.Generic.IReadOnlyList<(string Path, global::Elastic.Mapping.Mappings.Definitions.IFieldDefinition Definition)> GetFields() => _fields;"
+		);
 		sb.AppendLine("}");
 		sb.AppendLine();
 	}
 
-	private static void EmitNestedPropertyMethod(
-		StringBuilder sb,
-		string nestedBuilderClassName,
-		PropertyMappingModel prop
-	)
+	private static void EmitNestedPropertyMethod(StringBuilder sb, string nestedBuilderClassName, PropertyMappingModel prop)
 	{
 		var inputBuilder = GetBuilderTypeForFieldType(prop.FieldType);
 		var factoryMethod = GetFactoryMethodForFieldType(prop.FieldType);
@@ -398,7 +393,9 @@ internal static class MappingsBuilderEmitter
 		var constraintClause = $" where {typeParam} : global::{constraintFqn}";
 
 		sb.AppendLine($"\t/// <summary>Configure nested properties of the {propertyName} field (maps to \"{fieldName}\").</summary>");
-		sb.AppendLine($"\tpublic static {effectiveBuilderType} {propertyName}<{typeParam}>(this {effectiveBuilderType} self, global::System.Func<{nestedBuilderClassName}, {nestedBuilderClassName}> configure){constraintClause}");
+		sb.AppendLine(
+			$"\tpublic static {effectiveBuilderType} {propertyName}<{typeParam}>(this {effectiveBuilderType} self, global::System.Func<{nestedBuilderClassName}, {nestedBuilderClassName}> configure){constraintClause}"
+		);
 		sb.AppendLine("\t{");
 		sb.AppendLine($"\t\tvar nested = new {nestedBuilderClassName}(\"{fieldName}\");");
 		sb.AppendLine("\t\t_ = configure(nested);");
@@ -423,7 +420,8 @@ internal static class MappingsBuilderEmitter
 		string emitNamespace,
 		string anchorName,
 		string anchorFullyQualifiedName,
-		AnalysisComponentsModel components)
+		AnalysisComponentsModel components
+	)
 	{
 		var sb = new StringBuilder();
 
@@ -447,7 +445,9 @@ internal static class MappingsBuilderEmitter
 
 		var extensionClassName = $"{anchorName}MappingsExtensions";
 
-		sb.AppendLine($"/// <summary>Generic-constrained extension methods that expose analysis-component accessors for <c>{anchorName}</c>-constrained mappings.</summary>");
+		sb.AppendLine(
+			$"/// <summary>Generic-constrained extension methods that expose analysis-component accessors for <c>{anchorName}</c>-constrained mappings.</summary>"
+		);
 		sb.AppendLine($"public static partial class {extensionClassName}");
 		sb.AppendLine("{");
 
@@ -476,10 +476,13 @@ internal static class MappingsBuilderEmitter
 		string builderType,
 		string analysisClassName,
 		string kind,
-		bool hasCustom)
+		bool hasCustom
+	)
 	{
 		var returnType = $"{analysisClassName}.{kind}Accessor";
-		sb.AppendLine($"\t/// <summary>Returns the {kind.ToLowerInvariant()} name accessor for {(hasCustom ? "built-in and custom" : "built-in")} {kind.ToLowerInvariant()}.</summary>");
+		sb.AppendLine(
+			$"\t/// <summary>Returns the {kind.ToLowerInvariant()} name accessor for {(hasCustom ? "built-in and custom" : "built-in")} {kind.ToLowerInvariant()}.</summary>"
+		);
 		sb.AppendLine($"\tpublic static {returnType} {kind}<{typeParam}>(this {builderType} _){constraintClause}");
 		sb.AppendLine($"\t\t=> {analysisClassName}.{kind};");
 	}

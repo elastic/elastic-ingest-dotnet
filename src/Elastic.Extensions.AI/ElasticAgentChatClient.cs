@@ -34,11 +34,7 @@ public class ElasticAgentChatClient : IChatClient
 	/// <param name="agentId">The ID of the agent to converse with.</param>
 	/// <param name="connectorId">Optional LLM connector ID to use for the conversation.</param>
 	/// <param name="providerUri">Optional URI for metadata (e.g. the Kibana URL).</param>
-	public ElasticAgentChatClient(
-		AgentBuilderClient client,
-		string agentId,
-		string? connectorId = null,
-		Uri? providerUri = null)
+	public ElasticAgentChatClient(AgentBuilderClient client, string agentId, string? connectorId = null, Uri? providerUri = null)
 	{
 		_client = client ?? throw new ArgumentNullException(nameof(client));
 		_agentId = agentId ?? throw new ArgumentNullException(nameof(agentId));
@@ -53,7 +49,8 @@ public class ElasticAgentChatClient : IChatClient
 	public async Task<ChatResponse> GetResponseAsync(
 		IEnumerable<ChatMessage> messages,
 		ChatOptions? options = null,
-		CancellationToken cancellationToken = default)
+		CancellationToken cancellationToken = default
+	)
 	{
 		var messageList = messages?.ToList() ?? throw new ArgumentNullException(nameof(messages));
 		var lastUserMessage = messageList.LastOrDefault(m => m.Role == ChatRole.User);
@@ -61,13 +58,16 @@ public class ElasticAgentChatClient : IChatClient
 
 		var conversationId = options?.ConversationId;
 
-		var response = await _client.ConverseAsync(new ConverseRequest
-		{
-			Input = input,
-			AgentId = _agentId,
-			ConversationId = conversationId,
-			ConnectorId = _connectorId
-		}, cancellationToken).ConfigureAwait(false);
+		var response = await _client.ConverseAsync(
+			new ConverseRequest
+			{
+				Input = input,
+				AgentId = _agentId,
+				ConversationId = conversationId,
+				ConnectorId = _connectorId
+			},
+			cancellationToken
+		).ConfigureAwait(false);
 
 		var assistantMessage = new ChatMessage(ChatRole.Assistant, response.Response?.Message ?? string.Empty);
 
@@ -95,7 +95,8 @@ public class ElasticAgentChatClient : IChatClient
 	public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
 		IEnumerable<ChatMessage> messages,
 		ChatOptions? options = null,
-		[EnumeratorCancellation] CancellationToken cancellationToken = default)
+		[EnumeratorCancellation] CancellationToken cancellationToken = default
+	)
 	{
 		var messageList = messages?.ToList() ?? throw new ArgumentNullException(nameof(messages));
 		var lastUserMessage = messageList.LastOrDefault(m => m.Role == ChatRole.User);
@@ -103,13 +104,16 @@ public class ElasticAgentChatClient : IChatClient
 
 		var conversationId = options?.ConversationId;
 
-		await foreach (var evt in _client.ConverseStreamAsync(new ConverseRequest
-		{
-			Input = input,
-			AgentId = _agentId,
-			ConversationId = conversationId,
-			ConnectorId = _connectorId
-		}, cancellationToken).ConfigureAwait(false))
+		await foreach (var evt in _client.ConverseStreamAsync(
+			new ConverseRequest
+			{
+				Input = input,
+				AgentId = _agentId,
+				ConversationId = conversationId,
+				ConnectorId = _connectorId
+			},
+			cancellationToken
+		).ConfigureAwait(false))
 		{
 			switch (evt)
 			{
@@ -121,7 +125,10 @@ public class ElasticAgentChatClient : IChatClient
 					yield return new ChatResponseUpdate
 					{
 						Role = ChatRole.Assistant,
-						Contents = [new TextContent(chunk.TextChunk)],
+						Contents =
+						[
+							new TextContent(chunk.TextChunk)
+						],
 						ConversationId = conversationId,
 						ModelId = _agentId,
 					};
@@ -159,8 +166,5 @@ public class ElasticAgentChatClient : IChatClient
 	}
 
 	/// <inheritdoc />
-	public void Dispose()
-	{
-		GC.SuppressFinalize(this);
-	}
+	public void Dispose() => GC.SuppressFinalize(this);
 }

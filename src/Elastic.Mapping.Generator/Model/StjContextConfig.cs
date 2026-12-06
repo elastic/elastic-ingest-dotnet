@@ -15,12 +15,7 @@ internal sealed record StjContextConfig(
 	bool IgnoreReadOnlyProperties
 )
 {
-	public static StjContextConfig Default { get; } = new(
-		NamingPolicy.Unspecified,
-		false,
-		DefaultIgnoreCondition.Never,
-		false
-	);
+	public static StjContextConfig Default { get; } = new(NamingPolicy.Unspecified, false, DefaultIgnoreCondition.Never, false);
 }
 
 /// <summary>

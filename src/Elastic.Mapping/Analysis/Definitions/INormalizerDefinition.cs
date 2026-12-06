@@ -14,14 +14,14 @@ public interface INormalizerDefinition
 }
 
 /// <summary>A custom normalizer definition with configurable filters and char filters.</summary>
-public sealed record CustomNormalizerDefinition(
-	IReadOnlyList<string> Filters,
-	IReadOnlyList<string> CharFilters
-) : INormalizerDefinition
+public sealed record CustomNormalizerDefinition(IReadOnlyList<string> Filters, IReadOnlyList<string> CharFilters) : INormalizerDefinition
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "custom" };
+		var obj = new JsonObject
+		{
+			["type"] = "custom"
+		};
 
 		if (Filters.Count > 0)
 			obj["filter"] = new JsonArray(Filters.Select(f => JsonValue.Create(f)).ToArray());
@@ -36,5 +36,9 @@ public sealed record CustomNormalizerDefinition(
 /// <summary>A lowercase normalizer definition.</summary>
 public sealed record LowercaseNormalizerDefinition : INormalizerDefinition
 {
-	public JsonObject ToJson() => new() { ["type"] = "lowercase" };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "lowercase"
+		};
 }

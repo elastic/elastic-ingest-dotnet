@@ -20,21 +20,15 @@ internal static class ElasticsearchTaskMonitor
 		ITransport transport,
 		string taskId,
 		TimeSpan pollInterval,
-		[EnumeratorCancellation] CancellationToken ctx = default)
+		[EnumeratorCancellation] CancellationToken ctx = default
+	)
 	{
 		while (!ctx.IsCancellationRequested)
 		{
-			var response = await transport.RequestAsync<JsonResponse>(
-				HttpMethod.GET,
-				$"/_tasks/{taskId}",
-				cancellationToken: ctx
-			).ConfigureAwait(false);
+			var response = await transport.RequestAsync<JsonResponse>(HttpMethod.GET, $"/_tasks/{taskId}", cancellationToken: ctx).ConfigureAwait(false);
 
 			if (response.ApiCallDetails.HttpStatusCode is not 200)
-				throw new Exception(
-					$"Failed to get task status for '{taskId}': {response}",
-					response.ApiCallDetails.OriginalException
-				);
+				throw new Exception($"Failed to get task status for '{taskId}': {response}", response.ApiCallDetails.OriginalException);
 
 			yield return response;
 

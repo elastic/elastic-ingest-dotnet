@@ -26,12 +26,12 @@ public class LatestAndSearchAliasStrategy : IAliasStrategy
 
 	/// <inheritdoc />
 	public async Task<bool> ApplyAliasesAsync(AliasContext context, CancellationToken ctx = default) =>
-		await ApplyLatestAliasAsync(context, ctx).ConfigureAwait(false)
-		&& await ApplyActiveSearchAliasAsync(context, context.IndexName, ctx).ConfigureAwait(false);
+		await ApplyLatestAliasAsync(context, ctx).ConfigureAwait(false) && await ApplyActiveSearchAliasAsync(context, context.IndexName, ctx).ConfigureAwait(
+			false
+		);
 
 	/// <inheritdoc />
-	public bool ApplyAliases(AliasContext context) =>
-		ApplyLatestAlias(context) && ApplyActiveSearchAlias(context, context.IndexName);
+	public bool ApplyAliases(AliasContext context) => ApplyLatestAlias(context) && ApplyActiveSearchAlias(context, context.IndexName);
 
 	/// <summary>
 	/// Applies the "latest" alias to the current index.
@@ -60,9 +60,7 @@ public class LatestAndSearchAliasStrategy : IAliasStrategy
 		var addAction = $$"""{ "add": { "index": "{{indexName}}", "alias": "{{latestAlias}}" } }""";
 
 		var currentLatest = await ResolveAliasIndexAsync(context.Transport, matchingIndices, latestAlias, ctx).ConfigureAwait(false);
-		var actions = !string.IsNullOrEmpty(currentLatest)
-			? string.Join(",\n", removeAction, addAction)
-			: addAction;
+		var actions = !string.IsNullOrEmpty(currentLatest) ? string.Join(",\n", removeAction, addAction) : addAction;
 
 		var body = $$"""{ "actions": [ {{actions}} ] }""";
 		var response = await context.Transport.PostAsync<StringResponse>("_aliases", PostData.String(body), ctx).ConfigureAwait(false);
@@ -90,9 +88,7 @@ public class LatestAndSearchAliasStrategy : IAliasStrategy
 		var addAction = $$"""{ "add": { "index": "{{indexPointingToLatestAlias}}", "alias": "{{context.ActiveSearchAlias}}" } }""";
 
 		var currentAlias = await ResolveAliasIndexAsync(context.Transport, matchingIndices, latestAlias, ctx).ConfigureAwait(false);
-		var actions = !string.IsNullOrEmpty(currentAlias)
-			? string.Join(",\n", removeAction, addAction)
-			: addAction;
+		var actions = !string.IsNullOrEmpty(currentAlias) ? string.Join(",\n", removeAction, addAction) : addAction;
 
 		var body = $$"""{ "actions": [ {{actions}} ] }""";
 		var response = await context.Transport.PostAsync<StringResponse>("_aliases", PostData.String(body), ctx).ConfigureAwait(false);
@@ -120,9 +116,7 @@ public class LatestAndSearchAliasStrategy : IAliasStrategy
 		var addAction = $$"""{ "add": { "index": "{{indexName}}", "alias": "{{latestAlias}}" } }""";
 
 		var currentLatest = ResolveAliasIndex(context.Transport, matchingIndices, latestAlias);
-		var actions = !string.IsNullOrEmpty(currentLatest)
-			? string.Join(",\n", removeAction, addAction)
-			: addAction;
+		var actions = !string.IsNullOrEmpty(currentLatest) ? string.Join(",\n", removeAction, addAction) : addAction;
 
 		var body = $$"""{ "actions": [ {{actions}} ] }""";
 		var response = context.Transport.Post<StringResponse>("_aliases", PostData.String(body));
@@ -149,9 +143,7 @@ public class LatestAndSearchAliasStrategy : IAliasStrategy
 		var addAction = $$"""{ "add": { "index": "{{indexPointingToLatestAlias}}", "alias": "{{context.ActiveSearchAlias}}" } }""";
 
 		var currentAlias = ResolveAliasIndex(context.Transport, matchingIndices, latestAlias);
-		var actions = !string.IsNullOrEmpty(currentAlias)
-			? string.Join(",\n", removeAction, addAction)
-			: addAction;
+		var actions = !string.IsNullOrEmpty(currentAlias) ? string.Join(",\n", removeAction, addAction) : addAction;
 
 		var body = $$"""{ "actions": [ {{actions}} ] }""";
 		var response = context.Transport.Post<StringResponse>("_aliases", PostData.String(body));
@@ -165,9 +157,9 @@ public class LatestAndSearchAliasStrategy : IAliasStrategy
 	/// </summary>
 	private static async Task<string?> ResolveLatestIndexAsync(ITransport transport, string matchingIndices, CancellationToken ctx)
 	{
-		var response = await transport.RequestAsync<JsonResponse>(
-			HttpMethod.GET, $"_resolve/index/{matchingIndices}", cancellationToken: ctx
-		).ConfigureAwait(false);
+		var response = await transport.RequestAsync<JsonResponse>(HttpMethod.GET, $"_resolve/index/{matchingIndices}", cancellationToken: ctx).ConfigureAwait(
+			false
+		);
 		return ExtractLatestIndexName(response);
 	}
 
@@ -176,9 +168,7 @@ public class LatestAndSearchAliasStrategy : IAliasStrategy
 	/// </summary>
 	private static string? ResolveLatestIndex(ITransport transport, string matchingIndices)
 	{
-		var response = transport.Request<JsonResponse>(
-			HttpMethod.GET, $"_resolve/index/{matchingIndices}"
-		);
+		var response = transport.Request<JsonResponse>(HttpMethod.GET, $"_resolve/index/{matchingIndices}");
 		return ExtractLatestIndexName(response);
 	}
 
@@ -222,20 +212,22 @@ public class LatestAndSearchAliasStrategy : IAliasStrategy
 
 	private static async Task<string?> CatAliasIndexAsync(ITransport transport, string alias, CancellationToken ctx)
 	{
-		var rq = new RequestConfiguration { Accept = "text/plain" };
-		var response = await transport.RequestAsync<StringResponse>(
-			HttpMethod.GET, $"_cat/aliases/{alias}?h=index", null, rq, ctx
-		).ConfigureAwait(false);
+		var rq = new RequestConfiguration
+		{
+			Accept = "text/plain"
+		};
+		var response = await transport.RequestAsync<StringResponse>(HttpMethod.GET, $"_cat/aliases/{alias}?h=index", null, rq, ctx).ConfigureAwait(false);
 		var index = response.Body?.Trim(Environment.NewLine.ToCharArray());
 		return string.IsNullOrEmpty(index) ? null : index;
 	}
 
 	private static string? CatAliasIndex(ITransport transport, string alias)
 	{
-		var rq = new RequestConfiguration { Accept = "text/plain" };
-		var response = transport.Request<StringResponse>(
-			HttpMethod.GET, $"_cat/aliases/{alias}?h=index", null, rq
-		);
+		var rq = new RequestConfiguration
+		{
+			Accept = "text/plain"
+		};
+		var response = transport.Request<StringResponse>(HttpMethod.GET, $"_cat/aliases/{alias}?h=index", null, rq);
 		var index = response.Body?.Trim(Environment.NewLine.ToCharArray());
 		return string.IsNullOrEmpty(index) ? null : index;
 	}

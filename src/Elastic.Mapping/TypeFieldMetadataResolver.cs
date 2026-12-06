@@ -19,8 +19,7 @@ public class TypeFieldMetadataResolver(IElasticsearchMappingContext? context = n
 	private readonly ConcurrentDictionary<MemberInfo, string> _fieldNameCache = new();
 
 	/// <summary>Resolves the ES field name for a C# member.</summary>
-	public string Resolve(MemberInfo member) =>
-		_fieldNameCache.GetOrAdd(member, ResolveFieldName);
+	public string Resolve(MemberInfo member) => _fieldNameCache.GetOrAdd(member, ResolveFieldName);
 
 	/// <summary>Checks if a property should be ignored.</summary>
 	public bool IsIgnored(MemberInfo member)
@@ -33,8 +32,7 @@ public class TypeFieldMetadataResolver(IElasticsearchMappingContext? context = n
 	}
 
 	/// <summary>Gets the generated property map for materialization.</summary>
-	public Dictionary<string, PropertyInfo>? GetGeneratedPropertyMap(Type type) =>
-		GetTypeMetadata(type)?.GetPropertyMapFunc?.Invoke();
+	public Dictionary<string, PropertyInfo>? GetGeneratedPropertyMap(Type type) => GetTypeMetadata(type)?.GetPropertyMapFunc?.Invoke();
 
 	/// <summary>Checks if a member's field is a text type (requires .keyword for exact-match operations).</summary>
 	public bool IsTextField(MemberInfo member)
@@ -59,8 +57,7 @@ public class TypeFieldMetadataResolver(IElasticsearchMappingContext? context = n
 	}
 
 	/// <summary>Gets which resolution path was used for a type.</summary>
-	public MetadataSource? GetResolutionSource(Type type) =>
-		GetTypeMetadata(type)?.Source;
+	public MetadataSource? GetResolutionSource(Type type) => GetTypeMetadata(type)?.Source;
 
 	/// <summary>Gets resolved metadata for a type.</summary>
 	public TypeFieldMetadata? GetTypeMetadata(Type? type)

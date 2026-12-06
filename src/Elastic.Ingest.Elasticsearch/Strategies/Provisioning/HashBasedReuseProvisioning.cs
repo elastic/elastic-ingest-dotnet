@@ -48,10 +48,13 @@ public class HashBasedReuseProvisioning : IIndexProvisioningStrategy
 		if (hasPreviousVersions.ApiCallDetails.HttpStatusCode != 200)
 			return null;
 
-		var rq = new RequestConfiguration { Accept = "text/plain" };
-		var catResponse = await transport.RequestAsync<StringResponse>(
-			HttpMethod.GET, $"_cat/aliases/{latestAlias}?h=index", null, rq, ctx
-		).ConfigureAwait(false);
+		var rq = new RequestConfiguration
+		{
+			Accept = "text/plain"
+		};
+		var catResponse = await transport.RequestAsync<StringResponse>(HttpMethod.GET, $"_cat/aliases/{latestAlias}?h=index", null, rq, ctx).ConfigureAwait(
+			false
+		);
 
 		var index = catResponse.Body.Trim(Environment.NewLine.ToCharArray());
 		return string.IsNullOrEmpty(index) ? null : index;
@@ -64,10 +67,11 @@ public class HashBasedReuseProvisioning : IIndexProvisioningStrategy
 		if (hasPreviousVersions.ApiCallDetails.HttpStatusCode != 200)
 			return null;
 
-		var rq = new RequestConfiguration { Accept = "text/plain" };
-		var catResponse = transport.Request<StringResponse>(
-			HttpMethod.GET, $"_cat/aliases/{latestAlias}?h=index", null, rq
-		);
+		var rq = new RequestConfiguration
+		{
+			Accept = "text/plain"
+		};
+		var catResponse = transport.Request<StringResponse>(HttpMethod.GET, $"_cat/aliases/{latestAlias}?h=index", null, rq);
 
 		var index = catResponse.Body.Trim(Environment.NewLine.ToCharArray());
 		return string.IsNullOrEmpty(index) ? null : index;

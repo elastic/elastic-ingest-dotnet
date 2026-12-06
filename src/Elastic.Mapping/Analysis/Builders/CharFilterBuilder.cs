@@ -66,11 +66,7 @@ public sealed class PatternReplaceCharFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator CharFilterBuilder(PatternReplaceCharFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new PatternReplaceCharFilterDefinition(
-			builder._pattern,
-			builder._replacement,
-			builder._flags
-		));
+		builder._parent.SetDefinition(new PatternReplaceCharFilterDefinition(builder._pattern, builder._replacement, builder._flags));
 		return builder._parent;
 	}
 }
@@ -87,7 +83,10 @@ public sealed class MappingCharFilterBuilder
 	/// <summary>Sets the mappings inline.</summary>
 	public MappingCharFilterBuilder Mappings(params string[] mappings)
 	{
-		_mappings = [.. mappings];
+		_mappings =
+		[
+			.. mappings
+		];
 		return this;
 	}
 
@@ -101,10 +100,7 @@ public sealed class MappingCharFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator CharFilterBuilder(MappingCharFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new MappingCharFilterDefinition(
-			builder._mappings,
-			builder._mappingsPath
-		));
+		builder._parent.SetDefinition(new MappingCharFilterDefinition(builder._mappings, builder._mappingsPath));
 		return builder._parent;
 	}
 }
@@ -120,7 +116,10 @@ public sealed class HtmlStripCharFilterBuilder
 	/// <summary>Sets the tags to escape (not strip).</summary>
 	public HtmlStripCharFilterBuilder EscapedTags(params string[] tags)
 	{
-		_escapedTags = [.. tags];
+		_escapedTags =
+		[
+			.. tags
+		];
 		return this;
 	}
 
@@ -158,10 +157,7 @@ public sealed class KuromojiIterationMarkCharFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator CharFilterBuilder(KuromojiIterationMarkCharFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new KuromojiIterationMarkCharFilterDefinition(
-			builder._normalizeKanji,
-			builder._normalizeKana
-		));
+		builder._parent.SetDefinition(new KuromojiIterationMarkCharFilterDefinition(builder._normalizeKanji, builder._normalizeKana));
 		return builder._parent;
 	}
 }
@@ -192,10 +188,7 @@ public sealed class IcuNormalizerCharFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator CharFilterBuilder(IcuNormalizerCharFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new IcuNormalizerCharFilterDefinition(
-			builder._name,
-			builder._mode
-		));
+		builder._parent.SetDefinition(new IcuNormalizerCharFilterDefinition(builder._name, builder._mode));
 		return builder._parent;
 	}
 }

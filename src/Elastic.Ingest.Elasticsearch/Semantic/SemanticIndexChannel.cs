@@ -56,24 +56,26 @@ public class SemanticIndexChannelOptions<TDocument>(ITransport transport) : Cata
 }
 
 /// A channel that writes to an index which allows you to bootstrap inference endpoints <see cref="BootstrapElasticsearch"/> in a controlled fashion.
-public class SemanticIndexChannel<TDocument> : CatalogIndexChannel<TDocument, SemanticIndexChannelOptions<TDocument>>
-	where TDocument : class
+public class SemanticIndexChannel<TDocument> : CatalogIndexChannel<TDocument, SemanticIndexChannelOptions<TDocument>> where TDocument : class
 {
 	private readonly InferenceEndpointStep _inferenceStep;
 	private readonly InferenceEndpointStep _searchInferenceStep;
 
 	/// <inheritdoc cref="SemanticIndexChannel{TDocument}"/>
-	public SemanticIndexChannel(SemanticIndexChannelOptions<TDocument> options) : this(options, null) { }
+	public SemanticIndexChannel(SemanticIndexChannelOptions<TDocument> options) : this(options, null)
+	{ }
 
 	/// <inheritdoc cref="SemanticIndexChannel{TDocument}"/>
-	public SemanticIndexChannel(SemanticIndexChannelOptions<TDocument> options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners)
-		: base(options, callbackListeners)
+	public SemanticIndexChannel(
+		SemanticIndexChannelOptions<TDocument> options,
+		ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners
+	) : base(options, callbackListeners)
 	{
 		var type = typeof(TDocument).Name.ToLowerInvariant();
 		InferenceId = Options.InferenceId ?? $"{type}-elser";
 		if (options.UsePreexistingInferenceIds)
-			SearchInferenceId = Options.SearchInferenceId ?? Options.InferenceId
-				?? throw new ArgumentException("InferenceId must be set when UsePreexistingInferenceIds is true");
+			SearchInferenceId = Options.SearchInferenceId ?? Options.InferenceId ??
+				throw new ArgumentException("InferenceId must be set when UsePreexistingInferenceIds is true");
 		else
 			SearchInferenceId = Options.SearchInferenceId ?? $"{type}-search-elser";
 
@@ -81,7 +83,12 @@ public class SemanticIndexChannel<TDocument> : CatalogIndexChannel<TDocument, Se
 			throw new ArgumentException("SemanticIndexChannel does not support ScriptedHashBulkUpsertLookup");
 
 		_inferenceStep = new InferenceEndpointStep(InferenceId, Options.IndexNumThreads, Options.UsePreexistingInferenceIds, Options.InferenceCreateTimeout);
-		_searchInferenceStep = new InferenceEndpointStep(SearchInferenceId, Options.SearchNumThreads, Options.UsePreexistingInferenceIds, Options.InferenceCreateTimeout);
+		_searchInferenceStep = new InferenceEndpointStep(
+			SearchInferenceId,
+			Options.SearchNumThreads,
+			Options.UsePreexistingInferenceIds,
+			Options.InferenceCreateTimeout
+		);
 	}
 
 	/// The inference id used, either explicitly passed <see cref="SemanticIndexChannelOptions{TDocument}.InferenceId"/> or a precomputed one based on <typeparamref name="TDocument"/>
@@ -133,11 +140,12 @@ public class SemanticIndexChannel<TDocument> : CatalogIndexChannel<TDocument, Se
 		return await base.BootstrapElasticsearchAsync(bootstrapMethod, ctx).ConfigureAwait(false);
 	}
 
-	private BootstrapContext CreateInferenceBootstrapContext(BootstrapMethod bootstrapMethod) => new()
-	{
-		Transport = Options.Transport,
-		BootstrapMethod = bootstrapMethod,
-		TemplateName = TemplateName,
-		TemplateWildcard = TemplateWildcard
-	};
+	private BootstrapContext CreateInferenceBootstrapContext(BootstrapMethod bootstrapMethod) =>
+		new()
+		{
+			Transport = Options.Transport,
+			BootstrapMethod = bootstrapMethod,
+			TemplateName = TemplateName,
+			TemplateWildcard = TemplateWildcard
+		};
 }

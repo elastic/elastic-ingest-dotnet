@@ -105,11 +105,7 @@ public sealed class CustomAnalyzerBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator AnalyzerBuilder(CustomAnalyzerBuilder builder)
 	{
-		builder._parent.SetDefinition(new CustomAnalyzerDefinition(
-			builder._tokenizer,
-			builder._filters.ToList(),
-			builder._charFilters.ToList()
-		));
+		builder._parent.SetDefinition(new CustomAnalyzerDefinition(builder._tokenizer, builder._filters.ToList(), builder._charFilters.ToList()));
 		return builder._parent;
 	}
 }
@@ -148,11 +144,7 @@ public sealed class PatternAnalyzerBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator AnalyzerBuilder(PatternAnalyzerBuilder builder)
 	{
-		builder._parent.SetDefinition(new PatternAnalyzerDefinition(
-			builder._pattern,
-			builder._lowercase,
-			builder._stopwords
-		));
+		builder._parent.SetDefinition(new PatternAnalyzerDefinition(builder._pattern, builder._lowercase, builder._stopwords));
 		return builder._parent;
 	}
 }
@@ -183,10 +175,7 @@ public sealed class StandardAnalyzerBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator AnalyzerBuilder(StandardAnalyzerBuilder builder)
 	{
-		builder._parent.SetDefinition(new StandardAnalyzerDefinition(
-			builder._stopwords,
-			builder._maxTokenLength
-		));
+		builder._parent.SetDefinition(new StandardAnalyzerDefinition(builder._stopwords, builder._maxTokenLength));
 		return builder._parent;
 	}
 }
@@ -225,11 +214,7 @@ public sealed class FingerprintAnalyzerBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator AnalyzerBuilder(FingerprintAnalyzerBuilder builder)
 	{
-		builder._parent.SetDefinition(new FingerprintAnalyzerDefinition(
-			builder._separator,
-			builder._maxOutputSize,
-			builder._stopwords
-		));
+		builder._parent.SetDefinition(new FingerprintAnalyzerDefinition(builder._separator, builder._maxOutputSize, builder._stopwords));
 		return builder._parent;
 	}
 }

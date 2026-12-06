@@ -3,8 +3,8 @@
 // See the LICENSE file in the project root for more information
 
 using System;
-using Elastic.Ingest.Elasticsearch.Indices;
 using Elastic.Ingest.Elasticsearch.Bulk;
+using Elastic.Ingest.Elasticsearch.Indices;
 using Elastic.Ingest.Elasticsearch.Serialization;
 using static System.Globalization.CultureInfo;
 
@@ -29,16 +29,13 @@ public class IndexIngestStrategy<TDocument> : IDocumentIngestStrategy<TDocument>
 		_url = baseBulkPathAndQuery;
 
 		// When the configured index format represents a fixed index name, optimize
-		if (string.Format(InvariantCulture, options.IndexFormat, DateTimeOffset.UtcNow)
-			.Equals(options.IndexFormat, StringComparison.Ordinal))
+		if (string.Format(InvariantCulture, options.IndexFormat, DateTimeOffset.UtcNow).Equals(options.IndexFormat, StringComparison.Ordinal))
 		{
 			_url = $"{options.IndexFormat}/{baseBulkPathAndQuery}";
 			_skipIndexNameOnOperations = true;
 		}
 
-		_refreshTargets = _skipIndexNameOnOperations
-			? options.IndexFormat
-			: string.Format(InvariantCulture, options.IndexFormat, "*");
+		_refreshTargets = _skipIndexNameOnOperations ? options.IndexFormat : string.Format(InvariantCulture, options.IndexFormat, "*");
 	}
 
 	/// <inheritdoc />

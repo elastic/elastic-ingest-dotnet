@@ -17,7 +17,11 @@ namespace Elastic.Mapping.Generator.Analysis;
 internal static class AddPropertyFieldMisuseParser
 {
 	// Methods we validate (user-facing only; generated AddPropertyField/AddFieldDirect are excluded)
-	private static readonly HashSet<string> ValidatedMethods = ["AddField", "AddProperty"];
+	private static readonly HashSet<string> ValidatedMethods =
+	[
+		"AddField",
+		"AddProperty"
+	];
 
 	/// <summary>
 	/// Parses a <c>ConfigureMappings</c> method and returns any misuse findings.
@@ -27,10 +31,7 @@ internal static class AddPropertyFieldMisuseParser
 	/// Map from Elasticsearch field name → Elasticsearch field type, derived from the document model's properties.
 	/// </param>
 	/// <param name="ct">Cancellation token.</param>
-	public static ImmutableArray<MappingMisuseFinding> Parse(
-		IMethodSymbol method,
-		IReadOnlyDictionary<string, string> fieldNameToType,
-		CancellationToken ct)
+	public static ImmutableArray<MappingMisuseFinding> Parse(IMethodSymbol method, IReadOnlyDictionary<string, string> fieldNameToType, CancellationToken ct)
 	{
 		ct.ThrowIfCancellationRequested();
 
@@ -83,15 +84,18 @@ internal static class AddPropertyFieldMisuseParser
 				continue;
 
 			var span = firstArgExpr.Span;
-			findings.Add(new MappingMisuseFinding(
-				diagnosticId,
-				parentFieldName,
-				pathLiteral,
-				childSegment,
-				parentFieldType,
-				syntaxRef.SyntaxTree.FilePath,
-				span.Start,
-				span.Length));
+			findings.Add(
+				new MappingMisuseFinding(
+					diagnosticId,
+					parentFieldName,
+					pathLiteral,
+					childSegment,
+					parentFieldType,
+					syntaxRef.SyntaxTree.FilePath,
+					span.Start,
+					span.Length
+				)
+			);
 		}
 
 		return findings.ToImmutable();
@@ -100,16 +104,14 @@ internal static class AddPropertyFieldMisuseParser
 	internal static string? ExtractStringLiteral(ExpressionSyntax expression)
 	{
 		// Simple string literal: "name"
-		if (expression is LiteralExpressionSyntax
-			{
-				RawKind: (int)Microsoft.CodeAnalysis.CSharp.SyntaxKind.StringLiteralExpression
-			} literal)
+		if (expression is LiteralExpressionSyntax { RawKind: (int)Microsoft.CodeAnalysis.CSharp.SyntaxKind.StringLiteralExpression } literal)
 			return literal.Token.ValueText;
 
 		// Interpolated string with no interpolations: $"name"
-		if (expression is InterpolatedStringExpressionSyntax interpolated &&
-			interpolated.Contents.Count == 1 &&
-			interpolated.Contents[0] is InterpolatedStringTextSyntax textContent)
+		if (
+			expression is InterpolatedStringExpressionSyntax interpolated && interpolated.Contents.Count == 1 &&
+			interpolated.Contents[0] is InterpolatedStringTextSyntax textContent
+		)
 			return textContent.TextToken.ValueText;
 
 		return null;

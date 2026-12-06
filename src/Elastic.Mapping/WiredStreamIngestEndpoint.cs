@@ -42,11 +42,10 @@ public static class WiredStreamIngestEndpointExtensions
 	/// <summary>
 	/// Returns the bulk URL path prefix for the endpoint (without trailing slash).
 	/// </summary>
-	public static string ToBulkPathPrefix(this WiredStreamIngestEndpoint endpoint) =>
-		endpoint switch
-		{
-			WiredStreamIngestEndpoint.LogsEcs => "logs.ecs",
-			WiredStreamIngestEndpoint.LogsOtel => "logs.otel",
-			_ => "logs"
-		};
+	public static string ToBulkPathPrefix(this WiredStreamIngestEndpoint endpoint) => endpoint switch
+	{
+		WiredStreamIngestEndpoint.LogsEcs => "logs.ecs",
+		WiredStreamIngestEndpoint.LogsOtel => "logs.otel",
+		_ => "logs"
+	};
 }

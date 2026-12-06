@@ -71,15 +71,5 @@ public sealed class DynamicTemplateBuilder
 		return this;
 	}
 
-	internal DynamicTemplateDefinition GetDefinition() =>
-		new(
-			_name,
-			_match,
-			_unmatch,
-			_pathMatch,
-			_pathUnmatch,
-			_matchMappingType,
-			_matchPattern,
-			_mapping
-		);
+	internal DynamicTemplateDefinition GetDefinition() => new(_name, _match, _unmatch, _pathMatch, _pathUnmatch, _matchMappingType, _matchPattern, _mapping);
 }

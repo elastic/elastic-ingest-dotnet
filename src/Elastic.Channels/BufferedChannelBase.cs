@@ -56,11 +56,7 @@ public interface IBufferedChannel<in TEvent> : IDisposable
 /// <typeparam name="TChannelOptions">Concrete channel options implementation</typeparam>
 /// <typeparam name="TEvent">The type of data we are looking to <see cref="ExportAsync"/></typeparam>
 /// <typeparam name="TResponse">The type of responses we are expecting to get back from <see cref="ExportAsync"/></typeparam>
-public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
-	: ChannelWriter<TEvent>, IBufferedChannel<TEvent>
-	where TChannelOptions : ChannelOptionsBase<TEvent, TResponse>
-	where TResponse : class, new()
-	where TEvent : class
+public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : ChannelWriter<TEvent>, IBufferedChannel<TEvent> where TChannelOptions : ChannelOptionsBase<TEvent, TResponse> where TResponse : class, new() where TEvent : class
 {
 	private readonly Task _inTask;
 	private readonly Task _outTask;
@@ -103,8 +99,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 	private int _phase = (int)ChannelPhase.Running;
 	private readonly TaskCompletionSource<bool> _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-	private bool TryTransition(ChannelPhase from, ChannelPhase to) =>
-		Interlocked.CompareExchange(ref _phase, (int)to, (int)from) == (int)from;
+	private bool TryTransition(ChannelPhase from, ChannelPhase to) => Interlocked.CompareExchange(ref _phase, (int)to, (int)from) == (int)from;
 
 	/// <summary>An accepted item reached an end. When it was the last one of a completing channel, the channel is drained.</summary>
 	private void ReleasePending(long count)
@@ -150,12 +145,13 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 	private List<Task> _taskList;
 
 	/// <summary> </summary>
-	public bool OutboundStarted  => _waitForOutboundRead.IsSet;
+	public bool OutboundStarted => _waitForOutboundRead.IsSet;
 
 	internal InboundBuffer<TEvent> InboundBuffer { get; }
 
 	/// <inheritdoc cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}"/>
-	protected BufferedChannelBase(TChannelOptions options) : this(options, null) { }
+	protected BufferedChannelBase(TChannelOptions options) : this(options, null)
+	{ }
 
 	/// <inheritdoc cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}"/>
 	protected BufferedChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, TResponse>>? callbackListeners)
@@ -165,16 +161,22 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 			: new CancellationTokenSource();
 		Options = options;
 
-		var listeners = callbackListeners == null ? [Options] : callbackListeners.Concat([Options]).ToArray();
-		DiagnosticsListener = listeners
-			.Select(l => (l is IChannelDiagnosticsListener c) ? c : null)
-			.FirstOrDefault(e => e != null);
+		var listeners = callbackListeners == null
+			? [
+				Options
+			]
+			: callbackListeners.Concat([
+				Options
+			]).ToArray();
+		DiagnosticsListener = listeners.Select(l => (l is IChannelDiagnosticsListener c) ? c : null).FirstOrDefault(e => e != null);
 		if (DiagnosticsListener == null && !options.DisableDiagnostics)
 		{
 			// if no debug listener was already provided but was requested explicitly create one.
 			var l = new ChannelDiagnosticsListener<TEvent, TResponse>(GetType().Name);
 			DiagnosticsListener = l;
-			listeners = listeners.Concat([l]).ToArray();
+			listeners = listeners.Concat([
+				l
+			]).ToArray();
 		}
 		_callbacks = new ChannelCallbackInvoker<TEvent, TResponse>(listeners);
 
@@ -193,53 +195,58 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 		_throttleExportTasks = new SemaphoreSlim(MaxConcurrency, MaxConcurrency);
 		_signal = options.BufferOptions.WaitHandle;
 		_waitForOutboundRead = new CountdownEvent(1);
-		OutChannel = Channel.CreateBounded<IOutboundBuffer<TEvent>>(
-			new BoundedChannelOptions(MaxConcurrency * 4)
-			{
-				SingleReader = false,
-				SingleWriter = true,
-				// Stephen Toub comment: https://github.com/dotnet/runtime/issues/26338#issuecomment-393720727
-				// AFAICT this is fine since we run in a dedicated long running task.
-				AllowSynchronousContinuations = true,
-				// wait does not block it simply signals that Writer.TryWrite should return false and be retried
-				// DropWrite will make `TryWrite` always return true, which is not what we want.
-				FullMode = BoundedChannelFullMode.Wait
-			});
-
-		//we don't expose the fact TEvent is nullable to the consumer
-		Action<TEvent?> itemDropped = e =>
+		OutChannel = Channel.CreateBounded<IOutboundBuffer<TEvent>>(new BoundedChannelOptions(MaxConcurrency * 4)
 		{
-			if (e is null) return;
-			// a dropped item was counted when it was written, and it will never be read
-			Interlocked.Decrement(ref _inflightEvents);
-			ReleasePending(1);
-			options.BufferItemDropped?.Invoke(e);
-		};
-		InChannel = Channel.CreateBounded<TEvent?>(new BoundedChannelOptions(maxIn)
-		{
-			SingleReader = true,
-			SingleWriter = false,
+			SingleReader = false,
+			SingleWriter = true,
 			// Stephen Toub comment: https://github.com/dotnet/runtime/issues/26338#issuecomment-393720727
 			// AFAICT this is fine since we run in a dedicated long running task.
 			AllowSynchronousContinuations = true,
 			// wait does not block it simply signals that Writer.TryWrite should return false and be retried
 			// DropWrite will make `TryWrite` always return true, which is not what we want.
-			FullMode = options.BufferOptions.BoundedChannelFullMode
-		}, itemDropped);
+			FullMode = BoundedChannelFullMode.Wait
+		});
+
+		//we don't expose the fact TEvent is nullable to the consumer
+		Action<TEvent?> itemDropped = e =>
+		{
+			if (e is null)
+				return;
+			// a dropped item was counted when it was written, and it will never be read
+			Interlocked.Decrement(ref _inflightEvents);
+			ReleasePending(1);
+			options.BufferItemDropped?.Invoke(e);
+		};
+		InChannel = Channel.CreateBounded<TEvent?>(
+			new BoundedChannelOptions(maxIn)
+			{
+				SingleReader = true,
+				SingleWriter = false,
+				// Stephen Toub comment: https://github.com/dotnet/runtime/issues/26338#issuecomment-393720727
+				// AFAICT this is fine since we run in a dedicated long running task.
+				AllowSynchronousContinuations = true,
+				// wait does not block it simply signals that Writer.TryWrite should return false and be retried
+				// DropWrite will make `TryWrite` always return true, which is not what we want.
+				FullMode = options.BufferOptions.BoundedChannelFullMode
+			},
+			itemDropped
+		);
 
 		InboundBuffer = new InboundBuffer<TEvent>(BatchExportSize, BufferOptions.OutboundBufferMaxLifetime, TimeProvider);
 
-		_outTask = Task.Factory.StartNew(async () =>
-				await ConsumeOutboundEventsAsync().ConfigureAwait(false),
+		_outTask = Task.Factory.StartNew(
+			async () => await ConsumeOutboundEventsAsync().ConfigureAwait(false),
 			CancellationToken.None,
 			TaskCreationOptions.LongRunning | TaskCreationOptions.PreferFairness,
-			TaskScheduler.Default);
+			TaskScheduler.Default
+		);
 
-		_inTask = Task.Factory.StartNew(async () =>
-				await ConsumeInboundEventsAsync(BatchExportSize, BufferOptions.OutboundBufferMaxLifetime).ConfigureAwait(false),
+		_inTask = Task.Factory.StartNew(
+			async () => await ConsumeInboundEventsAsync(BatchExportSize, BufferOptions.OutboundBufferMaxLifetime).ConfigureAwait(false),
 			CancellationToken.None,
 			TaskCreationOptions.LongRunning | TaskCreationOptions.PreferFairness,
-			TaskScheduler.Default);
+			TaskScheduler.Default
+		);
 	}
 
 	/// <summary>
@@ -346,7 +353,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 		foreach (var e in events)
 		{
 			var written = await WaitToWriteAsync(e, ctx).ConfigureAwait(false);
-			if (!written) allWritten = written;
+			if (!written)
+				allWritten = written;
 		}
 		return allWritten;
 	}
@@ -359,7 +367,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 		foreach (var @event in events)
 		{
 			var written = TryWrite(@event);
-			if (!written) allWritten = written;
+			if (!written)
+				allWritten = written;
 		}
 
 		return allWritten;
@@ -404,8 +413,10 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 		{
 			if (_waitForOutboundRead is { IsSet: false })
 				_waitForOutboundRead.Signal();
-			if (TokenSource.Token.IsCancellationRequested) break;
-			if (_signal is { IsSet: true }) break;
+			if (TokenSource.Token.IsCancellationRequested)
+				break;
+			if (_signal is { IsSet: true })
+				break;
 
 			while (OutChannel.Reader.TryRead(out var buffer))
 			{
@@ -443,8 +454,10 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 			var maxRetries = Options.BufferOptions.ExportMaxRetries;
 			for (var i = 0; i <= maxRetries && items.Count > 0; i++)
 			{
-				if (TokenSource.Token.IsCancellationRequested) break;
-				if (_signal is { IsSet: true }) break;
+				if (TokenSource.Token.IsCancellationRequested)
+					break;
+				if (_signal is { IsSet: true })
+					break;
 
 				_callbacks.ExportItemsAttemptCallback?.Invoke(i, items.Count);
 				TResponse? response = null;
@@ -455,13 +468,15 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 				try
 				{
 					response = await ExportAsync(items, TokenSource.Token).ConfigureAwait(false);
-					_callbacks.ExportResponseCallback?.Invoke(response,
+					_callbacks.ExportResponseCallback?.Invoke(
+						response,
 						new WriteTrackingBufferEventData
 						{
 							Count = outboundBuffer.Count,
 							DurationSinceFirstWrite = outboundBuffer.DurationSinceFirstWrite,
 							EstimatedBytes = outboundBuffer.EstimatedBytes
-						});
+						}
+					);
 				}
 				catch (Exception e)
 				{
@@ -478,11 +493,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 				}
 
 				// An export that threw and was allowed to retry has no response to pick items from, so all of them are tried again.
-				items = threw
-					? items
-					: response == null
-						? EmptyArraySegments<TEvent>.Empty
-						: RetryBuffer(response, items, outboundBuffer);
+				items = threw ? items : response == null ? EmptyArraySegments<TEvent>.Empty : RetryBuffer(response, items, outboundBuffer);
 				if (items.Count > 0 && i == 0)
 					_callbacks.ExportRetryableCountCallback?.Invoke(items.Count);
 
@@ -516,7 +527,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 	/// </summary>
 	private static void TrySignal(CountdownEvent? countdown)
 	{
-		if (countdown is not { IsSet: false }) return;
+		if (countdown is not { IsSet: false })
+			return;
 		try
 		{
 			countdown.Signal();
@@ -532,7 +544,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 	/// <summary>Wakes the inbound reader so a partial buffer is flushed on time. Nothing to do when items are waiting: the reader is awake.</summary>
 	private void WakeInboundReader()
 	{
-		if (InChannel.Reader.CanCount && InChannel.Reader.Count > 0) return;
+		if (InChannel.Reader.CanCount && InChannel.Reader.Count > 0)
+			return;
 		_ = InChannel.Writer.TryWrite(null);
 	}
 
@@ -545,8 +558,12 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 		// A buffer that is not full is flushed once it has waited for maxInterval. The reader sleeps in WaitToReadAsync, so a timer
 		// wakes it: armed when a buffer gets its first item, disarmed when the buffer is flushed. One timer for the life of the loop,
 		// where each read used to create a Task.Delay and a WhenAny and left the losing timer running until it expired.
-		using var flushTimer = TimeProvider.CreateTimer(static state => ((BufferedChannelBase<TChannelOptions, TEvent, TResponse>)state!).WakeInboundReader(),
-			this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+		using var flushTimer = TimeProvider.CreateTimer(
+			static state => ((BufferedChannelBase<TChannelOptions, TEvent, TResponse>)state!).WakeInboundReader(),
+			this,
+			Timeout.InfiniteTimeSpan,
+			Timeout.InfiniteTimeSpan
+		);
 
 		try
 		{
@@ -556,8 +573,10 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 				if (!await reader.WaitToReadAsync(TokenSource.Token).ConfigureAwait(false))
 					break;
 
-				if (TokenSource.Token.IsCancellationRequested) break;
-				if (_signal is { IsSet: true }) break;
+				if (TokenSource.Token.IsCancellationRequested)
+					break;
+				if (_signal is { IsSet: true })
+					break;
 
 				while (InboundBuffer.Count < maxQueuedMessages && reader.TryRead(out var item))
 				{
@@ -628,9 +647,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 			return false;
 		}
 
-		return OutChannel.Writer.TryWrite(buffer)
-			? new ValueTask<bool>(true)
-			: new ValueTask<bool>(AsyncSlowPathAsync(buffer));
+		return OutChannel.Writer.TryWrite(buffer) ? new ValueTask<bool>(true) : new ValueTask<bool>(AsyncSlowPathAsync(buffer));
 	}
 
 	/// <summary>
@@ -695,13 +712,15 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 							cts.Cancel();
 #endif
 						}
-						else await run.FlushAsync().ConfigureAwait(false);
+						else
+							await run.FlushAsync().ConfigureAwait(false);
 					}
 					else
 						await run.FlushAsync().ConfigureAwait(false);
 					hasNext = await moveNext.ConfigureAwait(false);
 				}
-				if (!hasNext) break;
+				if (!hasNext)
+					break;
 				await run.AddAsync(enumerator.Current).ConfigureAwait(false);
 			}
 			await run.FlushAsync().ConfigureAwait(false);
@@ -762,7 +781,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 
 		public async Task FlushAsync()
 		{
-			if (_count == 0 || _batch is null) return;
+			if (_count == 0 || _batch is null)
+				return;
 
 			var buffer = new PullBuffer<TEvent>(_batch, _count, BatchAge, _channel.PullPool);
 			_batch = null;
@@ -804,7 +824,10 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 				_batch = null;
 				_count = 0;
 			}
-			try { await Task.WhenAll(_inflight).ConfigureAwait(false); }
+			try
+			{
+				await Task.WhenAll(_inflight).ConfigureAwait(false);
+			}
 			catch
 			{
 				// the original failure is the one that matters
@@ -815,11 +838,14 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 	/// <inheritdoc cref="object.ToString"/>>
 	public override string ToString()
 	{
-		if (DiagnosticsListener == null) return base.ToString() ?? string.Empty;
+		if (DiagnosticsListener == null)
+			return base.ToString() ?? string.Empty;
 		var sb = new StringBuilder();
 		sb.AppendLine(DiagnosticsListener.ToString());
 		sb.AppendLine(((FormattableString)$"{nameof(InflightEvents)}: {InflightEvents:N0}").ToString(CultureInfo.CurrentCulture));
-		sb.AppendLine(((FormattableString)$"{nameof(BufferOptions.InboundBufferMaxSize)}: {BufferOptions.InboundBufferMaxSize:N0}").ToString(CultureInfo.CurrentCulture));
+		sb.AppendLine(
+			((FormattableString)$"{nameof(BufferOptions.InboundBufferMaxSize)}: {BufferOptions.InboundBufferMaxSize:N0}").ToString(CultureInfo.CurrentCulture)
+		);
 		sb.AppendLine(((FormattableString)$"{nameof(InflightExportOperations)}: {InflightExportOperations:N0}").ToString(CultureInfo.CurrentCulture));
 		sb.AppendLine(((FormattableString)$"{nameof(BatchExportSize)}: {BatchExportSize:N0}").ToString(CultureInfo.CurrentCulture));
 		sb.AppendLine(((FormattableString)$"{nameof(DrainSize)}: {DrainSize:N0}").ToString(CultureInfo.CurrentCulture));
@@ -833,7 +859,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse>
 	{
 		// once: a second call, or a call from a finalizer, finds the channel disposed already
 		var before = (ChannelPhase)Interlocked.Exchange(ref _phase, (int)ChannelPhase.Disposed);
-		if (before == ChannelPhase.Disposed) return;
+		if (before == ChannelPhase.Disposed)
+			return;
 		// a waiter for the drain is told it did not happen, unless it did
 		_ = _drained.TrySetResult(before == ChannelPhase.Drained);
 

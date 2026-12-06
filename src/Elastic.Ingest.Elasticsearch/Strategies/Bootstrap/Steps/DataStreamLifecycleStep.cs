@@ -22,8 +22,7 @@ public class DataStreamLifecycleStep : IBootstrapStep
 	/// Creates a new Data Stream Lifecycle step.
 	/// </summary>
 	/// <param name="dataRetention">The data retention period (e.g. "30d", "7d", "90d").</param>
-	public DataStreamLifecycleStep(string dataRetention) =>
-		_dataRetention = dataRetention ?? throw new ArgumentNullException(nameof(dataRetention));
+	public DataStreamLifecycleStep(string dataRetention) => _dataRetention = dataRetention ?? throw new ArgumentNullException(nameof(dataRetention));
 
 	/// <inheritdoc />
 	public string Name => "DataStreamLifecycle";

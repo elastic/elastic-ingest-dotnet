@@ -13,8 +13,7 @@ namespace Elastic.Ingest.Elasticsearch.Strategies;
 public class NoRolloverStrategy : IRolloverStrategy
 {
 	/// <inheritdoc />
-	public Task<bool> RolloverAsync(RolloverContext context, CancellationToken ctx = default) =>
-		Task.FromResult(true);
+	public Task<bool> RolloverAsync(RolloverContext context, CancellationToken ctx = default) => Task.FromResult(true);
 
 	/// <inheritdoc />
 	public bool Rollover(RolloverContext context) => true;

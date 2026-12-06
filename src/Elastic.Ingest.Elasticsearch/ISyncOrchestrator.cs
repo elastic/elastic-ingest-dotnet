@@ -53,8 +53,7 @@ public interface ISyncOrchestratorContext
 /// the concrete type before handing off to code that targets this interface.
 /// </para>
 /// </summary>
-public interface ISyncOrchestrator<TEvent> : IBufferedChannel<TEvent>, IDisposable
-	where TEvent : class
+public interface ISyncOrchestrator<TEvent> : IBufferedChannel<TEvent>, IDisposable where TEvent : class
 {
 	/// <summary>
 	/// Creates channels, runs bootstrap, and resolves the ingest strategy.

@@ -14,19 +14,16 @@ internal sealed class AgentBuilderSerializer : SystemTextJsonSerializer
 {
 	public static readonly AgentBuilderSerializer Instance = new();
 
-	[UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026:RequiresUnreferencedCode",
-		Justification = "DefaultJsonTypeInfoResolver is a fallback; all known types are covered by AgentBuilderSerializationContext")]
-	[UnconditionalSuppressMessage("AotAnalysis", "IL3050:RequiresDynamicCode",
-		Justification = "DefaultJsonTypeInfoResolver is a fallback; all known types are covered by AgentBuilderSerializationContext")]
+	[UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026:RequiresUnreferencedCode", Justification = "DefaultJsonTypeInfoResolver is a fallback; all known types are covered by AgentBuilderSerializationContext")]
+	[UnconditionalSuppressMessage("AotAnalysis", "IL3050:RequiresDynamicCode", Justification = "DefaultJsonTypeInfoResolver is a fallback; all known types are covered by AgentBuilderSerializationContext")]
 	public AgentBuilderSerializer() : base(new TransportSerializerOptionsProvider([], null, options =>
-	{
-		options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
-		options.TypeInfoResolver = JsonTypeInfoResolver.Combine(
-			AgentBuilderSerializationContext.Default,
-			ElasticsearchTransportSerializerContext.Default,
-			new DefaultJsonTypeInfoResolver()
-		);
-	}))
-	{
-	}
+		{
+			options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+			options.TypeInfoResolver = JsonTypeInfoResolver.Combine(
+				AgentBuilderSerializationContext.Default,
+				ElasticsearchTransportSerializerContext.Default,
+				new DefaultJsonTypeInfoResolver()
+			);
+		}))
+	{ }
 }

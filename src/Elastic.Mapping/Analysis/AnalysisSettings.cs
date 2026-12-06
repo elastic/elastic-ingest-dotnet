@@ -34,7 +34,8 @@ public sealed class AnalysisSettings
 		IReadOnlyDictionary<string, ITokenizerDefinition> tokenizers,
 		IReadOnlyDictionary<string, ITokenFilterDefinition> tokenFilters,
 		IReadOnlyDictionary<string, INormalizerDefinition> normalizers,
-		IReadOnlyDictionary<string, ICharFilterDefinition> charFilters)
+		IReadOnlyDictionary<string, ICharFilterDefinition> charFilters
+	)
 	{
 		Analyzers = analyzers;
 		Tokenizers = tokenizers;
@@ -44,12 +45,7 @@ public sealed class AnalysisSettings
 	}
 
 	/// <summary>Returns true if any analysis components are configured.</summary>
-	public bool HasConfiguration =>
-		Analyzers.Count > 0 ||
-		Tokenizers.Count > 0 ||
-		TokenFilters.Count > 0 ||
-		Normalizers.Count > 0 ||
-		CharFilters.Count > 0;
+	public bool HasConfiguration => Analyzers.Count > 0 || Tokenizers.Count > 0 || TokenFilters.Count > 0 || Normalizers.Count > 0 || CharFilters.Count > 0;
 
 	/// <summary>
 	/// Converts the analysis settings to a JSON object suitable for Elasticsearch.
@@ -105,7 +101,10 @@ public sealed class AnalysisSettings
 	/// Converts the analysis settings to a JSON string.
 	/// </summary>
 	public string ToJsonString(bool indented = false) =>
-		ToJson().ToJsonString(new JsonSerializerOptions { WriteIndented = indented });
+		ToJson().ToJsonString(new JsonSerializerOptions
+		{
+			WriteIndented = indented
+		});
 
 	/// <summary>
 	/// Merges this analysis settings into an existing settings JSON string.
@@ -148,7 +147,10 @@ public sealed class AnalysisSettings
 				existingSection[entry.Key] = entry.Value?.DeepClone();
 		}
 
-		return node.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+		return node.ToJsonString(new JsonSerializerOptions
+		{
+			WriteIndented = false
+		});
 	}
 
 	/// <summary>

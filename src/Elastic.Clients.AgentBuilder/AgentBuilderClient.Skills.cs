@@ -11,12 +11,10 @@ namespace Elastic.Clients.AgentBuilder;
 public partial class AgentBuilderClient
 {
 	/// <summary> List all available skills. </summary>
-	public Task<ListSkillsResponse> ListSkillsAsync(CancellationToken ct = default) =>
-		GetAsync<ListSkillsResponse>("/skills", ct);
+	public Task<ListSkillsResponse> ListSkillsAsync(CancellationToken ct = default) => GetAsync<ListSkillsResponse>("/skills", ct);
 
 	/// <summary> Get a skill by its ID. </summary>
-	public Task<AgentBuilderSkill> GetSkillAsync(string skillId, CancellationToken ct = default) =>
-		GetAsync<AgentBuilderSkill>($"/skills/{skillId}", ct);
+	public Task<AgentBuilderSkill> GetSkillAsync(string skillId, CancellationToken ct = default) => GetAsync<AgentBuilderSkill>($"/skills/{skillId}", ct);
 
 	/// <summary> Create a new skill. </summary>
 	public Task<AgentBuilderSkill> CreateSkillAsync(CreateSkillRequest request, CancellationToken ct = default) =>
@@ -27,6 +25,5 @@ public partial class AgentBuilderClient
 		PutAsync<UpdateSkillRequest, AgentBuilderSkill>($"/skills/{skillId}", request, ct);
 
 	/// <summary> Delete a skill by its ID. </summary>
-	public Task DeleteSkillAsync(string skillId, CancellationToken ct = default) =>
-		DeleteAsync($"/skills/{skillId}", ct);
+	public Task DeleteSkillAsync(string skillId, CancellationToken ct = default) => DeleteAsync($"/skills/{skillId}", ct);
 }

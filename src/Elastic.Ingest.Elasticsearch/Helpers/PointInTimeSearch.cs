@@ -37,9 +37,8 @@ public sealed class PointInTimeSearch<TDocument> : IAsyncDisposable
 		_transport = transport;
 		_options = options;
 		_serializerOptions = serializerOptions;
-		_index = options.Index
-			?? (options.TypeContext != null ? options.TypeContext.ResolveReadTarget() : null)
-			?? throw new InvalidOperationException("Either Index or TypeContext must be provided on PointInTimeSearchOptions.");
+		_index = options.Index ?? (options.TypeContext != null ? options.TypeContext.ResolveReadTarget() : null) ??
+			throw new InvalidOperationException("Either Index or TypeContext must be provided on PointInTimeSearchOptions.");
 	}
 
 	/// <summary>
@@ -64,14 +63,14 @@ public sealed class PointInTimeSearch<TDocument> : IAsyncDisposable
 		{
 			var body = BuildSearchBody(searchAfter, sliceId: null, sliceMax: null);
 			var response = await _transport.RequestAsync<StringResponse>(
-				HttpMethod.POST, "/_search", PostData.String(body), cancellationToken: ctx
+				HttpMethod.POST,
+				"/_search",
+				PostData.String(body),
+				cancellationToken: ctx
 			).ConfigureAwait(false);
 
 			if (response.ApiCallDetails.HttpStatusCode is not 200)
-				throw new Exception(
-					$"Search request failed: {response}",
-					response.ApiCallDetails.OriginalException
-				);
+				throw new Exception($"Search request failed: {response}", response.ApiCallDetails.OriginalException);
 
 			var page = ParseSearchResponse(response.Body, out searchAfter);
 			yield return page;
@@ -105,9 +104,7 @@ public sealed class PointInTimeSearch<TDocument> : IAsyncDisposable
 		try
 		{
 			var body = $@"{{""id"":""{EscapeJson(_pitId)}""}}";
-			await _transport.RequestAsync<StringResponse>(
-				HttpMethod.DELETE, "/_pit", PostData.String(body)
-			).ConfigureAwait(false);
+			await _transport.RequestAsync<StringResponse>(HttpMethod.DELETE, "/_pit", PostData.String(body)).ConfigureAwait(false);
 		}
 		catch
 		{
@@ -124,20 +121,18 @@ public sealed class PointInTimeSearch<TDocument> : IAsyncDisposable
 		).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
-			throw new Exception(
-				$"Failed to open PIT for index '{_index}': {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			throw new Exception($"Failed to open PIT for index '{_index}': {response}", response.ApiCallDetails.OriginalException);
 
-		return response.Get<string>("id")
-			?? throw new Exception("PIT response did not contain an 'id' field.");
+		return response.Get<string>("id") ?? throw new Exception("PIT response did not contain an 'id' field.");
 	}
 
 	private int ResolveSliceCount(CancellationToken ctx)
 	{
 		var slices = _options.Slices;
-		if (slices is 0 or 1) return 1;
-		if (slices > 1) return slices.Value;
+		if (slices is 0 or 1)
+			return 1;
+		if (slices > 1)
+			return slices.Value;
 
 		// Auto-detect: serverless gets no slicing, otherwise use shard count
 		try
@@ -152,8 +147,7 @@ public sealed class PointInTimeSearch<TDocument> : IAsyncDisposable
 		}
 	}
 
-	private async IAsyncEnumerable<SearchPage<TDocument>> SearchSlicedAsync(
-		int sliceMax, [EnumeratorCancellation] CancellationToken ctx)
+	private async IAsyncEnumerable<SearchPage<TDocument>> SearchSlicedAsync(int sliceMax, [EnumeratorCancellation] CancellationToken ctx)
 	{
 		var channel = Channel.CreateBounded<SearchPage<TDocument>>(new BoundedChannelOptions(sliceMax * 2)
 		{
@@ -165,47 +159,58 @@ public sealed class PointInTimeSearch<TDocument> : IAsyncDisposable
 		for (var i = 0; i < sliceMax; i++)
 		{
 			var sliceId = i;
-			tasks[i] = Task.Run(async () =>
-			{
-				try
+			tasks[i] = Task.Run(
+				async () =>
 				{
-					string? searchAfter = null;
-					while (!ctx.IsCancellationRequested)
+					try
 					{
-						var body = BuildSearchBody(searchAfter, sliceId, sliceMax);
-						var response = await _transport.RequestAsync<StringResponse>(
-							HttpMethod.POST, "/_search", PostData.String(body), cancellationToken: ctx
-						).ConfigureAwait(false);
+						string? searchAfter = null;
+						while (!ctx.IsCancellationRequested)
+						{
+							var body = BuildSearchBody(searchAfter, sliceId, sliceMax);
+							var response = await _transport.RequestAsync<StringResponse>(
+								HttpMethod.POST,
+								"/_search",
+								PostData.String(body),
+								cancellationToken: ctx
+							).ConfigureAwait(false);
 
-						if (response.ApiCallDetails.HttpStatusCode is not 200)
-							throw new Exception(
-								$"Sliced search request failed (slice {sliceId}/{sliceMax}): {response}",
-								response.ApiCallDetails.OriginalException
-							);
+							if (response.ApiCallDetails.HttpStatusCode is not 200)
+								throw new Exception(
+									$"Sliced search request failed (slice {sliceId}/{sliceMax}): {response}",
+									response.ApiCallDetails.OriginalException
+								);
 
-						var page = ParseSearchResponse(response.Body, out searchAfter);
-						await channel.Writer.WriteAsync(page, ctx).ConfigureAwait(false);
+							var page = ParseSearchResponse(response.Body, out searchAfter);
+							await channel.Writer.WriteAsync(page, ctx).ConfigureAwait(false);
 
-						if (!page.HasMore)
-							break;
+							if (!page.HasMore)
+								break;
+						}
 					}
-				}
-				catch (Exception ex) when (ex is not OperationCanceledException)
-				{
-					channel.Writer.TryComplete(ex);
-					throw;
-				}
-			}, ctx);
+					catch (Exception ex) when (ex is not OperationCanceledException)
+					{
+						channel.Writer.TryComplete(ex);
+						throw;
+					}
+				},
+				ctx
+			);
 		}
 
 		// Complete the channel when all slice tasks finish
-		_ = Task.WhenAll(tasks).ContinueWith(t =>
-		{
-			if (t.IsFaulted)
-				channel.Writer.TryComplete(t.Exception?.InnerException ?? t.Exception);
-			else
-				channel.Writer.TryComplete();
-		}, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+		_ = Task.WhenAll(tasks).ContinueWith(
+			t =>
+			{
+				if (t.IsFaulted)
+					channel.Writer.TryComplete(t.Exception?.InnerException ?? t.Exception);
+				else
+					channel.Writer.TryComplete();
+			},
+			CancellationToken.None,
+			TaskContinuationOptions.ExecuteSynchronously,
+			TaskScheduler.Default
+		);
 
 		await foreach (var page in channel.Reader.ReadAllAsync(ctx).ConfigureAwait(false))
 			yield return page;
@@ -269,6 +274,5 @@ public sealed class PointInTimeSearch<TDocument> : IAsyncDisposable
 		};
 	}
 
-	private static string EscapeJson(string value) =>
-		value.Replace("\\", "\\\\").Replace("\"", "\\\"");
+	private static string EscapeJson(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"");
 }

@@ -14,12 +14,7 @@ public interface ITokenFilterDefinition
 }
 
 /// <summary>An edge_ngram token filter definition.</summary>
-public sealed record EdgeNGramFilterDefinition(
-	int MinGram = 1,
-	int MaxGram = 2,
-	bool PreserveOriginal = false,
-	string Side = "front"
-) : ITokenFilterDefinition
+public sealed record EdgeNGramFilterDefinition(int MinGram = 1, int MaxGram = 2, bool PreserveOriginal = false, string Side = "front") : ITokenFilterDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -50,7 +45,10 @@ public sealed record StopFilterDefinition(
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "stop" };
+		var obj = new JsonObject
+		{
+			["type"] = "stop"
+		};
 
 		if (Stopwords != null)
 			obj["stopwords"] = Stopwords;
@@ -70,11 +68,12 @@ public sealed record StopFilterDefinition(
 /// <summary>A stemmer token filter definition.</summary>
 public sealed record StemmerFilterDefinition(string Language) : ITokenFilterDefinition
 {
-	public JsonObject ToJson() => new()
-	{
-		["type"] = "stemmer",
-		["language"] = Language
-	};
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "stemmer",
+			["language"] = Language
+		};
 }
 
 /// <summary>A shingle token filter definition.</summary>
@@ -129,7 +128,10 @@ public sealed record WordDelimiterGraphFilterDefinition(
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "word_delimiter_graph" };
+		var obj = new JsonObject
+		{
+			["type"] = "word_delimiter_graph"
+		};
 
 		if (PreserveOriginal)
 			obj["preserve_original"] = true;
@@ -169,10 +171,7 @@ public sealed record WordDelimiterGraphFilterDefinition(
 }
 
 /// <summary>A pattern_capture token filter definition.</summary>
-public sealed record PatternCaptureFilterDefinition(
-	IReadOnlyList<string> Patterns,
-	bool PreserveOriginal = true
-) : ITokenFilterDefinition
+public sealed record PatternCaptureFilterDefinition(IReadOnlyList<string> Patterns, bool PreserveOriginal = true) : ITokenFilterDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -190,12 +189,7 @@ public sealed record PatternCaptureFilterDefinition(
 }
 
 /// <summary>A pattern_replace token filter definition.</summary>
-public sealed record PatternReplaceFilterDefinition(
-	string Pattern,
-	string? Replacement = null,
-	string? Flags = null,
-	bool All = true
-) : ITokenFilterDefinition
+public sealed record PatternReplaceFilterDefinition(string Pattern, string? Replacement = null, string? Flags = null, bool All = true) : ITokenFilterDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -230,7 +224,10 @@ public sealed record SynonymFilterDefinition(
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "synonym" };
+		var obj = new JsonObject
+		{
+			["type"] = "synonym"
+		};
 
 		if (Synonyms is { Count: > 0 })
 			obj["synonyms"] = new JsonArray(Synonyms.Select(s => JsonValue.Create(s)).ToArray());
@@ -266,7 +263,10 @@ public sealed record SynonymGraphFilterDefinition(
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "synonym_graph" };
+		var obj = new JsonObject
+		{
+			["type"] = "synonym_graph"
+		};
 
 		if (Synonyms is { Count: > 0 })
 			obj["synonyms"] = new JsonArray(Synonyms.Select(s => JsonValue.Create(s)).ToArray());
@@ -291,14 +291,14 @@ public sealed record SynonymGraphFilterDefinition(
 }
 
 /// <summary>A stemmer_override token filter definition — applies curated stemming exceptions ahead of a stemmer.</summary>
-public sealed record StemmerOverrideFilterDefinition(
-	IReadOnlyList<string>? Rules = null,
-	string? RulesPath = null
-) : ITokenFilterDefinition
+public sealed record StemmerOverrideFilterDefinition(IReadOnlyList<string>? Rules = null, string? RulesPath = null) : ITokenFilterDefinition
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "stemmer_override" };
+		var obj = new JsonObject
+		{
+			["type"] = "stemmer_override"
+		};
 
 		if (Rules is { Count: > 0 })
 			obj["rules"] = new JsonArray(Rules.Select(s => JsonValue.Create(s)).ToArray());
@@ -315,7 +315,10 @@ public sealed record LowercaseFilterDefinition(string? Language = null) : IToken
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "lowercase" };
+		var obj = new JsonObject
+		{
+			["type"] = "lowercase"
+		};
 
 		if (Language != null)
 			obj["language"] = Language;
@@ -327,7 +330,11 @@ public sealed record LowercaseFilterDefinition(string? Language = null) : IToken
 /// <summary>An uppercase token filter definition.</summary>
 public sealed record UppercaseFilterDefinition : ITokenFilterDefinition
 {
-	public JsonObject ToJson() => new() { ["type"] = "uppercase" };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "uppercase"
+		};
 }
 
 /// <summary>An asciifolding token filter definition.</summary>
@@ -335,7 +342,10 @@ public sealed record AsciiFoldingFilterDefinition(bool PreserveOriginal = false)
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "asciifolding" };
+		var obj = new JsonObject
+		{
+			["type"] = "asciifolding"
+		};
 
 		if (PreserveOriginal)
 			obj["preserve_original"] = true;
@@ -347,17 +357,22 @@ public sealed record AsciiFoldingFilterDefinition(bool PreserveOriginal = false)
 /// <summary>A trim token filter definition.</summary>
 public sealed record TrimFilterDefinition : ITokenFilterDefinition
 {
-	public JsonObject ToJson() => new() { ["type"] = "trim" };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "trim"
+		};
 }
 
 /// <summary>A truncate token filter definition.</summary>
 public sealed record TruncateFilterDefinition(int Length = 10) : ITokenFilterDefinition
 {
-	public JsonObject ToJson() => new()
-	{
-		["type"] = "truncate",
-		["length"] = Length
-	};
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "truncate",
+			["length"] = Length
+		};
 }
 
 /// <summary>A unique token filter definition.</summary>
@@ -365,7 +380,10 @@ public sealed record UniqueFilterDefinition(bool OnlyOnSamePosition = false) : I
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "unique" };
+		var obj = new JsonObject
+		{
+			["type"] = "unique"
+		};
 
 		if (OnlyOnSamePosition)
 			obj["only_on_same_position"] = true;
@@ -379,7 +397,10 @@ public sealed record LengthFilterDefinition(int Min = 0, int Max = int.MaxValue)
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "length" };
+		var obj = new JsonObject
+		{
+			["type"] = "length"
+		};
 
 		if (Min > 0)
 			obj["min"] = Min;
@@ -392,11 +413,7 @@ public sealed record LengthFilterDefinition(int Min = 0, int Max = int.MaxValue)
 }
 
 /// <summary>An ngram token filter definition.</summary>
-public sealed record NGramFilterDefinition(
-	int MinGram = 1,
-	int MaxGram = 2,
-	bool PreserveOriginal = false
-) : ITokenFilterDefinition
+public sealed record NGramFilterDefinition(int MinGram = 1, int MaxGram = 2, bool PreserveOriginal = false) : ITokenFilterDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -417,7 +434,11 @@ public sealed record NGramFilterDefinition(
 /// <summary>A reverse token filter definition.</summary>
 public sealed record ReverseFilterDefinition : ITokenFilterDefinition
 {
-	public JsonObject ToJson() => new() { ["type"] = "reverse" };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "reverse"
+		};
 }
 
 /// <summary>An elision token filter definition.</summary>
@@ -429,7 +450,10 @@ public sealed record ElisionFilterDefinition(
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "elision" };
+		var obj = new JsonObject
+		{
+			["type"] = "elision"
+		};
 
 		if (Articles is { Count: > 0 })
 			obj["articles"] = new JsonArray(Articles.Select(a => JsonValue.Create(a)).ToArray());
@@ -447,23 +471,32 @@ public sealed record ElisionFilterDefinition(
 /// <summary>A snowball token filter definition.</summary>
 public sealed record SnowballFilterDefinition(string Language) : ITokenFilterDefinition
 {
-	public JsonObject ToJson() => new()
-	{
-		["type"] = "snowball",
-		["language"] = Language
-	};
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "snowball",
+			["language"] = Language
+		};
 }
 
 /// <summary>A kstem token filter definition.</summary>
 public sealed record KStemFilterDefinition : ITokenFilterDefinition
 {
-	public JsonObject ToJson() => new() { ["type"] = "kstem" };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "kstem"
+		};
 }
 
 /// <summary>A porter_stem token filter definition.</summary>
 public sealed record PorterStemFilterDefinition : ITokenFilterDefinition
 {
-	public JsonObject ToJson() => new() { ["type"] = "porter_stem" };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "porter_stem"
+		};
 }
 
 /// <summary>A keep_words token filter definition.</summary>
@@ -475,7 +508,10 @@ public sealed record KeepWordsFilterDefinition(
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "keep" };
+		var obj = new JsonObject
+		{
+			["type"] = "keep"
+		};
 
 		if (KeepWords is { Count: > 0 })
 			obj["keep_words"] = new JsonArray(KeepWords.Select(w => JsonValue.Create(w)).ToArray());
@@ -491,10 +527,7 @@ public sealed record KeepWordsFilterDefinition(
 }
 
 /// <summary>A keep_types token filter definition.</summary>
-public sealed record KeepTypesFilterDefinition(
-	IReadOnlyList<string> Types,
-	string Mode = "include"
-) : ITokenFilterDefinition
+public sealed record KeepTypesFilterDefinition(IReadOnlyList<string> Types, string Mode = "include") : ITokenFilterDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -512,10 +545,7 @@ public sealed record KeepTypesFilterDefinition(
 }
 
 /// <summary>A multiplexer token filter definition.</summary>
-public sealed record MultiplexerFilterDefinition(
-	IReadOnlyList<string> Filters,
-	bool PreserveOriginal = true
-) : ITokenFilterDefinition
+public sealed record MultiplexerFilterDefinition(IReadOnlyList<string> Filters, bool PreserveOriginal = true) : ITokenFilterDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -533,35 +563,36 @@ public sealed record MultiplexerFilterDefinition(
 }
 
 /// <summary>A condition token filter definition.</summary>
-public sealed record ConditionFilterDefinition(
-	IReadOnlyList<string> Filter,
-	string Script
-) : ITokenFilterDefinition
+public sealed record ConditionFilterDefinition(IReadOnlyList<string> Filter, string Script) : ITokenFilterDefinition
 {
-	public JsonObject ToJson() => new()
-	{
-		["type"] = "condition",
-		["filter"] = new JsonArray(Filter.Select(f => JsonValue.Create(f)).ToArray()),
-		["script"] = new JsonObject { ["source"] = Script }
-	};
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "condition",
+			["filter"] = new JsonArray(Filter.Select(f => JsonValue.Create(f)).ToArray()),
+			["script"] = new JsonObject
+			{
+				["source"] = Script
+			}
+		};
 }
 
 /// <summary>A predicate_token_filter token filter definition.</summary>
 public sealed record PredicateTokenFilterDefinition(string Script) : ITokenFilterDefinition
 {
-	public JsonObject ToJson() => new()
-	{
-		["type"] = "predicate_token_filter",
-		["script"] = new JsonObject { ["source"] = Script }
-	};
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "predicate_token_filter",
+			["script"] = new JsonObject
+			{
+				["source"] = Script
+			}
+		};
 }
 
 /// <summary>A hunspell token filter definition.</summary>
-public sealed record HunspellFilterDefinition(
-	string Locale,
-	bool Dedup = true,
-	bool LongestOnly = false
-) : ITokenFilterDefinition
+public sealed record HunspellFilterDefinition(string Locale, bool Dedup = true, bool LongestOnly = false) : ITokenFilterDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -591,7 +622,10 @@ public sealed record CommonGramsFilterDefinition(
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "common_grams" };
+		var obj = new JsonObject
+		{
+			["type"] = "common_grams"
+		};
 
 		if (CommonWords is { Count: > 0 })
 			obj["common_words"] = new JsonArray(CommonWords.Select(w => JsonValue.Create(w)).ToArray());

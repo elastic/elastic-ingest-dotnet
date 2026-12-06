@@ -13,8 +13,7 @@ namespace Elastic.Ingest.Elasticsearch.Strategies;
 public class NoAliasStrategy : IAliasStrategy
 {
 	/// <inheritdoc />
-	public Task<bool> ApplyAliasesAsync(AliasContext context, CancellationToken ctx = default) =>
-		Task.FromResult(true);
+	public Task<bool> ApplyAliasesAsync(AliasContext context, CancellationToken ctx = default) => Task.FromResult(true);
 
 	/// <inheritdoc />
 	public bool ApplyAliases(AliasContext context) => true;

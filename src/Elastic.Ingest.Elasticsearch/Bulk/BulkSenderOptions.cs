@@ -56,7 +56,8 @@ public sealed class BulkSenderOptions<TItem, TBody>
 		get => _returnItemIdentity;
 		init
 		{
-			if ((value & ~(Track.Id | Track.Index)) != 0) throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown Track flags.");
+			if ((value & ~(Track.Id | Track.Index)) != 0)
+				throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown Track flags.");
 			_returnItemIdentity = value;
 		}
 	}

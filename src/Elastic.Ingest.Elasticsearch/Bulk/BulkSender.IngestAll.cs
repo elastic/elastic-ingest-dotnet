@@ -36,8 +36,8 @@ public readonly record struct BulkIngestFailure(long Position, BulkResponseItem 
 /// <summary>The outcome of <c>IngestAllAsync</c> on a <see cref="BulkSender{TItem,TBody}"/>.</summary>
 public sealed class BulkIngestAllResult : IngestAllResult
 {
-	internal BulkIngestAllResult(long read, long batches, IReadOnlyList<BulkIngestFailure> failures)
-		: base(read, batches, failures.Count) => Failures = failures;
+	internal BulkIngestAllResult(long read, long batches, IReadOnlyList<BulkIngestFailure> failures) : base(read, batches, failures.Count) =>
+		Failures = failures;
 
 	/// <summary>Every item that was still failing after retries, ordered by position. Empty when everything was persisted.</summary>
 	public IReadOnlyList<BulkIngestFailure> Failures { get; }
@@ -72,7 +72,8 @@ public sealed partial class BulkSender<TItem, TBody>
 					{
 						ct.ThrowIfCancellationRequested();
 						batch[count++] = item;
-						if (count < run.BatchSize) continue;
+						if (count < run.BatchSize)
+							continue;
 						var full = batch;
 						batch = _itemPool.Rent(run.BatchSize);
 						await run.StartAsync(full, 0, count, rented: true).ConfigureAwait(false);
@@ -87,7 +88,8 @@ public sealed partial class BulkSender<TItem, TBody>
 				}
 				finally
 				{
-					if (batch is not null) _itemPool.Return(batch, clearArray: true);
+					if (batch is not null)
+						_itemPool.Return(batch, clearArray: true);
 				}
 			}
 			return await run.CompleteAsync().ConfigureAwait(false);
@@ -110,7 +112,8 @@ public sealed partial class BulkSender<TItem, TBody>
 			await foreach (var item in source.WithCancellation(ct).ConfigureAwait(false))
 			{
 				batch[count++] = item;
-				if (count < run.BatchSize) continue;
+				if (count < run.BatchSize)
+					continue;
 				var full = batch;
 				batch = _itemPool.Rent(run.BatchSize);
 				await run.StartAsync(full, 0, count, rented: true).ConfigureAwait(false);
@@ -131,7 +134,8 @@ public sealed partial class BulkSender<TItem, TBody>
 		}
 		finally
 		{
-			if (batch is not null) _itemPool.Return(batch, clearArray: true);
+			if (batch is not null)
+				_itemPool.Return(batch, clearArray: true);
 		}
 	}
 
@@ -168,7 +172,8 @@ public sealed partial class BulkSender<TItem, TBody>
 			catch
 			{
 				// never handed over, so it is ours to return
-				if (rented) _sender._itemPool.Return(items, clearArray: true);
+				if (rented)
+					_sender._itemPool.Return(items, clearArray: true);
 				throw;
 			}
 
@@ -178,15 +183,21 @@ public sealed partial class BulkSender<TItem, TBody>
 
 			// serialization completes synchronously inside SendCore, so a rented array is free to go back right after
 			Task<BulkResponse> send;
-			try { send = _sender.SendCoreAsync(new ReadOnlySpan<TItem>(items, offset, length), _retry, _ct); }
+			try
+			{
+				send = _sender.SendCoreAsync(new ReadOnlySpan<TItem>(items, offset, length), _retry, _ct);
+			}
 			finally
 			{
-				if (rented) _sender._itemPool.Return(items, clearArray: true);
+				if (rented)
+					_sender._itemPool.Return(items, clearArray: true);
 			}
 
 			var tracked = TrackAsync(send, position, length);
-			if (_concurrency == 1) await tracked.ConfigureAwait(false);
-			else _inflight.Add(tracked);
+			if (_concurrency == 1)
+				await tracked.ConfigureAwait(false);
+			else
+				_inflight.Add(tracked);
 		}
 
 		private async Task TrackAsync(Task<BulkResponse> send, long position, int length)
@@ -199,7 +210,8 @@ public sealed partial class BulkSender<TItem, TBody>
 				var i = 0;
 				foreach (var item in items)
 				{
-					if (item.Status is < 200 or > 299) Add(new BulkIngestFailure(position + i, item));
+					if (item.Status is < 200 or > 299)
+						Add(new BulkIngestFailure(position + i, item));
 					i++;
 				}
 				return;
@@ -208,12 +220,20 @@ public sealed partial class BulkSender<TItem, TBody>
 			// the request itself failed, every item of the batch is lost
 			var status = response.ApiCallDetails.HttpStatusCode ?? 0;
 			for (var i = 0; i < length; i++)
-				Add(new BulkIngestFailure(position + i, new BulkResponseItem { Action = "index", Status = status }));
+				Add(new BulkIngestFailure(
+					position + i,
+					new BulkResponseItem
+					{
+						Action = "index",
+						Status = status
+					}
+				));
 		}
 
 		private void Add(BulkIngestFailure failure)
 		{
-			lock (_failures) _failures.Add(failure);
+			lock (_failures)
+				_failures.Add(failure);
 		}
 
 		private async Task ReapOneAsync()
@@ -235,7 +255,10 @@ public sealed partial class BulkSender<TItem, TBody>
 
 		public async Task AbortAsync()
 		{
-			try { await Task.WhenAll(_inflight).ConfigureAwait(false); }
+			try
+			{
+				await Task.WhenAll(_inflight).ConfigureAwait(false);
+			}
 			catch
 			{
 				// the original failure is the one that matters
@@ -264,9 +287,13 @@ public static partial class BulkSender
 		string? target = null,
 		Func<T, BulkAction>? action = null,
 		IngestAllOptions? options = null,
-		CancellationToken ct = default) =>
-		Create(transport, typeInfo, action ?? (static _ => BulkAction.Index()), target, options?.Retry ?? BulkRetryPolicy.Default)
-			.IngestAllAsync(items, options, ct);
+		CancellationToken ct = default
+	) =>
+		Create(transport, typeInfo, action ?? (static _ => BulkAction.Index()), target, options?.Retry ?? BulkRetryPolicy.Default).IngestAllAsync(
+			items,
+			options,
+			ct
+		);
 
 	/// <inheritdoc cref="IngestAllAsync{T}(ITransport,JsonTypeInfo{T},IEnumerable{T},string,Func{T,BulkAction},IngestAllOptions,CancellationToken)"/>
 	public static Task<BulkIngestAllResult> IngestAllAsync<T>(
@@ -276,7 +303,11 @@ public static partial class BulkSender
 		string? target = null,
 		Func<T, BulkAction>? action = null,
 		IngestAllOptions? options = null,
-		CancellationToken ct = default) =>
-		Create(transport, typeInfo, action ?? (static _ => BulkAction.Index()), target, options?.Retry ?? BulkRetryPolicy.Default)
-			.IngestAllAsync(items, options, ct);
+		CancellationToken ct = default
+	) =>
+		Create(transport, typeInfo, action ?? (static _ => BulkAction.Index()), target, options?.Retry ?? BulkRetryPolicy.Default).IngestAllAsync(
+			items,
+			options,
+			ct
+		);
 }

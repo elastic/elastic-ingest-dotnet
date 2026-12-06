@@ -17,7 +17,13 @@ namespace Elastic.Clients.AgentBuilder;
 /// </summary>
 public class AgentTransportConfiguration
 {
-	private static readonly NameValueCollection KibanaHeaders = new() { { "kbn-xsrf", "true" } };
+	private static readonly NameValueCollection KibanaHeaders = new()
+	{
+		{
+			"kbn-xsrf",
+			"true"
+		}
+	};
 
 	private readonly Func<TransportConfigurationDescriptor> _factory;
 
@@ -41,19 +47,16 @@ public class AgentTransportConfiguration
 	/// Connect to a Kibana instance at the given URL with an API key.
 	/// </summary>
 	public AgentTransportConfiguration(Uri kibanaUri, ApiKey credentials) =>
-		_factory = () => Descriptor(new SingleNodePool(kibanaUri))
-			.Authentication(credentials);
+		_factory = () => Descriptor(new SingleNodePool(kibanaUri)).Authentication(credentials);
 
 	/// <summary>
 	/// Connect to a Kibana instance at the given URL with basic credentials.
 	/// </summary>
 	public AgentTransportConfiguration(Uri kibanaUri, BasicAuthentication credentials) =>
-		_factory = () => Descriptor(new SingleNodePool(kibanaUri))
-			.Authentication(credentials);
+		_factory = () => Descriptor(new SingleNodePool(kibanaUri)).Authentication(credentials);
 
 	private static TransportConfigurationDescriptor Descriptor(NodePool pool) =>
-		new TransportConfigurationDescriptor(pool, null, AgentBuilderSerializer.Instance)
-			.GlobalHeaders(KibanaHeaders);
+		new TransportConfigurationDescriptor(pool, null, AgentBuilderSerializer.Instance).GlobalHeaders(KibanaHeaders);
 
 	internal ITransportConfiguration CreateTransportConfiguration() => _factory();
 }
@@ -73,15 +76,19 @@ public class AgentTransport(AgentTransportConfiguration configuration) : ITransp
 	public ITransportConfiguration Configuration => _inner.Configuration;
 
 	/// <inheritdoc />
-	public TResponse Request<TResponse>(in EndpointPath path, PostData? postData = null,
-		Action<Activity>? configureActivity = null, IRequestConfiguration? localConfiguration = null)
-		where TResponse : TransportResponse, new() =>
-		_inner.Request<TResponse>(in path, postData, configureActivity, localConfiguration);
+	public TResponse Request<TResponse>(
+		in EndpointPath path,
+		PostData? postData = null,
+		Action<Activity>? configureActivity = null,
+		IRequestConfiguration? localConfiguration = null
+	) where TResponse : TransportResponse, new() => _inner.Request<TResponse>(in path, postData, configureActivity, localConfiguration);
 
 	/// <inheritdoc />
-	public Task<TResponse> RequestAsync<TResponse>(in EndpointPath path, PostData? postData = null,
-		Action<Activity>? configureActivity = null, IRequestConfiguration? localConfiguration = null,
-		CancellationToken cancellationToken = default)
-		where TResponse : TransportResponse, new() =>
-		_inner.RequestAsync<TResponse>(in path, postData, configureActivity, localConfiguration, cancellationToken);
+	public Task<TResponse> RequestAsync<TResponse>(
+		in EndpointPath path,
+		PostData? postData = null,
+		Action<Activity>? configureActivity = null,
+		IRequestConfiguration? localConfiguration = null,
+		CancellationToken cancellationToken = default
+	) where TResponse : TransportResponse, new() => _inner.RequestAsync<TResponse>(in path, postData, configureActivity, localConfiguration, cancellationToken);
 }

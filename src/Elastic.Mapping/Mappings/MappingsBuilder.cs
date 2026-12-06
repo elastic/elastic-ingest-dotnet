@@ -12,20 +12,16 @@ namespace Elastic.Mapping.Mappings;
 /// Property-specific methods are provided via source-generated extension methods.
 /// </summary>
 /// <typeparam name="TDocument">The document type this builder configures mappings for.</typeparam>
-public sealed class MappingsBuilder<TDocument> : MappingsBuilderBase<MappingsBuilder<TDocument>>
-	where TDocument : class
+public sealed class MappingsBuilder<TDocument> : MappingsBuilderBase<MappingsBuilder<TDocument>> where TDocument : class
 {
 	/// <inheritdoc cref="MappingsBuilderBase{TSelf}.AddPropertyField"/>
-	public new MappingsBuilder<TDocument> AddPropertyField(string path, Func<FieldBuilder, FieldBuilder> configure) =>
-		base.AddPropertyField(path, configure);
+	public new MappingsBuilder<TDocument> AddPropertyField(string path, Func<FieldBuilder, FieldBuilder> configure) => base.AddPropertyField(path, configure);
 
 	/// <inheritdoc cref="MappingsBuilderBase{TSelf}.AddFieldDirect"/>
-	public MappingsBuilder<TDocument> AddFieldDirect(string path, Action<FieldBuilder> action) =>
-		base.AddFieldDirect(path, action);
+	public MappingsBuilder<TDocument> AddFieldDirect(string path, Action<FieldBuilder> action) => base.AddFieldDirect(path, action);
 
 	/// <inheritdoc cref="MappingsBuilderBase{TSelf}.MergeNestedFields"/>
-	public new void MergeNestedFields(IReadOnlyList<(string Path, IFieldDefinition Definition)> fields) =>
-		base.MergeNestedFields(fields);
+	public new void MergeNestedFields(IReadOnlyList<(string Path, IFieldDefinition Definition)> fields) => base.MergeNestedFields(fields);
 
 	/// <summary>
 	/// Additively merges <typeparamref name="TOther"/>'s generated mapping into this builder: every
@@ -37,8 +33,7 @@ public sealed class MappingsBuilder<TDocument> : MappingsBuilderBase<MappingsBui
 	/// </summary>
 	/// <param name="resolver">The generated static mapping resolver for <typeparamref name="TOther"/>
 	/// (e.g. <c>SomeContext.SomeOtherDocument</c>).</param>
-	public MappingsBuilder<TDocument> Merge<TOther>(IStaticMappingResolver<TOther> resolver)
-		where TOther : class =>
+	public MappingsBuilder<TDocument> Merge<TOther>(IStaticMappingResolver<TOther> resolver) where TOther : class =>
 		base.AddMergeSource(resolver.Context.GetMappingsJson());
 
 	/// <summary>
@@ -50,8 +45,8 @@ public sealed class MappingsBuilder<TDocument> : MappingsBuilderBase<MappingsBui
 	/// </summary>
 	public MappingsBuilder<TDocument> Merge<TOther>(
 		IStaticMappingResolver<TOther> resolver,
-		Func<MappingsBuilder<TOther>, MappingsBuilder<TOther>> configure)
-		where TOther : class
+		Func<MappingsBuilder<TOther>, MappingsBuilder<TOther>> configure
+	) where TOther : class
 	{
 		var overrides = configure(new MappingsBuilder<TOther>()).Build();
 		var mappingsJson = overrides.MergeIntoMappings(resolver.Context.GetMappingsJson());
@@ -65,8 +60,7 @@ public sealed class MappingsBuilder<TDocument> : MappingsBuilderBase<MappingsBui
 	/// merge from any context without requiring <see cref="IStaticMappingResolver{T}"/>.
 	/// Same conflict semantics: <typeparamref name="TDocument"/> always wins on a path present on both.
 	/// </summary>
-	public MappingsBuilder<TDocument> Merge(ElasticsearchTypeContext context) =>
-		base.AddMergeSource(context.GetMappingsJson());
+	public MappingsBuilder<TDocument> Merge(ElasticsearchTypeContext context) => base.AddMergeSource(context.GetMappingsJson());
 
 	/// <summary>
 	/// Additively merges mappings from the given <paramref name="context"/> into this builder,
@@ -75,8 +69,8 @@ public sealed class MappingsBuilder<TDocument> : MappingsBuilderBase<MappingsBui
 	/// </summary>
 	public MappingsBuilder<TDocument> Merge<TOther>(
 		ElasticsearchTypeContext context,
-		Func<MappingsBuilder<TOther>, MappingsBuilder<TOther>> configure)
-		where TOther : class
+		Func<MappingsBuilder<TOther>, MappingsBuilder<TOther>> configure
+	) where TOther : class
 	{
 		var overrides = configure(new MappingsBuilder<TOther>()).Build();
 		var mappingsJson = overrides.MergeIntoMappings(context.GetMappingsJson());

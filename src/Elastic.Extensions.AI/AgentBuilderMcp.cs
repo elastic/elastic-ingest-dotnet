@@ -35,11 +35,10 @@ public static class AgentBuilderMcp
 		string? space = null,
 		string? namespaceFilter = null,
 		ILoggerFactory? loggerFactory = null,
-		CancellationToken ct = default)
+		CancellationToken ct = default
+	)
 	{
-		var mcpPath = string.IsNullOrWhiteSpace(space)
-			? "/api/agent_builder/mcp"
-			: $"/s/{space}/api/agent_builder/mcp";
+		var mcpPath = string.IsNullOrWhiteSpace(space) ? "/api/agent_builder/mcp" : $"/s/{space}/api/agent_builder/mcp";
 
 		if (!string.IsNullOrWhiteSpace(namespaceFilter))
 			mcpPath += $"?namespace={Uri.EscapeDataString(namespaceFilter)}";
@@ -59,8 +58,7 @@ public static class AgentBuilderMcp
 			AdditionalHeaders = headers,
 		});
 
-		return await McpClient.CreateAsync(transport, loggerFactory: loggerFactory, cancellationToken: ct)
-			.ConfigureAwait(false);
+		return await McpClient.CreateAsync(transport, loggerFactory: loggerFactory, cancellationToken: ct).ConfigureAwait(false);
 	}
 
 	/// <summary>
@@ -79,7 +77,8 @@ public static class AgentBuilderMcp
 		string? space = null,
 		string? namespaceFilter = null,
 		ILoggerFactory? loggerFactory = null,
-		CancellationToken ct = default)
+		CancellationToken ct = default
+	)
 	{
 		var kibanaUri = ResolveKibanaUriFromCloudId(cloudId);
 		return CreateClientAsync(kibanaUri, apiKey, space, namespaceFilter, loggerFactory, ct);
@@ -124,8 +123,6 @@ public static class AgentBuilderMcp
 			kbPort = defaultPort;
 		}
 
-		return kbPort == "443"
-			? new Uri($"https://{kbId}.{host}")
-			: new Uri($"https://{kbId}.{host}:{kbPort}");
+		return kbPort == "443" ? new Uri($"https://{kbId}.{host}") : new Uri($"https://{kbId}.{host}:{kbPort}");
 	}
 }

@@ -40,8 +40,8 @@ internal static class AiEnrichmentEmitter
 	private static void EmitProviderClass(StringBuilder sb, AiEnrichmentModel model, string indent)
 	{
 		var className = $"{model.DocumentTypeName}AiEnrichmentProvider";
-		var baseName = model.LookupIndexName
-			?? (model.WriteAlias != null ? $"{model.WriteAlias}-ai-cache" : $"{model.DocumentTypeName.ToLowerInvariant()}-ai-cache");
+		var baseName = model.LookupIndexName ??
+			(model.WriteAlias != null ? $"{model.WriteAlias}-ai-cache" : $"{model.DocumentTypeName.ToLowerInvariant()}-ai-cache");
 		var lookupIndexName = baseName;
 		var fieldsHash = ComputeFieldsHash(model);
 		var policyName = $"{lookupIndexName}-ai-policy";
@@ -106,7 +106,9 @@ internal static class AiEnrichmentEmitter
 	private static void EmitBuildPrompt(StringBuilder sb, AiEnrichmentModel model, string indent)
 	{
 		sb.AppendLine($"{indent}/// <inheritdoc />");
-		sb.AppendLine($"{indent}public string? BuildPrompt(global::System.Text.Json.JsonElement source, global::System.Collections.Generic.IReadOnlyCollection<string> staleFields)");
+		sb.AppendLine(
+			$"{indent}public string? BuildPrompt(global::System.Text.Json.JsonElement source, global::System.Collections.Generic.IReadOnlyCollection<string> staleFields)"
+		);
 		sb.AppendLine($"{indent}{{");
 
 		// Extract input fields
@@ -114,7 +116,9 @@ internal static class AiEnrichmentEmitter
 		{
 			var input = model.Inputs[i];
 			sb.AppendLine($"{indent}\tstring? _in{i} = null;");
-			sb.AppendLine($"{indent}\tif (source.TryGetProperty(\"{input.FieldName}\", out var _iv{i}) && _iv{i}.ValueKind == global::System.Text.Json.JsonValueKind.String)");
+			sb.AppendLine(
+				$"{indent}\tif (source.TryGetProperty(\"{input.FieldName}\", out var _iv{i}) && _iv{i}.ValueKind == global::System.Text.Json.JsonValueKind.String)"
+			);
 			sb.AppendLine($"{indent}\t\t_in{i} = _iv{i}.GetString();");
 		}
 
@@ -150,7 +154,9 @@ internal static class AiEnrichmentEmitter
 			}
 			else
 			{
-				sb.AppendLine($"{indent}\t\tproperties.Add(\"\\\"{output.FieldName}\\\": {{\\\"type\\\":\\\"string\\\",\\\"description\\\":\\\"{EscapeForStringLiteral(output.Description)}\\\"}}\");");
+				sb.AppendLine(
+					$"{indent}\t\tproperties.Add(\"\\\"{output.FieldName}\\\": {{\\\"type\\\":\\\"string\\\",\\\"description\\\":\\\"{EscapeForStringLiteral(output.Description)}\\\"}}\");"
+				);
 			}
 
 			sb.AppendLine($"{indent}\t}}");
@@ -161,9 +167,7 @@ internal static class AiEnrichmentEmitter
 		sb.AppendLine();
 
 		// Build the prompt string
-		var roleSection = !string.IsNullOrEmpty(model.Role)
-			? $"<role>\\n{EscapeForStringLiteral(model.Role!)}\\n</role>\\n\\n"
-			: "";
+		var roleSection = !string.IsNullOrEmpty(model.Role) ? $"<role>\\n{EscapeForStringLiteral(model.Role!)}\\n</role>\\n\\n" : "";
 
 		sb.AppendLine($"{indent}\tvar reqJson = string.Join(\",\", required);");
 		sb.AppendLine($"{indent}\tvar propJson = string.Join(\",\", properties);");
@@ -177,7 +181,9 @@ internal static class AiEnrichmentEmitter
 			inputSection.Append($"<{input.FieldName}>\" + (_in{i} ?? \"\") + \"</{input.FieldName}>\\n");
 		}
 
-		sb.AppendLine($"{indent}\treturn \"{roleSection}<task>\\nReturn a single valid JSON object matching the schema. No markdown, no extra text, no trailing characters.\\n</task>\\n\\n<json-schema>\\n{{\\\"type\\\":\\\"object\\\",\\\"required\\\":[\" + reqJson + \"],\\\"additionalProperties\\\":false,\\\"properties\\\":{{\" + propJson + \"}}}}\\n</json-schema>\\n\\n<rules>\\n- Extract ONLY from provided content. Never hallucinate.\\n- Be specific. Avoid generic phrases.\\n- Output exactly one JSON object.\\n</rules>\\n\\n<document>\\n{inputSection}</document>\";");
+		sb.AppendLine(
+			$"{indent}\treturn \"{roleSection}<task>\\nReturn a single valid JSON object matching the schema. No markdown, no extra text, no trailing characters.\\n</task>\\n\\n<json-schema>\\n{{\\\"type\\\":\\\"object\\\",\\\"required\\\":[\" + reqJson + \"],\\\"additionalProperties\\\":false,\\\"properties\\\":{{\" + propJson + \"}}}}\\n</json-schema>\\n\\n<rules>\\n- Extract ONLY from provided content. Never hallucinate.\\n- Be specific. Avoid generic phrases.\\n- Output exactly one JSON object.\\n</rules>\\n\\n<document>\\n{inputSection}</document>\";"
+		);
 
 		sb.AppendLine($"{indent}}}");
 		sb.AppendLine();
@@ -193,25 +199,29 @@ internal static class AiEnrichmentEmitter
 			if (output.IsArray)
 			{
 				var s = $"\\\"{output.FieldName}\\\":{{\\\"type\\\":\\\"array\\\",\\\"items\\\":{{\\\"type\\\":\\\"string\\\"}}";
-				if (output.MinItems > 0) s += $",\\\"minItems\\\":{output.MinItems}";
-				if (output.MaxItems > 0) s += $",\\\"maxItems\\\":{output.MaxItems}";
+				if (output.MinItems > 0)
+					s += $",\\\"minItems\\\":{output.MinItems}";
+				if (output.MaxItems > 0)
+					s += $",\\\"maxItems\\\":{output.MaxItems}";
 				s += $",\\\"description\\\":\\\"{EscapeForStringLiteral(output.Description)}\\\"}}";
 				propsJsonParts.Add(s);
 			}
 			else
 			{
-				propsJsonParts.Add($"\\\"{output.FieldName}\\\":{{\\\"type\\\":\\\"string\\\",\\\"description\\\":\\\"{EscapeForStringLiteral(output.Description)}\\\"}}");
+				propsJsonParts.Add(
+					$"\\\"{output.FieldName}\\\":{{\\\"type\\\":\\\"string\\\",\\\"description\\\":\\\"{EscapeForStringLiteral(output.Description)}\\\"}}"
+				);
 			}
 		}
 		var propsJson = string.Join(",", propsJsonParts);
 
-		var roleSection = !string.IsNullOrEmpty(model.Role)
-			? $"<role>\\n{EscapeForStringLiteral(model.Role!)}\\n</role>\\n\\n"
-			: "";
+		var roleSection = !string.IsNullOrEmpty(model.Role) ? $"<role>\\n{EscapeForStringLiteral(model.Role!)}\\n</role>\\n\\n" : "";
 
-		var schemaJson = $"{{\\\"type\\\":\\\"object\\\",\\\"required\\\":[{requiredJson}],\\\"additionalProperties\\\":false,\\\"properties\\\":{{{propsJson}}}}}";
+		var schemaJson =
+			$"{{\\\"type\\\":\\\"object\\\",\\\"required\\\":[{requiredJson}],\\\"additionalProperties\\\":false,\\\"properties\\\":{{{propsJson}}}}}";
 
-		var promptPrefix = $"{roleSection}<task>\\nReturn a single valid JSON object matching the schema. No markdown, no extra text, no trailing characters.\\n</task>\\n\\n<json-schema>\\n{schemaJson}\\n</json-schema>\\n\\n<rules>\\n- Extract ONLY from provided content. Never hallucinate.\\n- Be specific. Avoid generic phrases.\\n- Output exactly one JSON object.\\n</rules>\\n\\n<document>\\n";
+		var promptPrefix =
+			$"{roleSection}<task>\\nReturn a single valid JSON object matching the schema. No markdown, no extra text, no trailing characters.\\n</task>\\n\\n<json-schema>\\n{schemaJson}\\n</json-schema>\\n\\n<rules>\\n- Extract ONLY from provided content. Never hallucinate.\\n- Be specific. Avoid generic phrases.\\n- Output exactly one JSON object.\\n</rules>\\n\\n<document>\\n";
 
 		// Build CONCAT expression parts and param values.
 		// Pattern: CONCAT(?p0, COALESCE(field0, ""), ?p1, COALESCE(field1, ""), ?p2)
@@ -240,9 +250,7 @@ internal static class AiEnrichmentEmitter
 
 		// Final closing param
 		var closingParamName = $"p{paramIndex}";
-		var closingText = model.Inputs.Length > 0
-			? $"</{model.Inputs[model.Inputs.Length - 1].FieldName}>\\n</document>"
-			: "</document>";
+		var closingText = model.Inputs.Length > 0 ? $"</{model.Inputs[model.Inputs.Length - 1].FieldName}>\\n</document>" : "</document>";
 		paramEntries.Add((closingParamName, closingText));
 		concatArgs.Add($"?{closingParamName}");
 
@@ -255,7 +263,9 @@ internal static class AiEnrichmentEmitter
 
 		// EsqlPromptParams
 		sb.AppendLine($"{indent}/// <inheritdoc />");
-		sb.AppendLine($"{indent}public global::System.Collections.Generic.IReadOnlyList<global::System.Collections.Generic.KeyValuePair<string, string>> EsqlPromptParams {{ get; }} =");
+		sb.AppendLine(
+			$"{indent}public global::System.Collections.Generic.IReadOnlyList<global::System.Collections.Generic.KeyValuePair<string, string>> EsqlPromptParams {{ get; }} ="
+		);
 		sb.AppendLine($"{indent}\tnew global::System.Collections.Generic.KeyValuePair<string, string>[]");
 		sb.AppendLine($"{indent}\t{{");
 		foreach (var (name, value) in paramEntries)
@@ -267,7 +277,9 @@ internal static class AiEnrichmentEmitter
 	private static void EmitParseResponse(StringBuilder sb, AiEnrichmentModel model, string indent)
 	{
 		sb.AppendLine($"{indent}/// <inheritdoc />");
-		sb.AppendLine($"{indent}public string? ParseResponse(string llmResponse, global::System.Collections.Generic.IReadOnlyCollection<string> enrichedFields)");
+		sb.AppendLine(
+			$"{indent}public string? ParseResponse(string llmResponse, global::System.Collections.Generic.IReadOnlyCollection<string> enrichedFields)"
+		);
 		sb.AppendLine($"{indent}{{");
 
 		sb.AppendLine($"{indent}\tvar cleaned = llmResponse.Replace(\"```json\", \"\").Replace(\"```\", \"\").Trim().TrimEnd('`');");
@@ -293,7 +305,9 @@ internal static class AiEnrichmentEmitter
 
 		foreach (var output in model.Outputs)
 		{
-			sb.AppendLine($"{indent}\t\tif (global::System.Linq.Enumerable.Contains(enrichedFields, \"{output.FieldName}\") && root.TryGetProperty(\"{output.FieldName}\", out var _{output.PropertyName}))");
+			sb.AppendLine(
+				$"{indent}\t\tif (global::System.Linq.Enumerable.Contains(enrichedFields, \"{output.FieldName}\") && root.TryGetProperty(\"{output.FieldName}\", out var _{output.PropertyName}))"
+			);
 			sb.AppendLine($"{indent}\t\t{{");
 			sb.AppendLine($"{indent}\t\t\tif (!first) sb.Append(',');");
 			sb.AppendLine($"{indent}\t\t\tfirst = false;");
@@ -315,10 +329,14 @@ internal static class AiEnrichmentEmitter
 	}
 
 	private static void EmitLookupInfrastructure(
-		StringBuilder sb, AiEnrichmentModel model,
-		string lookupIndexName, string policyName, string pipelineName,
+		StringBuilder sb,
+		AiEnrichmentModel model,
+		string lookupIndexName,
+		string policyName,
+		string pipelineName,
 		string fieldsHash,
-		string indent)
+		string indent
+	)
 	{
 		// LookupIndexName
 		sb.AppendLine($"{indent}/// <inheritdoc />");
@@ -388,7 +406,9 @@ internal static class AiEnrichmentEmitter
 		var scriptParts = new List<string>();
 		foreach (var output in model.Outputs)
 		{
-			scriptParts.Add($"if (e.{output.FieldName} != null) {{ ctx.{output.FieldName} = e.{output.FieldName}; ctx.{output.PromptHashFieldName} = e.{output.PromptHashFieldName}; }}");
+			scriptParts.Add(
+				$"if (e.{output.FieldName} != null) {{ ctx.{output.FieldName} = e.{output.FieldName}; ctx.{output.PromptHashFieldName} = e.{output.PromptHashFieldName}; }}"
+			);
 		}
 		var script = $"def e = ctx._enrich; {string.Join(" ", scriptParts)} ctx.remove('_enrich');";
 
@@ -421,9 +441,13 @@ internal static class AiEnrichmentEmitter
 	}
 
 	private static void EmitCreateInfrastructure(
-		StringBuilder sb, AiEnrichmentModel model,
-		string fieldsHash, string enrichFieldsJson, string script,
-		string indent)
+		StringBuilder sb,
+		AiEnrichmentModel model,
+		string fieldsHash,
+		string enrichFieldsJson,
+		string script,
+		string indent
+	)
 	{
 		// Build the enrich fields JSON for the generated code (using regular string escaping)
 		var enrichFieldsEscaped = new List<string>();
@@ -446,9 +470,13 @@ internal static class AiEnrichmentEmitter
 		sb.AppendLine($"{indent}\tvar policyName = lookupIndexName + \"-ai-policy\";");
 		sb.AppendLine($"{indent}\tvar pipelineName = lookupIndexName + \"-ai-pipeline\";");
 		sb.AppendLine();
-		sb.AppendLine($"{indent}\tvar policyBody = \"{{\\\"match\\\":{{\\\"indices\\\":\\\"\" + lookupIndexName + \"\\\",\\\"match_field\\\":\\\"{model.MatchFieldName}\\\",\\\"enrich_fields\\\":[{enrichFieldsForInterpolation}]}}}}\";");
+		sb.AppendLine(
+			$"{indent}\tvar policyBody = \"{{\\\"match\\\":{{\\\"indices\\\":\\\"\" + lookupIndexName + \"\\\",\\\"match_field\\\":\\\"{model.MatchFieldName}\\\",\\\"enrich_fields\\\":[{enrichFieldsForInterpolation}]}}}}\";"
+		);
 		sb.AppendLine();
-		sb.AppendLine($"{indent}\tvar pipelineBody = \"{{\\\"description\\\":\\\"AI enrichment pipeline [fields_hash:{fieldsHash}]\\\",\\\"processors\\\":[{{\\\"enrich\\\":{{\\\"policy_name\\\":\\\"\" + policyName + \"\\\",\\\"field\\\":\\\"{model.MatchFieldName}\\\",\\\"target_field\\\":\\\"_enrich\\\",\\\"max_matches\\\":1,\\\"ignore_missing\\\":true}}}},{{\\\"script\\\":{{\\\"if\\\":\\\"ctx._enrich != null\\\",\\\"source\\\":\\\"{scriptEscaped}\\\"}}}}]}}\";");
+		sb.AppendLine(
+			$"{indent}\tvar pipelineBody = \"{{\\\"description\\\":\\\"AI enrichment pipeline [fields_hash:{fieldsHash}]\\\",\\\"processors\\\":[{{\\\"enrich\\\":{{\\\"policy_name\\\":\\\"\" + policyName + \"\\\",\\\"field\\\":\\\"{model.MatchFieldName}\\\",\\\"target_field\\\":\\\"_enrich\\\",\\\"max_matches\\\":1,\\\"ignore_missing\\\":true}}}},{{\\\"script\\\":{{\\\"if\\\":\\\"ctx._enrich != null\\\",\\\"source\\\":\\\"{scriptEscaped}\\\"}}}}]}}\";"
+		);
 		sb.AppendLine();
 		sb.AppendLine($"{indent}\treturn new global::Elastic.Mapping.AiInfrastructure(");
 		sb.AppendLine($"{indent}\t\tlookupIndexName,");
@@ -467,16 +495,23 @@ internal static class AiEnrichmentEmitter
 
 	private static string ComputeFieldsHash(AiEnrichmentModel model)
 	{
-		var fieldsString = string.Join(",",
-			model.Outputs.SelectMany(o => new[] { o.FieldName, o.PromptHashFieldName }));
+		var fieldsString = string.Join(
+			",",
+			model.Outputs.SelectMany(
+				o =>
+					new[]
+					{
+						o.FieldName,
+						o.PromptHashFieldName
+					}
+			)
+		);
 		using var sha = SHA256.Create();
 		var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(fieldsString));
 		return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant().Substring(0, 16);
 	}
 
-	private static string EscapeForStringLiteral(string value) =>
-		value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "");
+	private static string EscapeForStringLiteral(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "");
 
-	private static string EscapeForVerbatim(string value) =>
-		value.Replace("\"", "\"\"");
+	private static string EscapeForVerbatim(string value) => value.Replace("\"", "\"\"");
 }

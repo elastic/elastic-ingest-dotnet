@@ -20,36 +20,32 @@ public static class IngestStrategies
 	/// that name is used verbatim instead of computing a date-stamped name.
 	/// </summary>
 	public static IIngestStrategy<TEvent> ForContext<TEvent>(
-		ElasticsearchTypeContext tc, DateTimeOffset? batchTimestamp = null,
-		string? indexNameOverride = null) where TEvent : class =>
-		tc.EntityTarget switch
-		{
-			EntityTarget.WiredStream => WiredStream<TEvent>(tc),
-			EntityTarget.DataStream => DataStream<TEvent>(tc),
-			_ => Index<TEvent>(tc, batchTimestamp: batchTimestamp, indexNameOverride: indexNameOverride)
-		};
+		ElasticsearchTypeContext tc,
+		DateTimeOffset? batchTimestamp = null,
+		string? indexNameOverride = null
+	) where TEvent : class => tc.EntityTarget switch
+	{
+		EntityTarget.WiredStream => WiredStream<TEvent>(tc),
+		EntityTarget.DataStream => DataStream<TEvent>(tc),
+		_ => Index<TEvent>(tc, batchTimestamp: batchTimestamp, indexNameOverride: indexNameOverride)
+	};
 
 	/// <summary>
 	/// Creates a data stream ingest strategy with optional custom bootstrap.
 	/// </summary>
-	public static IIngestStrategy<TEvent> DataStream<TEvent>(
-		ElasticsearchTypeContext tc,
-		IBootstrapStrategy? bootstrap = null) where TEvent : class
-	{
-		return new IngestStrategy<TEvent>(tc,
+	public static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, IBootstrapStrategy? bootstrap = null) where TEvent : class =>
+		new IngestStrategy<TEvent>(
+			tc,
 			bootstrap ?? BootstrapStrategies.DataStream(),
-			new DataStreamIngestStrategy<TEvent>(
-				tc.ResolveDataStreamName(),
-				DefaultBulkPathAndQuery),
+			new DataStreamIngestStrategy<TEvent>(tc.ResolveDataStreamName(), DefaultBulkPathAndQuery),
 			new AlwaysCreateProvisioning(),
-			new NoAliasStrategy());
-	}
+			new NoAliasStrategy()
+		);
 
 	/// <summary>
 	/// Creates a data stream ingest strategy with data stream lifecycle retention.
 	/// </summary>
-	public static IIngestStrategy<TEvent> DataStream<TEvent>(
-		ElasticsearchTypeContext tc, string retention) where TEvent : class =>
+	public static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, string retention) where TEvent : class =>
 		DataStream<TEvent>(tc, BootstrapStrategies.DataStream(retention));
 
 	/// <summary>
@@ -66,7 +62,8 @@ public static class IngestStrategies
 		ElasticsearchTypeContext tc,
 		IBootstrapStrategy? bootstrap = null,
 		DateTimeOffset? batchTimestamp = null,
-		string? indexNameOverride = null) where TEvent : class
+		string? indexNameOverride = null
+	) where TEvent : class
 	{
 		bootstrap ??= BootstrapStrategies.Index();
 
@@ -90,15 +87,14 @@ public static class IngestStrategies
 	/// Creates a wired stream ingest strategy (bootstrap managed by Elasticsearch).
 	/// Uses <see cref="ElasticsearchTypeContext.WiredStreamIngestEndpoint"/> for the bulk path prefix.
 	/// </summary>
-	public static IIngestStrategy<TEvent> WiredStream<TEvent>(
-		ElasticsearchTypeContext tc) where TEvent : class
-	{
-		return new IngestStrategy<TEvent>(tc,
+	public static IIngestStrategy<TEvent> WiredStream<TEvent>(ElasticsearchTypeContext tc) where TEvent : class =>
+		new IngestStrategy<TEvent>(
+			tc,
 			BootstrapStrategies.None(),
 			new WiredStreamIngestStrategy<TEvent>(DefaultBulkPathAndQuery, tc.WiredStreamIngestEndpoint),
 			new AlwaysCreateProvisioning(),
-			new NoAliasStrategy());
-	}
+			new NoAliasStrategy()
+		);
 
 
 	internal static IAliasStrategy ResolveAliasStrategy(ElasticsearchTypeContext? tc)

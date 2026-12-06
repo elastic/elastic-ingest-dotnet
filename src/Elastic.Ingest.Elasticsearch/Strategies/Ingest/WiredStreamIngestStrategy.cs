@@ -22,20 +22,16 @@ public class WiredStreamIngestStrategy<TDocument> : IDocumentIngestStrategy<TDoc
 	/// Creates a new wired stream ingest strategy targeting the legacy <c>logs</c> endpoint.
 	/// </summary>
 	/// <param name="baseBulkPathAndQuery">The base bulk path and query string.</param>
-	public WiredStreamIngestStrategy(string baseBulkPathAndQuery)
-		: this(baseBulkPathAndQuery, WiredStreamIngestEndpoint.Logs)
-	{
-	}
+	public WiredStreamIngestStrategy(string baseBulkPathAndQuery) : this(baseBulkPathAndQuery, WiredStreamIngestEndpoint.Logs)
+	{ }
 
 	/// <summary>
 	/// Creates a new wired stream ingest strategy for the given endpoint.
 	/// </summary>
 	/// <param name="baseBulkPathAndQuery">The base bulk path and query string.</param>
 	/// <param name="endpoint">The wired stream ingest endpoint.</param>
-	public WiredStreamIngestStrategy(string baseBulkPathAndQuery, WiredStreamIngestEndpoint endpoint)
-		: this(baseBulkPathAndQuery, endpoint.ToBulkPathPrefix())
-	{
-	}
+	public WiredStreamIngestStrategy(string baseBulkPathAndQuery, WiredStreamIngestEndpoint endpoint) : this(baseBulkPathAndQuery, endpoint.ToBulkPathPrefix())
+	{ }
 
 	/// <summary>
 	/// Creates a new wired stream ingest strategy with an explicit bulk path prefix.

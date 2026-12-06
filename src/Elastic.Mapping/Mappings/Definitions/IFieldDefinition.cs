@@ -31,7 +31,10 @@ public sealed record TextFieldDefinition(
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (Analyzer != null)
 			obj["analyzer"] = Analyzer;
@@ -77,7 +80,10 @@ public sealed record KeywordFieldDefinition(
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (Normalizer != null)
 			obj["normalizer"] = Normalizer;
@@ -107,17 +113,16 @@ public sealed record KeywordFieldDefinition(
 }
 
 /// <summary>A date field definition.</summary>
-public sealed record DateFieldDefinition(
-	string? Format = null,
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record DateFieldDefinition(string? Format = null, bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "date";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (Format != null)
 			obj["format"] = Format;
@@ -133,16 +138,16 @@ public sealed record DateFieldDefinition(
 }
 
 /// <summary>A long field definition.</summary>
-public sealed record LongFieldDefinition(
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record LongFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "long";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (DocValues.HasValue)
 			obj["doc_values"] = DocValues.Value;
@@ -155,16 +160,16 @@ public sealed record LongFieldDefinition(
 }
 
 /// <summary>An integer field definition.</summary>
-public sealed record IntegerFieldDefinition(
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record IntegerFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "integer";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (DocValues.HasValue)
 			obj["doc_values"] = DocValues.Value;
@@ -177,16 +182,16 @@ public sealed record IntegerFieldDefinition(
 }
 
 /// <summary>A short field definition.</summary>
-public sealed record ShortFieldDefinition(
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record ShortFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "short";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (DocValues.HasValue)
 			obj["doc_values"] = DocValues.Value;
@@ -199,16 +204,16 @@ public sealed record ShortFieldDefinition(
 }
 
 /// <summary>A byte field definition.</summary>
-public sealed record ByteFieldDefinition(
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record ByteFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "byte";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (DocValues.HasValue)
 			obj["doc_values"] = DocValues.Value;
@@ -221,16 +226,16 @@ public sealed record ByteFieldDefinition(
 }
 
 /// <summary>A double field definition.</summary>
-public sealed record DoubleFieldDefinition(
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record DoubleFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "double";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (DocValues.HasValue)
 			obj["doc_values"] = DocValues.Value;
@@ -243,16 +248,16 @@ public sealed record DoubleFieldDefinition(
 }
 
 /// <summary>A float field definition.</summary>
-public sealed record FloatFieldDefinition(
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record FloatFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "float";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (DocValues.HasValue)
 			obj["doc_values"] = DocValues.Value;
@@ -265,16 +270,16 @@ public sealed record FloatFieldDefinition(
 }
 
 /// <summary>A boolean field definition.</summary>
-public sealed record BooleanFieldDefinition(
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record BooleanFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "boolean";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (DocValues.HasValue)
 			obj["doc_values"] = DocValues.Value;
@@ -287,16 +292,16 @@ public sealed record BooleanFieldDefinition(
 }
 
 /// <summary>An IP field definition.</summary>
-public sealed record IpFieldDefinition(
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record IpFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "ip";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (DocValues.HasValue)
 			obj["doc_values"] = DocValues.Value;
@@ -309,16 +314,16 @@ public sealed record IpFieldDefinition(
 }
 
 /// <summary>A geo_point field definition.</summary>
-public sealed record GeoPointFieldDefinition(
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record GeoPointFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "geo_point";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (DocValues.HasValue)
 			obj["doc_values"] = DocValues.Value;
@@ -331,16 +336,16 @@ public sealed record GeoPointFieldDefinition(
 }
 
 /// <summary>A geo_shape field definition.</summary>
-public sealed record GeoShapeFieldDefinition(
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record GeoShapeFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "geo_shape";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (DocValues.HasValue)
 			obj["doc_values"] = DocValues.Value;
@@ -363,7 +368,10 @@ public sealed record NestedFieldDefinition(
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (IncludeInParent.HasValue)
 			obj["include_in_parent"] = IncludeInParent.Value;
@@ -384,16 +392,16 @@ public sealed record NestedFieldDefinition(
 }
 
 /// <summary>An object field definition.</summary>
-public sealed record ObjectFieldDefinition(
-	bool? Enabled = null,
-	IReadOnlyDictionary<string, IFieldDefinition>? Properties = null
-) : IFieldDefinition
+public sealed record ObjectFieldDefinition(bool? Enabled = null, IReadOnlyDictionary<string, IFieldDefinition>? Properties = null) : IFieldDefinition
 {
 	public string Type => "object";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (Enabled.HasValue)
 			obj["enabled"] = Enabled.Value;
@@ -411,16 +419,16 @@ public sealed record ObjectFieldDefinition(
 }
 
 /// <summary>A completion field definition.</summary>
-public sealed record CompletionFieldDefinition(
-	string? Analyzer = null,
-	string? SearchAnalyzer = null
-) : IFieldDefinition
+public sealed record CompletionFieldDefinition(string? Analyzer = null, string? SearchAnalyzer = null) : IFieldDefinition
 {
 	public string Type => "completion";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (Analyzer != null)
 			obj["analyzer"] = Analyzer;
@@ -433,11 +441,7 @@ public sealed record CompletionFieldDefinition(
 }
 
 /// <summary>A dense_vector field definition.</summary>
-public sealed record DenseVectorFieldDefinition(
-	int Dims,
-	string? Similarity = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record DenseVectorFieldDefinition(int Dims, string? Similarity = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "dense_vector";
 
@@ -460,15 +464,16 @@ public sealed record DenseVectorFieldDefinition(
 }
 
 /// <summary>A semantic_text field definition.</summary>
-public sealed record SemanticTextFieldDefinition(
-	string? InferenceId = null
-) : IFieldDefinition
+public sealed record SemanticTextFieldDefinition(string? InferenceId = null) : IFieldDefinition
 {
 	public string Type => "semantic_text";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (InferenceId != null)
 			obj["inference_id"] = InferenceId;
@@ -489,7 +494,10 @@ public sealed record SearchAsYouTypeFieldDefinition(
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (Analyzer != null)
 			obj["analyzer"] = Analyzer;
@@ -508,18 +516,16 @@ public sealed record SearchAsYouTypeFieldDefinition(
 }
 
 /// <summary>A flattened field definition.</summary>
-public sealed record FlattenedFieldDefinition(
-	int? DepthLimit = null,
-	int? IgnoreAbove = null,
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record FlattenedFieldDefinition(int? DepthLimit = null, int? IgnoreAbove = null, bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => "flattened";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (DepthLimit.HasValue)
 			obj["depth_limit"] = DepthLimit.Value;
@@ -538,16 +544,16 @@ public sealed record FlattenedFieldDefinition(
 }
 
 /// <summary>A binary field definition.</summary>
-public sealed record BinaryFieldDefinition(
-	bool? DocValues = null,
-	bool? Store = null
-) : IFieldDefinition
+public sealed record BinaryFieldDefinition(bool? DocValues = null, bool? Store = null) : IFieldDefinition
 {
 	public string Type => "binary";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (DocValues.HasValue)
 			obj["doc_values"] = DocValues.Value;
@@ -560,18 +566,16 @@ public sealed record BinaryFieldDefinition(
 }
 
 /// <summary>A range field definition (integer_range, long_range, float_range, double_range, date_range, ip_range).</summary>
-public sealed record RangeFieldDefinition(
-	string RangeType,
-	bool? Coerce = null,
-	bool? DocValues = null,
-	bool? Index = null
-) : IFieldDefinition
+public sealed record RangeFieldDefinition(string RangeType, bool? Coerce = null, bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	public string Type => RangeType;
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (Coerce.HasValue)
 			obj["coerce"] = Coerce.Value;
@@ -591,17 +595,16 @@ public sealed record AliasFieldDefinition(string Path) : IFieldDefinition
 {
 	public string Type => "alias";
 
-	public JsonObject ToJson() => new()
-	{
-		["type"] = Type,
-		["path"] = Path
-	};
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = Type,
+			["path"] = Path
+		};
 }
 
 /// <summary>A join field definition.</summary>
-public sealed record JoinFieldDefinition(
-	IReadOnlyDictionary<string, IReadOnlyList<string>> Relations
-) : IFieldDefinition
+public sealed record JoinFieldDefinition(IReadOnlyDictionary<string, IReadOnlyList<string>> Relations) : IFieldDefinition
 {
 	public string Type => "join";
 
@@ -624,19 +627,24 @@ public sealed record PercolatorFieldDefinition : IFieldDefinition
 {
 	public string Type => "percolator";
 
-	public JsonObject ToJson() => new() { ["type"] = Type };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = Type
+		};
 }
 
 /// <summary>A rank_feature field definition.</summary>
-public sealed record RankFeatureFieldDefinition(
-	bool? PositiveScoreImpact = null
-) : IFieldDefinition
+public sealed record RankFeatureFieldDefinition(bool? PositiveScoreImpact = null) : IFieldDefinition
 {
 	public string Type => "rank_feature";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (PositiveScoreImpact.HasValue)
 			obj["positive_score_impact"] = PositiveScoreImpact.Value;
@@ -650,7 +658,11 @@ public sealed record RankFeaturesFieldDefinition : IFieldDefinition
 {
 	public string Type => "rank_features";
 
-	public JsonObject ToJson() => new() { ["type"] = Type };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = Type
+		};
 }
 
 /// <summary>A histogram field definition.</summary>
@@ -658,7 +670,11 @@ public sealed record HistogramFieldDefinition : IFieldDefinition
 {
 	public string Type => "histogram";
 
-	public JsonObject ToJson() => new() { ["type"] = Type };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = Type
+		};
 }
 
 /// <summary>A constant_keyword field definition.</summary>
@@ -668,7 +684,10 @@ public sealed record ConstantKeywordFieldDefinition(string? Value = null) : IFie
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (Value != null)
 			obj["value"] = Value;
@@ -678,15 +697,16 @@ public sealed record ConstantKeywordFieldDefinition(string? Value = null) : IFie
 }
 
 /// <summary>A wildcard field definition.</summary>
-public sealed record WildcardFieldDefinition(
-	int? IgnoreAbove = null
-) : IFieldDefinition
+public sealed record WildcardFieldDefinition(int? IgnoreAbove = null) : IFieldDefinition
 {
 	public string Type => "wildcard";
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (IgnoreAbove.HasValue)
 			obj["ignore_above"] = IgnoreAbove.Value;
@@ -707,7 +727,10 @@ public sealed record TokenCountFieldDefinition(
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (Analyzer != null)
 			obj["analyzer"] = Analyzer;
@@ -730,7 +753,11 @@ public sealed record VersionFieldDefinition : IFieldDefinition
 {
 	public string Type => "version";
 
-	public JsonObject ToJson() => new() { ["type"] = Type };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = Type
+		};
 }
 
 /// <summary>A raw field definition with an arbitrary type and additional properties.</summary>
@@ -744,7 +771,10 @@ public sealed record RawFieldDefinition(
 
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = Type };
+		var obj = new JsonObject
+		{
+			["type"] = Type
+		};
 
 		if (AdditionalProperties != null)
 		{

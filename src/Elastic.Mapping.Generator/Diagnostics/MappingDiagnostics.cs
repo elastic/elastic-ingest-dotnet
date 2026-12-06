@@ -18,7 +18,8 @@ internal static class MappingDiagnostics
 		"'{0}' is an object/nested field. Use AddProperty(\"{1}\", ...) instead of AddField to add sub-property '{2}'.",
 		"Elastic.Mapping",
 		DiagnosticSeverity.Error,
-		isEnabledByDefault: true);
+		isEnabledByDefault: true
+	);
 
 	/// <summary>
 	/// EMAP002: <c>AddProperty</c> used on a property whose type is a leaf (text, keyword, etc.).
@@ -30,5 +31,6 @@ internal static class MappingDiagnostics
 		"'{0}' is a '{3}' (leaf) field. Use AddField(\"{1}\", ...) instead of AddProperty to add multi-field '{2}'.",
 		"Elastic.Mapping",
 		DiagnosticSeverity.Error,
-		isEnabledByDefault: true);
+		isEnabledByDefault: true
+	);
 }

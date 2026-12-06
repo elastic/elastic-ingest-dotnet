@@ -52,9 +52,12 @@ internal static class MappingDiff
 		{
 			foreach (var index in liveDoc.RootElement.EnumerateObject())
 			{
-				if (index.Value.ValueKind == JsonValueKind.Object
-					&& index.Value.TryGetProperty("mappings", out var mappings)
-					&& mappings.ValueKind == JsonValueKind.Object)
+				if (
+					index.Value.ValueKind == JsonValueKind.Object && index.Value.TryGetProperty(
+						"mappings",
+						out var mappings
+					) && mappings.ValueKind == JsonValueKind.Object
+				)
 					lives.Add(mappings);
 			}
 		}
@@ -111,8 +114,9 @@ internal static class MappingDiff
 			}
 
 			var desiredType = TypeOf(desiredDef);
-			var typeConflict = liveDefs.Select(TypeOf)
-				.FirstOrDefault(t => t is not null && desiredType is not null && !string.Equals(t, desiredType, StringComparison.Ordinal));
+			var typeConflict = liveDefs.Select(TypeOf).FirstOrDefault(
+				t => t is not null && desiredType is not null && !string.Equals(t, desiredType, StringComparison.Ordinal)
+			);
 			if (typeConflict is not null)
 			{
 				conflicts.Add($"{fieldPath}: index has `{typeConflict}`, mapping wants `{desiredType}`");

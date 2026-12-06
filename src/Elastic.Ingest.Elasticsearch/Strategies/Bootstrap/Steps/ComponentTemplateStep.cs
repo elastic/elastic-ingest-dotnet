@@ -24,14 +24,14 @@ public class ComponentTemplateStep : IBootstrapStep
 	/// <summary>
 	/// Creates a component template step with no ILM policy.
 	/// </summary>
-	public ComponentTemplateStep() { }
+	public ComponentTemplateStep()
+	{ }
 
 	/// <summary>
 	/// Creates a component template step that includes the specified ILM policy
 	/// in the settings component template via <c>index.lifecycle.name</c>.
 	/// </summary>
-	public ComponentTemplateStep(string ilmPolicy) =>
-		_ilmPolicy = ilmPolicy ?? throw new ArgumentNullException(nameof(ilmPolicy));
+	public ComponentTemplateStep(string ilmPolicy) => _ilmPolicy = ilmPolicy ?? throw new ArgumentNullException(nameof(ilmPolicy));
 
 	/// <inheritdoc />
 	public string Name => "ComponentTemplate";
@@ -85,7 +85,8 @@ public class ComponentTemplateStep : IBootstrapStep
 
 		var settingsName = $"{context.TemplateName}-settings";
 		var mappingVersionFragment = TemplateMetadataHelper.BuildMappingVersionFragment(context.MappingVersion);
-		var settingsBody = $@"{{
+		var settingsBody =
+			$@"{{
               ""template"": {{
                 ""settings"": {settings}
               }},
@@ -103,7 +104,8 @@ public class ComponentTemplateStep : IBootstrapStep
 		var mappings = context.GetMappingsJson?.Invoke() ?? "{}";
 		var settings = context.GetMappingSettings?.Invoke() ?? "{}";
 		var mappingVersionFragment = TemplateMetadataHelper.BuildMappingVersionFragment(context.MappingVersion);
-		var mappingsBody = $@"{{
+		var mappingsBody =
+			$@"{{
               ""template"": {{
                 ""settings"": {settings},
                 ""mappings"": {mappings}
@@ -118,11 +120,13 @@ public class ComponentTemplateStep : IBootstrapStep
 
 	private static async Task<bool> PutComponentTemplateAsync(BootstrapContext context, string name, string body, CancellationToken ctx)
 	{
-		var response = await context.Transport.RequestAsync<StringResponse>(
-			HttpMethod.PUT, $"_component_template/{name}", PostData.String(body), cancellationToken: ctx
-		).ConfigureAwait(false);
+		var response = await context
+			.Transport
+			.RequestAsync<StringResponse>(HttpMethod.PUT, $"_component_template/{name}", PostData.String(body), cancellationToken: ctx)
+			.ConfigureAwait(false);
 
-		if (response.ApiCallDetails.HasSuccessfulStatusCode) return true;
+		if (response.ApiCallDetails.HasSuccessfulStatusCode)
+			return true;
 
 		return context.BootstrapMethod == BootstrapMethod.Silent
 			? false
@@ -134,11 +138,10 @@ public class ComponentTemplateStep : IBootstrapStep
 
 	private static bool PutComponentTemplate(BootstrapContext context, string name, string body)
 	{
-		var response = context.Transport.Request<StringResponse>(
-			HttpMethod.PUT, $"_component_template/{name}", PostData.String(body)
-		);
+		var response = context.Transport.Request<StringResponse>(HttpMethod.PUT, $"_component_template/{name}", PostData.String(body));
 
-		if (response.ApiCallDetails.HasSuccessfulStatusCode) return true;
+		if (response.ApiCallDetails.HasSuccessfulStatusCode)
+			return true;
 
 		return context.BootstrapMethod == BootstrapMethod.Silent
 			? false

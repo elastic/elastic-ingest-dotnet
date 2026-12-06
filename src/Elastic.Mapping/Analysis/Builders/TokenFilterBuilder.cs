@@ -177,12 +177,7 @@ public sealed class EdgeNGramFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(EdgeNGramFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new EdgeNGramFilterDefinition(
-			builder._minGram,
-			builder._maxGram,
-			builder._preserveOriginal,
-			builder._side
-		));
+		builder._parent.SetDefinition(new EdgeNGramFilterDefinition(builder._minGram, builder._maxGram, builder._preserveOriginal, builder._side));
 		return builder._parent;
 	}
 }
@@ -208,7 +203,10 @@ public sealed class StopFilterBuilder
 	/// <summary>Sets the stopwords as a list.</summary>
 	public StopFilterBuilder StopwordsList(params string[] stopwords)
 	{
-		_stopwordsList = [.. stopwords];
+		_stopwordsList =
+		[
+			.. stopwords
+		];
 		return this;
 	}
 
@@ -229,12 +227,7 @@ public sealed class StopFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(StopFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new StopFilterDefinition(
-			builder._stopwords,
-			builder._stopwordsList,
-			builder._ignoreCase,
-			builder._removeTrailing
-		));
+		builder._parent.SetDefinition(new StopFilterDefinition(builder._stopwords, builder._stopwordsList, builder._ignoreCase, builder._removeTrailing));
 		return builder._parent;
 	}
 }
@@ -274,7 +267,10 @@ public sealed class StemmerOverrideFilterBuilder
 	/// <summary>Sets the override rules inline, e.g. "configuration => config".</summary>
 	public StemmerOverrideFilterBuilder Rules(params string[] rules)
 	{
-		_rules = [.. rules];
+		_rules =
+		[
+			.. rules
+		];
 		return this;
 	}
 
@@ -351,14 +347,16 @@ public sealed class ShingleFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(ShingleFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new ShingleFilterDefinition(
-			builder._minShingleSize,
-			builder._maxShingleSize,
-			builder._outputUnigrams,
-			builder._outputUnigramsIfNoShingles,
-			builder._tokenSeparator,
-			builder._fillerToken
-		));
+		builder._parent.SetDefinition(
+			new ShingleFilterDefinition(
+				builder._minShingleSize,
+				builder._maxShingleSize,
+				builder._outputUnigrams,
+				builder._outputUnigramsIfNoShingles,
+				builder._tokenSeparator,
+				builder._fillerToken
+			)
+		);
 		return builder._parent;
 	}
 }
@@ -447,33 +445,41 @@ public sealed class WordDelimiterGraphFilterBuilder
 	/// <summary>Sets the protected words list.</summary>
 	public WordDelimiterGraphFilterBuilder ProtectedWords(params string[] words)
 	{
-		_protectedWords = [.. words];
+		_protectedWords =
+		[
+			.. words
+		];
 		return this;
 	}
 
 	/// <summary>Sets the type table.</summary>
 	public WordDelimiterGraphFilterBuilder TypeTable(params string[] types)
 	{
-		_typeTable = [.. types];
+		_typeTable =
+		[
+			.. types
+		];
 		return this;
 	}
 
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(WordDelimiterGraphFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new WordDelimiterGraphFilterDefinition(
-			builder._preserveOriginal,
-			builder._splitOnCaseChange,
-			builder._splitOnNumerics,
-			builder._generateWordParts,
-			builder._generateNumberParts,
-			builder._catenateWords,
-			builder._catenateNumbers,
-			builder._catenateAll,
-			builder._stemEnglishPossessive,
-			builder._protectedWords,
-			builder._typeTable
-		));
+		builder._parent.SetDefinition(
+			new WordDelimiterGraphFilterDefinition(
+				builder._preserveOriginal,
+				builder._splitOnCaseChange,
+				builder._splitOnNumerics,
+				builder._generateWordParts,
+				builder._generateNumberParts,
+				builder._catenateWords,
+				builder._catenateNumbers,
+				builder._catenateAll,
+				builder._stemEnglishPossessive,
+				builder._protectedWords,
+				builder._typeTable
+			)
+		);
 		return builder._parent;
 	}
 }
@@ -511,10 +517,7 @@ public sealed class PatternCaptureFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(PatternCaptureFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new PatternCaptureFilterDefinition(
-			builder._patterns.ToList(),
-			builder._preserveOriginal
-		));
+		builder._parent.SetDefinition(new PatternCaptureFilterDefinition(builder._patterns.ToList(), builder._preserveOriginal));
 		return builder._parent;
 	}
 }
@@ -561,12 +564,7 @@ public sealed class PatternReplaceFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(PatternReplaceFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new PatternReplaceFilterDefinition(
-			builder._pattern,
-			builder._replacement,
-			builder._flags,
-			builder._all
-		));
+		builder._parent.SetDefinition(new PatternReplaceFilterDefinition(builder._pattern, builder._replacement, builder._flags, builder._all));
 		return builder._parent;
 	}
 }
@@ -587,7 +585,10 @@ public sealed class SynonymFilterBuilder
 	/// <summary>Sets the synonyms inline.</summary>
 	public SynonymFilterBuilder Synonyms(params string[] synonyms)
 	{
-		_synonyms = [.. synonyms];
+		_synonyms =
+		[
+			.. synonyms
+		];
 		return this;
 	}
 
@@ -629,14 +630,9 @@ public sealed class SynonymFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(SynonymFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new SynonymFilterDefinition(
-			builder._synonyms,
-			builder._synonymsPath,
-			builder._synonymsSet,
-			builder._expand,
-			builder._lenient,
-			builder._updateable
-		));
+		builder._parent.SetDefinition(
+			new SynonymFilterDefinition(builder._synonyms, builder._synonymsPath, builder._synonymsSet, builder._expand, builder._lenient, builder._updateable)
+		);
 		return builder._parent;
 	}
 }
@@ -657,7 +653,10 @@ public sealed class SynonymGraphFilterBuilder
 	/// <summary>Sets the synonyms inline.</summary>
 	public SynonymGraphFilterBuilder Synonyms(params string[] synonyms)
 	{
-		_synonyms = [.. synonyms];
+		_synonyms =
+		[
+			.. synonyms
+		];
 		return this;
 	}
 
@@ -699,14 +698,16 @@ public sealed class SynonymGraphFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(SynonymGraphFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new SynonymGraphFilterDefinition(
-			builder._synonyms,
-			builder._synonymsPath,
-			builder._synonymsSet,
-			builder._expand,
-			builder._lenient,
-			builder._updateable
-		));
+		builder._parent.SetDefinition(
+			new SynonymGraphFilterDefinition(
+				builder._synonyms,
+				builder._synonymsPath,
+				builder._synonymsSet,
+				builder._expand,
+				builder._lenient,
+				builder._updateable
+			)
+		);
 		return builder._parent;
 	}
 }
@@ -868,11 +869,7 @@ public sealed class NGramFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(NGramFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new NGramFilterDefinition(
-			builder._minGram,
-			builder._maxGram,
-			builder._preserveOriginal
-		));
+		builder._parent.SetDefinition(new NGramFilterDefinition(builder._minGram, builder._maxGram, builder._preserveOriginal));
 		return builder._parent;
 	}
 }
@@ -890,7 +887,10 @@ public sealed class ElisionFilterBuilder
 	/// <summary>Sets the articles to elide.</summary>
 	public ElisionFilterBuilder Articles(params string[] articles)
 	{
-		_articles = [.. articles];
+		_articles =
+		[
+			.. articles
+		];
 		return this;
 	}
 
@@ -911,11 +911,7 @@ public sealed class ElisionFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(ElisionFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new ElisionFilterDefinition(
-			builder._articles,
-			builder._articlesPath,
-			builder._articlesCase
-		));
+		builder._parent.SetDefinition(new ElisionFilterDefinition(builder._articles, builder._articlesPath, builder._articlesCase));
 		return builder._parent;
 	}
 }
@@ -933,7 +929,10 @@ public sealed class KeepWordsFilterBuilder
 	/// <summary>Sets the words to keep.</summary>
 	public KeepWordsFilterBuilder KeepWords(params string[] words)
 	{
-		_keepWords = [.. words];
+		_keepWords =
+		[
+			.. words
+		];
 		return this;
 	}
 
@@ -954,11 +953,7 @@ public sealed class KeepWordsFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(KeepWordsFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new KeepWordsFilterDefinition(
-			builder._keepWords,
-			builder._keepWordsPath,
-			builder._keepWordsCase
-		));
+		builder._parent.SetDefinition(new KeepWordsFilterDefinition(builder._keepWords, builder._keepWordsPath, builder._keepWordsCase));
 		return builder._parent;
 	}
 }
@@ -989,10 +984,7 @@ public sealed class KeepTypesFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(KeepTypesFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new KeepTypesFilterDefinition(
-			builder._types.ToList(),
-			builder._mode
-		));
+		builder._parent.SetDefinition(new KeepTypesFilterDefinition(builder._types.ToList(), builder._mode));
 		return builder._parent;
 	}
 }
@@ -1023,10 +1015,7 @@ public sealed class MultiplexerFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(MultiplexerFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new MultiplexerFilterDefinition(
-			builder._filters.ToList(),
-			builder._preserveOriginal
-		));
+		builder._parent.SetDefinition(new MultiplexerFilterDefinition(builder._filters.ToList(), builder._preserveOriginal));
 		return builder._parent;
 	}
 }
@@ -1057,10 +1046,7 @@ public sealed class ConditionFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(ConditionFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new ConditionFilterDefinition(
-			builder._filter.ToList(),
-			builder._script
-		));
+		builder._parent.SetDefinition(new ConditionFilterDefinition(builder._filter.ToList(), builder._script));
 		return builder._parent;
 	}
 }
@@ -1099,11 +1085,7 @@ public sealed class HunspellFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(HunspellFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new HunspellFilterDefinition(
-			builder._locale,
-			builder._dedup,
-			builder._longestOnly
-		));
+		builder._parent.SetDefinition(new HunspellFilterDefinition(builder._locale, builder._dedup, builder._longestOnly));
 		return builder._parent;
 	}
 }
@@ -1122,7 +1104,10 @@ public sealed class CommonGramsFilterBuilder
 	/// <summary>Sets the common words.</summary>
 	public CommonGramsFilterBuilder CommonWords(params string[] words)
 	{
-		_commonWords = [.. words];
+		_commonWords =
+		[
+			.. words
+		];
 		return this;
 	}
 
@@ -1150,12 +1135,7 @@ public sealed class CommonGramsFilterBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator TokenFilterBuilder(CommonGramsFilterBuilder builder)
 	{
-		builder._parent.SetDefinition(new CommonGramsFilterDefinition(
-			builder._commonWords,
-			builder._commonWordsPath,
-			builder._ignoreCase,
-			builder._queryMode
-		));
+		builder._parent.SetDefinition(new CommonGramsFilterDefinition(builder._commonWords, builder._commonWordsPath, builder._ignoreCase, builder._queryMode));
 		return builder._parent;
 	}
 }

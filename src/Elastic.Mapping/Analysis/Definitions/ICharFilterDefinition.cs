@@ -14,11 +14,7 @@ public interface ICharFilterDefinition
 }
 
 /// <summary>A pattern_replace char filter definition.</summary>
-public sealed record PatternReplaceCharFilterDefinition(
-	string Pattern,
-	string Replacement = "",
-	string? Flags = null
-) : ICharFilterDefinition
+public sealed record PatternReplaceCharFilterDefinition(string Pattern, string Replacement = "", string? Flags = null) : ICharFilterDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -37,14 +33,14 @@ public sealed record PatternReplaceCharFilterDefinition(
 }
 
 /// <summary>A mapping char filter definition.</summary>
-public sealed record MappingCharFilterDefinition(
-	IReadOnlyList<string>? Mappings = null,
-	string? MappingsPath = null
-) : ICharFilterDefinition
+public sealed record MappingCharFilterDefinition(IReadOnlyList<string>? Mappings = null, string? MappingsPath = null) : ICharFilterDefinition
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "mapping" };
+		var obj = new JsonObject
+		{
+			["type"] = "mapping"
+		};
 
 		if (Mappings is { Count: > 0 })
 			obj["mappings"] = new JsonArray(Mappings.Select(m => JsonValue.Create(m)).ToArray());
@@ -57,13 +53,14 @@ public sealed record MappingCharFilterDefinition(
 }
 
 /// <summary>An html_strip char filter definition.</summary>
-public sealed record HtmlStripCharFilterDefinition(
-	IReadOnlyList<string>? EscapedTags = null
-) : ICharFilterDefinition
+public sealed record HtmlStripCharFilterDefinition(IReadOnlyList<string>? EscapedTags = null) : ICharFilterDefinition
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "html_strip" };
+		var obj = new JsonObject
+		{
+			["type"] = "html_strip"
+		};
 
 		if (EscapedTags is { Count: > 0 })
 			obj["escaped_tags"] = new JsonArray(EscapedTags.Select(t => JsonValue.Create(t)).ToArray());
@@ -73,14 +70,14 @@ public sealed record HtmlStripCharFilterDefinition(
 }
 
 /// <summary>A kuromoji_iteration_mark char filter definition.</summary>
-public sealed record KuromojiIterationMarkCharFilterDefinition(
-	bool NormalizeKanji = true,
-	bool NormalizeKana = true
-) : ICharFilterDefinition
+public sealed record KuromojiIterationMarkCharFilterDefinition(bool NormalizeKanji = true, bool NormalizeKana = true) : ICharFilterDefinition
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "kuromoji_iteration_mark" };
+		var obj = new JsonObject
+		{
+			["type"] = "kuromoji_iteration_mark"
+		};
 
 		if (!NormalizeKanji)
 			obj["normalize_kanji"] = false;
@@ -93,10 +90,7 @@ public sealed record KuromojiIterationMarkCharFilterDefinition(
 }
 
 /// <summary>An icu_normalizer char filter definition.</summary>
-public sealed record IcuNormalizerCharFilterDefinition(
-	string Name = "nfkc_cf",
-	string? Mode = null
-) : ICharFilterDefinition
+public sealed record IcuNormalizerCharFilterDefinition(string Name = "nfkc_cf", string? Mode = null) : ICharFilterDefinition
 {
 	public JsonObject ToJson()
 	{

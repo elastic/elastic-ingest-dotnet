@@ -14,15 +14,17 @@ public partial class AiEnrichmentOrchestrator
 {
 	private async Task EnsureLookupIndexAsync(CancellationToken ct)
 	{
-		var exists = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.HEAD, _infra.LookupIndexName, cancellationToken: ct).ConfigureAwait(false);
+		var exists = await _transport.RequestAsync<JsonResponse>(HttpMethod.HEAD, _infra.LookupIndexName, cancellationToken: ct).ConfigureAwait(false);
 
 		if (exists.ApiCallDetails.HttpStatusCode == 200)
 			return;
 
 		var put = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.PUT, _infra.LookupIndexName,
-			PostData.String(_infra.LookupIndexMapping), cancellationToken: ct).ConfigureAwait(false);
+			HttpMethod.PUT,
+			_infra.LookupIndexName,
+			PostData.String(_infra.LookupIndexMapping),
+			cancellationToken: ct
+		).ConfigureAwait(false);
 
 		if (put.ApiCallDetails.HttpStatusCode is not (200 or 201))
 			throw new Exception($"Failed to create lookup index '{_infra.LookupIndexName}': HTTP {put.ApiCallDetails.HttpStatusCode}");
@@ -34,27 +36,27 @@ public partial class AiEnrichmentOrchestrator
 		// Policy name is hash-versioned (e.g. my-cache-ai-policy-a1b2c3d4),
 		// so existence == current schema.
 		var exists = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.GET, $"_enrich/policy/{_versionedPolicyName}",
-			cancellationToken: ct).ConfigureAwait(false);
+			HttpMethod.GET,
+			$"_enrich/policy/{_versionedPolicyName}",
+			cancellationToken: ct
+		).ConfigureAwait(false);
 
-		if (exists.ApiCallDetails.HttpStatusCode == 200
-			&& exists.Body is JsonObject root
-			&& root["policies"]?.AsArray() is { Count: > 0 })
+		if (exists.ApiCallDetails.HttpStatusCode == 200 && exists.Body is JsonObject root && root["policies"]?.AsArray() is { Count: > 0 })
 			return false;
 
 		var put = await _transport.RequestAsync<StringResponse>(
-			HttpMethod.PUT, $"_enrich/policy/{_versionedPolicyName}",
-			PostData.String(_infra.EnrichPolicyBody), cancellationToken: ct).ConfigureAwait(false);
+			HttpMethod.PUT,
+			$"_enrich/policy/{_versionedPolicyName}",
+			PostData.String(_infra.EnrichPolicyBody),
+			cancellationToken: ct
+		).ConfigureAwait(false);
 
 		// A 400 "already exists" means a concurrent instance created the policy between our GET and PUT.
-		if (put.ApiCallDetails.HttpStatusCode is 400
-			&& put.Body?.Contains("resource_already_exists_exception") == true)
+		if (put.ApiCallDetails.HttpStatusCode is 400 && put.Body?.Contains("resource_already_exists_exception") == true)
 			return false;
 
 		if (put.ApiCallDetails.HttpStatusCode is not (200 or 201))
-			throw new Exception(
-				$"Failed to create enrich policy '{_versionedPolicyName}': " +
-				$"HTTP {put.ApiCallDetails.HttpStatusCode} — {put.Body}");
+			throw new Exception($"Failed to create enrich policy '{_versionedPolicyName}': " + $"HTTP {put.ApiCallDetails.HttpStatusCode} — {put.Body}");
 
 		return true;
 	}
@@ -62,8 +64,11 @@ public partial class AiEnrichmentOrchestrator
 	private async Task ExecuteEnrichPolicyAsync(CancellationToken ct)
 	{
 		var response = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.POST, $"_enrich/policy/{_versionedPolicyName}/_execute",
-			PostData.Empty, cancellationToken: ct).ConfigureAwait(false);
+			HttpMethod.POST,
+			$"_enrich/policy/{_versionedPolicyName}/_execute",
+			PostData.Empty,
+			cancellationToken: ct
+		).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
 			throw new Exception($"Failed to execute enrich policy '{_versionedPolicyName}': HTTP {response.ApiCallDetails.HttpStatusCode}");
@@ -74,8 +79,10 @@ public partial class AiEnrichmentOrchestrator
 		var expectedTag = $"[fields_hash:{_infra.FieldsHash}]";
 
 		var existing = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.GET, $"_ingest/pipeline/{_infra.PipelineName}",
-			cancellationToken: ct).ConfigureAwait(false);
+			HttpMethod.GET,
+			$"_ingest/pipeline/{_infra.PipelineName}",
+			cancellationToken: ct
+		).ConfigureAwait(false);
 
 		if (existing.ApiCallDetails.HttpStatusCode == 200 && existing.Body is JsonObject pipelineRoot)
 		{
@@ -89,8 +96,11 @@ public partial class AiEnrichmentOrchestrator
 		var pipelineBody = _infra.PipelineBody.Replace(_infra.EnrichPolicyName, _versionedPolicyName);
 
 		var response = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.PUT, $"_ingest/pipeline/{_infra.PipelineName}",
-			PostData.String(pipelineBody), cancellationToken: ct).ConfigureAwait(false);
+			HttpMethod.PUT,
+			$"_ingest/pipeline/{_infra.PipelineName}",
+			PostData.String(pipelineBody),
+			cancellationToken: ct
+		).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
 			throw new Exception($"Failed to create pipeline '{_infra.PipelineName}': HTTP {response.ApiCallDetails.HttpStatusCode}");
@@ -98,9 +108,7 @@ public partial class AiEnrichmentOrchestrator
 
 	private async Task CleanupStalePoliciesAsync(CancellationToken ct)
 	{
-		var response = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.GET, "_enrich/policy",
-			cancellationToken: ct).ConfigureAwait(false);
+		var response = await _transport.RequestAsync<JsonResponse>(HttpMethod.GET, "_enrich/policy", cancellationToken: ct).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode != 200 || response.Body is not JsonObject root)
 			return;
@@ -127,17 +135,13 @@ public partial class AiEnrichmentOrchestrator
 			if (indicesNode == null)
 				continue;
 
-			var indexName = indicesNode is JsonArray arr
-				? arr.Count == 1 ? arr[0]?.GetValue<string>() : null
-				: indicesNode.GetValue<string>();
+			var indexName = indicesNode is JsonArray arr ? arr.Count == 1 ? arr[0]?.GetValue<string>() : null : indicesNode.GetValue<string>();
 
 			if (indexName != _infra.LookupIndexName)
 				continue;
 
 			// Stale policy referencing our lookup index — best-effort delete
-			await _transport.RequestAsync<StringResponse>(
-				HttpMethod.DELETE, $"_enrich/policy/{name}",
-				cancellationToken: ct).ConfigureAwait(false);
+			await _transport.RequestAsync<StringResponse>(HttpMethod.DELETE, $"_enrich/policy/{name}", cancellationToken: ct).ConfigureAwait(false);
 		}
 	}
 }

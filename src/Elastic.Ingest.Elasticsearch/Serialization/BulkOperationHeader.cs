@@ -19,7 +19,7 @@ public abstract class BulkOperationHeader
 
 	/// <summary> The id of the object being written </summary>
 	[JsonPropertyName("_id")]
-	public string? Id { get; init;  }
+	public string? Id { get; init; }
 
 	/// <summary> Require <see cref="Index"/> to point to an alias </summary>
 	[JsonPropertyName("require_alias")]
@@ -60,11 +60,9 @@ public class ScriptedHashUpdateOperation : BulkOperationHeader
 	public required HashedBulkUpdate UpdateInformation { get; init; }
 }
 
-internal sealed class BulkOperationHeaderConverter<THeader> : JsonConverter<THeader>
-	where THeader : BulkOperationHeader
+internal sealed class BulkOperationHeaderConverter<THeader> : JsonConverter<THeader> where THeader : BulkOperationHeader
 {
-	public override THeader Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-		throw new NotImplementedException();
+	public override THeader Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => throw new NotImplementedException();
 
 	public override void Write(Utf8JsonWriter writer, THeader value, JsonSerializerOptions options)
 	{
@@ -97,7 +95,8 @@ internal sealed class BulkOperationHeaderConverter<THeader> : JsonConverter<THea
 
 	private static void WriteDynamicTemplates(Utf8JsonWriter writer, JsonSerializerOptions options, Dictionary<string, string>? templates)
 	{
-		if (templates is not { Count: > 0 }) return;
+		if (templates is not { Count: > 0 })
+			return;
 
 		writer.WritePropertyName("dynamic_templates");
 		JsonSerializer.Serialize(writer, templates, IngestSerializationContext.Default.DictionaryStringString);

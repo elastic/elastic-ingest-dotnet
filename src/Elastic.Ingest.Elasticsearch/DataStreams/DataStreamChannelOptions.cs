@@ -9,8 +9,7 @@ namespace Elastic.Ingest.Elasticsearch.DataStreams;
 public class DataStreamChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent>
 {
 	/// <inheritdoc cref="DataStreamChannelOptions{TEvent}"/>
-	public DataStreamChannelOptions(ITransport transport) : base(transport) =>
-		DataStream = new DataStreamName(typeof(TEvent).Name.ToLowerInvariant());
+	public DataStreamChannelOptions(ITransport transport) : base(transport) => DataStream = new DataStreamName(typeof(TEvent).Name.ToLowerInvariant());
 
 	/// <inheritdoc cref="DataStreamName"/>
 	public DataStreamName DataStream { get; set; }

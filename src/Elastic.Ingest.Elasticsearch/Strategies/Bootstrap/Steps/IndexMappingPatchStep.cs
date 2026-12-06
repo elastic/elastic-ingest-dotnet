@@ -36,9 +36,7 @@ public class IndexMappingPatchStep : IBootstrapStep
 			return true;
 		var index = context.IndexName!;
 
-		var get = await context.Transport.RequestAsync<StringResponse>(
-			HttpMethod.GET, $"{index}/_mapping", cancellationToken: ctx
-		).ConfigureAwait(false);
+		var get = await context.Transport.RequestAsync<StringResponse>(HttpMethod.GET, $"{index}/_mapping", cancellationToken: ctx).ConfigureAwait(false);
 		if (get.ApiCallDetails.HttpStatusCode == 404)
 			return true;
 		if (!get.ApiCallDetails.HasSuccessfulStatusCode)
@@ -49,9 +47,10 @@ public class IndexMappingPatchStep : IBootstrapStep
 		if (delta.IsEmpty)
 			return true;
 
-		var put = await context.Transport.RequestAsync<StringResponse>(
-			HttpMethod.PUT, $"{index}/_mapping", PostData.String(delta.Json!), cancellationToken: ctx
-		).ConfigureAwait(false);
+		var put = await context
+			.Transport
+			.RequestAsync<StringResponse>(HttpMethod.PUT, $"{index}/_mapping", PostData.String(delta.Json!), cancellationToken: ctx)
+			.ConfigureAwait(false);
 		return put.ApiCallDetails.HasSuccessfulStatusCode || Fail(context, $"Failure to patch the mapping of `{index}`", put);
 	}
 

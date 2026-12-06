@@ -58,7 +58,8 @@ internal sealed class PooledByteBufferWriter : IBufferWriter<byte>, IDisposable
 	/// <summary>Truncates (or logically resets) the written count. Only valid for <paramref name="count"/> &lt;= <see cref="WrittenCount"/>.</summary>
 	public void Truncate(int count)
 	{
-		if (count < 0 || count > _written) throw new ArgumentOutOfRangeException(nameof(count));
+		if (count < 0 || count > _written)
+			throw new ArgumentOutOfRangeException(nameof(count));
 		_written = count;
 	}
 
@@ -70,13 +71,17 @@ internal sealed class PooledByteBufferWriter : IBufferWriter<byte>, IDisposable
 
 	private void EnsureCapacity(int sizeHint)
 	{
-		if (sizeHint < 0) throw new ArgumentOutOfRangeException(nameof(sizeHint));
-		if (sizeHint == 0) sizeHint = 1;
+		if (sizeHint < 0)
+			throw new ArgumentOutOfRangeException(nameof(sizeHint));
+		if (sizeHint == 0)
+			sizeHint = 1;
 		var available = _buffer.Length - _written;
-		if (sizeHint <= available) return;
+		if (sizeHint <= available)
+			return;
 
 		var newSize = (int)Math.Min(Math.Max((long)_buffer.Length * 2, (long)_written + sizeHint + MinimumGrowth), MaxArrayLength);
-		if (newSize - _written < sizeHint) throw new InvalidOperationException("Bulk request body exceeds the maximum buffer size.");
+		if (newSize - _written < sizeHint)
+			throw new InvalidOperationException("Bulk request body exceeds the maximum buffer size.");
 		var next = _pool.Rent(newSize);
 		Buffer.BlockCopy(_buffer, 0, next, 0, _written);
 		_pool.Return(_buffer);
@@ -88,6 +93,7 @@ internal sealed class PooledByteBufferWriter : IBufferWriter<byte>, IDisposable
 		var b = _buffer;
 		_buffer = Array.Empty<byte>();
 		_written = 0;
-		if (b.Length > 0) _pool.Return(b);
+		if (b.Length > 0)
+			_pool.Return(b);
 	}
 }

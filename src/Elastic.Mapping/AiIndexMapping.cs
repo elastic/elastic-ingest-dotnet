@@ -35,7 +35,8 @@ public static class AiIndexMapping
 	/// Embedded copy of <c>ai-index@mappings</c> (registry version 4), as a mappings body.
 	/// It keeps the generated mapping complete on clusters that do not have the component template.
 	/// </summary>
-	public const string BaseMappingJson = """
+	public const string BaseMappingJson =
+		"""
 		{
 		  "properties": {
 		    "@timestamp": { "type": "date" },
@@ -109,6 +110,8 @@ public static class AiIndexMapping
 			new Dictionary<string, Mappings.Definitions.IFieldDefinition>(),
 			new Dictionary<string, Mappings.Definitions.RuntimeFieldDefinition>(),
 			[],
-			mergeSources: [BaseMappingJson]
+			mergeSources: [
+				BaseMappingJson
+			]
 		).MergeIntoMappings(mappingsJson);
 }

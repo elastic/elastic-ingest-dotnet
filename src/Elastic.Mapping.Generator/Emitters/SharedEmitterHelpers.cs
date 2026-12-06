@@ -97,7 +97,8 @@ internal static class SharedEmitterHelpers
 			for (var j = 0; j < nestedProps.Count; j++)
 			{
 				EmitFieldJson(sb, nestedProps[j]);
-				if (j < nestedProps.Count - 1) sb.Append(", ");
+				if (j < nestedProps.Count - 1)
+					sb.Append(", ");
 			}
 
 			sb.Append(" } }");
@@ -173,7 +174,9 @@ internal static class SharedEmitterHelpers
 		sb.AppendLine($"{indent}{{");
 
 		sb.AppendLine($"{indent}\t/// <summary>Maps C# property name to ES|QL field name.</summary>");
-		sb.AppendLine($"{indent}\tpublic global::System.Collections.Generic.IReadOnlyDictionary<string, string> PropertyToField {{ get; }} = new global::System.Collections.Generic.Dictionary<string, string>");
+		sb.AppendLine(
+			$"{indent}\tpublic global::System.Collections.Generic.IReadOnlyDictionary<string, string> PropertyToField {{ get; }} = new global::System.Collections.Generic.Dictionary<string, string>"
+		);
 		sb.AppendLine($"{indent}\t{{");
 		foreach (var prop in props)
 			sb.AppendLine($"{indent}\t\t[\"{prop.PropertyName}\"] = \"{prop.FieldName}\",");
@@ -181,7 +184,9 @@ internal static class SharedEmitterHelpers
 		sb.AppendLine();
 
 		sb.AppendLine($"{indent}\t/// <summary>Maps ES|QL field name to C# property name.</summary>");
-		sb.AppendLine($"{indent}\tpublic global::System.Collections.Generic.IReadOnlyDictionary<string, string> FieldToProperty {{ get; }} = new global::System.Collections.Generic.Dictionary<string, string>");
+		sb.AppendLine(
+			$"{indent}\tpublic global::System.Collections.Generic.IReadOnlyDictionary<string, string> FieldToProperty {{ get; }} = new global::System.Collections.Generic.Dictionary<string, string>"
+		);
 		sb.AppendLine($"{indent}\t{{");
 		foreach (var prop in props)
 			sb.AppendLine($"{indent}\t\t[\"{prop.FieldName}\"] = \"{prop.PropertyName}\",");
@@ -220,7 +225,9 @@ internal static class SharedEmitterHelpers
 
 		sb.AppendLine();
 		sb.AppendLine($"{indent}/// <summary>Gets PropertyInfo lookup keyed by field name (for deserialization).</summary>");
-		sb.AppendLine($"{indent}public global::System.Collections.Generic.Dictionary<string, global::System.Reflection.PropertyInfo> GetPropertyMap() => new()");
+		sb.AppendLine(
+			$"{indent}public global::System.Collections.Generic.Dictionary<string, global::System.Reflection.PropertyInfo> GetPropertyMap() => new()"
+		);
 		sb.AppendLine($"{indent}{{");
 
 		foreach (var prop in props)
@@ -240,9 +247,7 @@ internal static class SharedEmitterHelpers
 
 	public static void EmitTextFieldsSet(StringBuilder sb, TypeMappingModel model, string indent)
 	{
-		var textProps = model.Properties
-			.Where(p => !p.IsIgnored && p.FieldType == FieldTypes.Text)
-			.ToList();
+		var textProps = model.Properties.Where(p => !p.IsIgnored && p.FieldType == FieldTypes.Text).ToList();
 
 		sb.AppendLine();
 		sb.AppendLine($"{indent}/// <summary>Property names that map to text fields.</summary>");
