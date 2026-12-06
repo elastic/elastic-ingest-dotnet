@@ -81,6 +81,12 @@ public class BufferOptions
 	public int ExportGuaranteedSlots { get; set; } = 1;
 
 	/// <summary>
+	/// Lowers the number of concurrent exports while the server pushes back and raises it again when it stops, between
+	/// <see cref="AdaptiveConcurrency.Min"/> and the concurrency of the channel. <c>null</c>, the default, keeps the concurrency fixed.
+	/// </summary>
+	public AdaptiveConcurrency? AdaptiveConcurrency { get; set; }
+
+	/// <summary>
 	/// The times to retry an export if <see cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}.RetryBuffer"/> yields items to retry.
 	/// <para>Whether or not items are selected for retrying depends on the actual channel implementation</para>
 	/// <see cref="ExportBackoffPeriod"/> to implement a backoff period of your choosing.

@@ -63,6 +63,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	private readonly SemaphoreSlim _throttleExportTasks;
 	private readonly CountdownEvent? _signal;
 	private readonly ExportConcurrencyLimiter.Registration? _exportSlots;
+	private readonly AdaptiveController? _adaptive;
+	private readonly long _startedAt;
 
 	private readonly ChannelCallbackInvoker<TEvent, TResponse> _callbacks;
 
@@ -125,6 +127,12 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// <para>Either the  configured concurrency <see cref="Channels.BufferOptions.ExportMaxConcurrency"/> or the calculated concurrency.</para>
 	/// </summary>
 	public int MaxConcurrency { get; }
+
+	/// <summary>
+	/// The number of exports that may run at the same time now: <see cref="MaxConcurrency"/>, or less while
+	/// <see cref="Channels.BufferOptions.AdaptiveConcurrency"/> is holding the channel back.
+	/// </summary>
+	public int ExportConcurrencyTarget => _adaptive?.Target ?? MaxConcurrency;
 
 	/// <summary>
 	/// The effective batch export size.
@@ -198,6 +206,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		_throttleExportTasks = new SemaphoreSlim(MaxConcurrency, MaxConcurrency);
 		_signal = options.BufferOptions.WaitHandle;
 		_exportSlots = options.BufferOptions.SharedExportLimiter?.Register(options.BufferOptions.ExportGuaranteedSlots);
+		_startedAt = TimeProvider.GetTimestamp();
+		_adaptive = options.BufferOptions.AdaptiveConcurrency is { } adaptive ? new AdaptiveController(adaptive, MaxConcurrency) : null;
 		_waitForOutboundRead = new CountdownEvent(1);
 		OutChannel = Channel.CreateBounded<IOutboundBuffer<TEvent>>(new BoundedChannelOptions(MaxConcurrency * 4)
 		{
@@ -450,10 +460,18 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			{
 				var items = buffer.GetArraySegment();
 				await _throttleExportTasks.WaitAsync(TokenSource.Token).ConfigureAwait(false);
+				// An export starts only while fewer than the target run, so after the target went down, no export starts until enough have finished.
+				// Without adaptive concurrency the target is the maximum and the wait after the start below is what limits the exports.
+				while (_adaptive is not null && _taskList.Count >= _adaptive.Target)
+				{
+					var finished = await Task.WhenAny(_taskList).ConfigureAwait(false);
+					_taskList.Remove(finished);
+				}
 				var t = ExportBufferOnThreadPoolAsync(items, buffer);
 				_taskList.Add(t);
 
-				if (_taskList.Count >= MaxConcurrency)
+				// a loop, not a single wait: when the target went down, several exports have to finish before the next one starts
+				while (_taskList.Count >= ExportConcurrencyTarget)
 				{
 					var completedTask = await Task.WhenAny(_taskList).ConfigureAwait(false);
 					_taskList.Remove(completedTask);
@@ -531,6 +549,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				{
 					threw = true;
 					_metrics?.Exported(items.Count, true, TimeProvider.GetElapsedTime(started));
+					_adaptive?.Observe(true, TimeProvider.GetElapsedTime(_startedAt));
 					_callbacks.ExportExceptionCallback?.Invoke(e);
 					// An exception is not a response to pick retryable items from. Unless the caller said this one is safe to try again,
 					// the items are given up on and reported, instead of being sent again with unknown idempotence or dropped silently.
@@ -544,6 +563,9 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 
 				// An export that threw and was allowed to retry has no response to pick items from, so all of them are tried again.
 				items = threw ? items : response == null ? EmptyArraySegments<TEvent>.Empty : RetryBuffer(response, items, outboundBuffer);
+				// an export that threw was observed where it threw; one that came back is a push back when it asks for items to be tried again
+				if (!threw)
+					_adaptive?.Observe(items.Count > 0, TimeProvider.GetElapsedTime(_startedAt));
 				if (items.Count > 0 && i == 0)
 					_callbacks.ExportRetryableCountCallback?.Invoke(items.Count);
 

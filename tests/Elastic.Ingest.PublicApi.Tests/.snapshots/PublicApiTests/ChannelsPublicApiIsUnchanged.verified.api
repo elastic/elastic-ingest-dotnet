@@ -12,8 +12,16 @@ using System.Threading.Tasks: Task<>
 using struct System.Threading.Tasks: ValueTask<>
 
 namespace Elastic.Channels
+  sealed class AdaptiveConcurrency
+    AdaptiveConcurrency()
+    TimeSpan DecreaseCooldown { get; set; }
+    double DecreaseFactor { get; set; }
+    int IncreaseAfter { get; set; }
+    int Min { get; set; }
+
   class BufferOptions
     BufferOptions()
+    AdaptiveConcurrency? AdaptiveConcurrency { get; set; }
     BoundedChannelFullMode BoundedChannelFullMode { get; set; }
     Func<int, TimeSpan> ExportBackoffPeriod { get; set; }
     int ExportGuaranteedSlots { get; set; }
@@ -35,6 +43,7 @@ namespace Elastic.Channels
     IChannelDiagnosticsListener? DiagnosticsListener { get; }
     protected virtual TimeSpan DrainRequestTimeout { get; }
     int DrainSize { get; }
+    int ExportConcurrencyTarget { get; }
     int ExportTasks { get; }
     long InflightEvents { get; }
     int InflightExportOperations { get; }
