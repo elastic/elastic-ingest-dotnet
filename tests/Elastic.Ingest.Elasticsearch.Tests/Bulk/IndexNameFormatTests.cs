@@ -6,6 +6,7 @@
 
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using CsCheck;
@@ -84,5 +85,25 @@ public class IndexNameFormatTests
 			IndexNameFormat.Format("b-{0:yyyy.MM}", time).Should().Be("b-2026.12");
 			IndexNameFormat.Format("c-{{0}}-{0:yyyy}", time).Should().Be("c-{0}-2026");
 		}
+	}
+
+	/// <summary>
+	/// The reason the type exists: the name of a day is not formatted again for every document. A regression to formatting each time makes this
+	/// fail, as CsCheck measures the two with a statistical test rather than a fixed ratio, and checks they give the same names.
+	/// </summary>
+	[Test]
+	public void ANameKeptForTheDayIsFasterThanFormattingEveryDocument()
+	{
+		const string format = "logs-{0:yyyy.MM.dd}";
+		var start = new DateTimeOffset(2026, 12, 6, 0, 0, 0, TimeSpan.Zero);
+		// a day of documents, a few thousand per minute
+		var times = Enumerable.Range(0, 1440).Select(m => start.AddMinutes(m)).ToArray();
+		Check.Faster(
+			() => { var last = ""; foreach (var t in times) last = IndexNameFormat.Format(format, t); return last; },
+			() => { var last = ""; foreach (var t in times) last = string.Format(CultureInfo.InvariantCulture, format, t); return last; },
+			(a, b) => a == b,
+			timeout: 120,
+			writeLine: Console.WriteLine
+		);
 	}
 }
