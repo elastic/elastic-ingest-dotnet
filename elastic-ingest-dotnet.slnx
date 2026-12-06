@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/Elastic.Ingest.Elasticsearch.Benchmarks/Elastic.Ingest.Elasticsearch.Benchmarks.csproj" />
+    <Project Path="benchmarks/Elastic.Ingest.Elasticsearch.HttpBenchmarks/Elastic.Ingest.Elasticsearch.HttpBenchmarks.csproj" />
     <Project Path="benchmarks/Elastic.Ingest.Elasticsearch.Profiling/Elastic.Ingest.Elasticsearch.Profiling.csproj" />
     <Project Path="benchmarks/Performance.Common/Performance.Common.csproj" />
   </Folder>
