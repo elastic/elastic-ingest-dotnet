@@ -25,6 +25,11 @@ updates:
       - dependency-name: System.Threading.Channels
       - dependency-name: System.Buffers
       - dependency-name: Microsoft.Bcl.TimeProvider
+      # the Roslyn version the Mapping source generator compiles against sets the oldest compiler that can load it
+      - dependency-name: Microsoft.CodeAnalysis.CSharp
+      - dependency-name: Microsoft.CodeAnalysis.Analyzers
+      # no longer referenced: the tests use AwesomeAssertions
+      - dependency-name: FluentAssertions
 
   - package-ecosystem: github-actions
     directory: /
