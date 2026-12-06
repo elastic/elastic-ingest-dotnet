@@ -448,7 +448,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			{
 				var items = buffer.GetArraySegment();
 				await _throttleExportTasks.WaitAsync(TokenSource.Token).ConfigureAwait(false);
-				var t = ExportBufferAsync(items, buffer);
+				var t = ExportBufferOnThreadPoolAsync(items, buffer);
 				_taskList.Add(t);
 
 				if (_taskList.Count >= MaxConcurrency)
@@ -467,6 +467,18 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		_exitCancelSource.Cancel();
 #endif
 		_callbacks.OutboundChannelExitedCallback?.Invoke();
+	}
+
+	/// <summary>
+	/// Starts an export so that it does not run on the outbound loop. An async method runs on its caller until it first waits for
+	/// something that is not done yet, and an export serializes its whole batch before it does: started inline, the single outbound
+	/// loop serialized every batch itself, one after the other, whatever the export concurrency, and the workers only overlapped while
+	/// they waited for the server.
+	/// </summary>
+	private async Task<int> ExportBufferOnThreadPoolAsync(ArraySegment<TEvent> items, IOutboundBuffer<TEvent> buffer)
+	{
+		await Task.Yield();
+		return await ExportBufferAsync(items, buffer).ConfigureAwait(false);
 	}
 
 	private async Task<int> ExportBufferAsync(ArraySegment<TEvent> items, IOutboundBuffer<TEvent> buffer)
