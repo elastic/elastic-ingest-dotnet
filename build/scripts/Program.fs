@@ -56,7 +56,8 @@ let main argv =
     // the version MinVer derives, without its own diagnostics lines
     let currentVersion =
         lazy (
-            if ProcNet.Proc.Exec("dotnet", "tool", "restore") <> 0 then ProcNet.Proc.Exec("dotnet", "tool", "restore") |> ignore
+            if ProcNet.Proc.Start("dotnet", "tool", "restore").ExitCode <> Nullable 0 then
+                ProcNet.Proc.Exec("dotnet", "tool", "restore") |> ignore
             let r = ProcNet.Proc.Start("dotnet", "minver", "-p", "canary.0", "-m", "1.0")
             (r.ConsoleOut |> Seq.find (fun l -> not (l.Line.StartsWith "MinVer:"))).Line )
 
