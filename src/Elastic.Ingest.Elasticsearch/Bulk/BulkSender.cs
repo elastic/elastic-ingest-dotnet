@@ -214,7 +214,7 @@ public sealed partial class BulkSender<TItem, TBody>
 				var keepCount = 0;
 				if (!details.HasSuccessfulStatusCode)
 				{
-					if (!(retry.RetryAllOnHttp429 && details.HttpStatusCode == 429))
+					if (!(retry.RetryAllOnHttp429 && IngestChannelStatics.RetriesWholeRequest(details.HttpStatusCode)))
 						break;
 				}
 				else

@@ -109,7 +109,7 @@ The only difference is that it calls the transport directly instead of writing t
 
 The retry overload uses the same retryable status codes (429, 502, 503, 504) as the buffered channel. On each retry, only the documents whose items had retryable statuses are re-sent. Non-retryable failures (e.g. 400) are dropped immediately.
 
-`response.Items` always lines up position by position with the documents you passed in, also after retries: each position holds the last result for that document. A top level HTTP 429 re-sends the whole request.
+`response.Items` always lines up position by position with the documents you passed in, also after retries: each position holds the last result for that document. A top level HTTP 429 or 503 re-sends the whole request.
 
 If you do not need a channel at all, see [bulk sender and pull ingestion](bulk-sender.md).
 

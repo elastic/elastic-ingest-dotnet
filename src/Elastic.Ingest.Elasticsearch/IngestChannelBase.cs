@@ -44,9 +44,9 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : Tr
 		var details = response.ApiCallDetails;
 		if (!details.HasSuccessfulStatusCode)
 			Options.ExportExceptionCallback?.Invoke(new Exception(details.ToString(), details.OriginalException));
-		// A 429 for the whole request is still a response to retry, with the whole request: RetryAllItems decides on it.
+		// A 429 or a 503 for the whole request is still a response to retry, with the whole request: RetryAllItems decides on it.
 		// Answering false here ended the export before RetryAllItems was asked, and dropped the batch.
-		return details.HasSuccessfulStatusCode || details.HttpStatusCode == 429;
+		return details.HasSuccessfulStatusCode || IngestChannelStatics.RetriesWholeRequest(details.HttpStatusCode);
 	}
 
 	/// Returns the request timeout as the maximum time <see cref="BufferedChannelBase{TChannelOptions, TEvent, TResponse}.WaitForDrainAsync"/>
@@ -68,7 +68,7 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : Tr
 		);
 
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}.RetryAllItems"/>
-	protected override bool RetryAllItems(BulkResponse response) => response.ApiCallDetails.HttpStatusCode == 429;
+	protected override bool RetryAllItems(BulkResponse response) => IngestChannelStatics.RetriesWholeRequest(response.ApiCallDetails.HttpStatusCode);
 
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}.Zip"/>
 	protected override List<(TDocument, BulkResponseItem)> Zip(BulkResponse response, IReadOnlyCollection<TDocument> page)
@@ -240,9 +240,10 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : Tr
 			if (r.Items != null) combined.AddRange(r.Items);
 
 		// Every sub-batch succeeded, or every one failed. Reuse the "worst" real ApiCallDetails as the merged carrier:
-		//   429 (retryAll) > any other error > last response.
+		//   429 (retryAll) > 503 (retryAll) > any other error > last response.
 		// This preserves the Retry / RetryAllItems behaviour for the full item set.
 		var carrier = responses.Find(r => r.ApiCallDetails.HttpStatusCode == 429)
+			?? responses.Find(r => r.ApiCallDetails.HttpStatusCode == 503)
 			?? responses.Find(r => !r.ApiCallDetails.HasSuccessfulStatusCode)
 			?? responses[^1];
 
