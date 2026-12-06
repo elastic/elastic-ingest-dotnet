@@ -5,7 +5,7 @@
 using System.Collections.Generic;
 using Elastic.Clients.AgentBuilder.Tools;
 using Elastic.Transport;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Elastic.Clients.AgentBuilder.Tests;
 

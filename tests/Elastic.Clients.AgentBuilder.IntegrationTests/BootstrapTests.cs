@@ -9,7 +9,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Elastic.Clients.AgentBuilder.Agents;
 using Elastic.Clients.AgentBuilder.Tools;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Elastic.Clients.AgentBuilder.IntegrationTests;
 

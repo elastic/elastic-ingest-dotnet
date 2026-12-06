@@ -4,7 +4,7 @@
 
 using System;
 using Elastic.Channels.Diagnostics;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 
 namespace Elastic.Channels.Tests;

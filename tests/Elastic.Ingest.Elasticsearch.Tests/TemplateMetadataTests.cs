@@ -3,7 +3,7 @@
 // See the LICENSE file in the project root for more information
 
 using Elastic.Ingest.Elasticsearch.Strategies;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Elastic.Ingest.Elasticsearch.Tests;
 

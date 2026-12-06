@@ -4,7 +4,7 @@
 
 using System.Text.Json;
 using Elastic.Ingest.Elasticsearch.Serialization;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 
 namespace Elastic.Ingest.Elasticsearch.Tests;

@@ -5,7 +5,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 using Elastic.Clients.AgentBuilder.Tools;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Elastic.Clients.AgentBuilder.Tests.Serialization;
 

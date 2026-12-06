@@ -9,7 +9,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CsCheck;
 using Elastic.Ingest.Elasticsearch.Bulk;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 
 namespace Elastic.Ingest.Elasticsearch.Tests.Bulk;

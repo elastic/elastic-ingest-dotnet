@@ -4,7 +4,7 @@
 
 using System;
 using Elastic.Transport.VirtualizedCluster.Rules;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 
 namespace Elastic.Ingest.Elasticsearch.Tests;

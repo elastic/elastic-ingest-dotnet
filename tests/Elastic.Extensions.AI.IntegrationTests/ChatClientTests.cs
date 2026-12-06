@@ -5,7 +5,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Elastic.Clients.AgentBuilder;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.AI;
 
 namespace Elastic.Extensions.AI.IntegrationTests;

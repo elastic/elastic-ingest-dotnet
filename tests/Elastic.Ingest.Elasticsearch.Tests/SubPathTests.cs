@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using Elastic.Ingest.Elasticsearch.Indices;
 using Elastic.Transport;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 
 namespace Elastic.Ingest.Elasticsearch.Tests;

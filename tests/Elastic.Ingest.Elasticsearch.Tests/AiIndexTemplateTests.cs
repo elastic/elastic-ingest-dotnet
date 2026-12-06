@@ -11,7 +11,7 @@ using Elastic.Ingest.Elasticsearch.Strategies;
 using Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps;
 using Elastic.Ingest.Transport;
 using Elastic.Mapping;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 
 namespace Elastic.Ingest.Elasticsearch.Tests;

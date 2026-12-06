@@ -16,7 +16,7 @@ using Elastic.Mapping;
 using Elastic.Transport;
 using Elastic.Transport.VirtualizedCluster;
 using Elastic.Transport.VirtualizedCluster.Components;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Time.Testing;
 using TUnit.Core;
 
@@ -481,7 +481,7 @@ public class AiEnrichmentOrchestratorTests
 		await foreach (var p in orchestrator.BackfillAllAsync("test-index", pollInterval: TimeSpan.FromMilliseconds(1)))
 			phases.Add(p);
 
-		phases.Should().HaveCountGreaterOrEqualTo(3);
+		phases.Should().HaveCountGreaterThanOrEqualTo(3);
 
 		phases.First().Phase.Should().Be(AiEnrichmentPhase.Backfilling);
 		phases.First().Message.Should().Contain("Starting full backfill");

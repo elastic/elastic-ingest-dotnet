@@ -4,7 +4,7 @@
 
 using System.Text.Json;
 using Elastic.Clients.AgentBuilder.Agents;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Elastic.Clients.AgentBuilder.Tests.Serialization;
 
