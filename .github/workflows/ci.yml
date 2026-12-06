@@ -2,6 +2,8 @@ name: Always be deploying
 
 on:
   pull_request:
+    # labeled and unlabeled run the API check again when someone adds or removes breaking-allowed
+    types: [opened, synchronize, reopened, labeled, unlabeled]
     paths-ignore:
       - 'README.md'
       - '.editorconfig'
@@ -21,6 +23,8 @@ permissions: {}
 
 jobs:
   aot-validate:
+    # adding a label only runs the API check again
+    if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
     permissions:
       contents: read # publishes and runs pull request code: no write token
     runs-on: ${{ matrix.os.runner }}
@@ -59,6 +63,7 @@ jobs:
   build:
     permissions:
       contents: read # builds and runs pull request code: no write token
+      pull-requests: write # the API comment and labels on a pull request
     runs-on: ubuntu-latest
     steps:
 
@@ -84,13 +89,35 @@ jobs:
 
     - run: mise run format-check
       name: Check the formatting
+      if: github.event_name == 'pull_request' && github.event.action != 'labeled' && github.event.action != 'unlabeled'
+
+    # What the pull request changes in the public API of the libraries, against their latest release on nuget.org, and
+    # whether the committed api/*.api files match the build: one comment, the release label, and a failure on a
+    # breaking change until someone adds breaking-allowed, or on files that are out of date.
+    - uses: nullean/assembly-differ@ce2ac1dd29d2cf355adf1bb5991c9b977570499d # 1.5.1
+      name: Report the public API changes
       if: github.event_name == 'pull_request'
+      with:
+        version: 1.5.1
+        api-files: api
+        projects: |
+          src/Elastic.Channels/Elastic.Channels.csproj
+          src/Elastic.Ingest.Transport/Elastic.Ingest.Transport.csproj
+          src/Elastic.Ingest.Elasticsearch/Elastic.Ingest.Elasticsearch.csproj
+          src/Elastic.Mapping/Elastic.Mapping.csproj
+
+    # a push and a tag have no pull request to comment on, and still must not release out of date API files
+    - run: mise run verify-api -s
+      name: Verify the committed public API files
+      if: github.event_name != 'pull_request'
 
     - run: mise run test -s
       name: Test
+      if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
 
     - run: mise run pack
       name: Generate and validate the nuget packages
+      if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
 
     # The packages the publish job pushes: built and validated here, from the commit that was tested, and kept for a day.
     - uses: actions/upload-artifact@v7
@@ -109,6 +136,7 @@ jobs:
   # security cluster does not start within two minutes on the runner, creating an inference endpoint answers 403 without the
   # licence, and some template and enrichment assertions do not hold). Take continue-on-error away when they pass.
   integration:
+    if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
     permissions:
       contents: read # runs pull request code: no write token
     runs-on: ubuntu-latest

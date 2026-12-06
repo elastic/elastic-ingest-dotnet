@@ -17,6 +17,16 @@
 @test *args:
     dotnet run --project build/scripts -- test "$@"
 
+# Build Release and write the public API to api/, run it after an intended API change
+[positional-arguments]
+@api *args:
+    dotnet run --project build/scripts -- api "$@"
+
+# Build Release and fail when api/ does not match the public API
+[positional-arguments]
+@verify-api *args:
+    dotnet run --project build/scripts -- verify-api "$@"
+
 # Run build, tests, and create and validate the packages shy of publishing them
 [positional-arguments]
 @release *args:
