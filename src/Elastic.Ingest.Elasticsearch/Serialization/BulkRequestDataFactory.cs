@@ -214,7 +214,7 @@ public static class BulkRequestDataFactory
 		if (options.IndexOffset.HasValue)
 			indexTime = indexTime.ToOffset(options.IndexOffset.Value);
 
-		var index = skipIndexName ? null : string.Format(InvariantCulture, options.IndexFormat, indexTime);
+		var index = skipIndexName ? null : IndexNameFormat.Format(options.IndexFormat, indexTime);
 		var id = options.BulkOperationIdLookup?.Invoke(@event);
 		var hasId = !string.IsNullOrWhiteSpace(id);
 
@@ -253,7 +253,7 @@ public static class BulkRequestDataFactory
 		if (options.IndexOffset.HasValue)
 			indexTime = indexTime.ToOffset(options.IndexOffset.Value);
 
-		var index = skipIndexName ? string.Empty : string.Format(InvariantCulture, options.IndexFormat, indexTime);
+		var index = skipIndexName ? string.Empty : IndexNameFormat.Format(options.IndexFormat, indexTime);
 
 		var id = options.BulkOperationIdLookup?.Invoke(@event);
 
