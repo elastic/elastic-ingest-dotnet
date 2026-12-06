@@ -25,18 +25,18 @@ public class BulkRequestParameterProperties
 	private const string BaseFilterPath = "errors,error,items.*.status,items.*.error,items.*.result,items.*._version";
 
 	private static readonly Gen<Track> Tracks = Gen.Int[0, 7].Select(i => (Track)i);
-	private static readonly Gen<BulkRefresh?> Refreshes = Gen.OneOfConst<BulkRefresh?>(null, BulkRefresh.False, BulkRefresh.True, BulkRefresh.WaitFor);
-	private static readonly Gen<bool?> MaybeBool = Gen.OneOfConst<bool?>(null, true, false);
-	private static readonly Gen<string> Targets = Gen.OneOfConst<string>(null, "orders", "logs-app-default", "a/b", "/x/");
+	private static readonly Gen<BulkRefresh?> Refreshes = Gen.OneOf<BulkRefresh?>(null, BulkRefresh.False, BulkRefresh.True, BulkRefresh.WaitFor);
+	private static readonly Gen<bool?> MaybeBool = Gen.OneOf<bool?>(null, true, false);
+	private static readonly Gen<string> Targets = Gen.OneOf<string>(null, "orders", "logs-app-default", "a/b", "/x/");
 
 	// ids that would corrupt a url if they were not escaped: separators, escapes, spaces, non ASCII, and ones that already look escaped
 	private static readonly string[] Pieces = ["a", "B", "_none", "my-pipeline", " ", "&", "=", "%", "?", "#", "/", "+", ",", "é", "日本", "%41", "%2", "a b", "&require_data_stream=true"];
 
 	private static readonly Gen<string> Pipeline = Gen.Frequency(
 		(1, Gen.Const((string)null)),
-		(4, Gen.OneOfConst(Pieces).Array[1, 6].Select(p => string.Concat(p)).Where(p => !string.IsNullOrWhiteSpace(p))));
+		(4, Gen.OneOf(Pieces).Array[1, 6].Select(p => string.Concat(p)).Where(p => !string.IsNullOrWhiteSpace(p))));
 
-	private static readonly Gen<string> Whitespace = Gen.OneOfConst(" ", "\t", "\n", " ", "  ").Array[0, 4].Select(p => string.Concat(p));
+	private static readonly Gen<string> Whitespace = Gen.OneOf(" ", "\t", "\n", " ", "  ").Array[0, 4].Select(p => string.Concat(p));
 
 	/// <summary>The query string the documented behaviour asks for, one entry per parameter, in order.</summary>
 	private static string[] Model(Track track, BulkRefresh? refresh, string pipeline, bool requireDataStream, bool? includeSourceOnError)
