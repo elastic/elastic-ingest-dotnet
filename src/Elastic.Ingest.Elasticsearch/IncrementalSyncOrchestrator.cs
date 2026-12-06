@@ -407,18 +407,20 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 	{
 		EnsureStarted();
 
-		// 1. Drain + refresh + alias primary
+		// 1. Drain every channel that receives documents before anything changes: an alias switch or a delete is only right when all of them arrived
 		if (!await _primaryChannel!.WaitForDrainAsync(drainMaxWait, ctx).ConfigureAwait(false))
 			return false;
+		if (_strategy == IngestSyncStrategy.Multiplex && !await _secondaryChannel!.WaitForDrainAsync(drainMaxWait, ctx).ConfigureAwait(false))
+			return false;
+
+		// 2. Refresh + alias primary
 		await _primaryChannel.RefreshAsync(ctx).ConfigureAwait(false);
 		await _primaryChannel.ApplyAliasesAsync(_primaryIndexName!, ctx).ConfigureAwait(false);
 
 		if (_strategy == IngestSyncStrategy.Multiplex)
 		{
-			// 2a. Drain + refresh + alias secondary
-			if (!await _secondaryChannel!.WaitForDrainAsync(drainMaxWait, ctx).ConfigureAwait(false))
-				return false;
-			await _secondaryChannel.RefreshAsync(ctx).ConfigureAwait(false);
+			// 2a. Refresh + alias secondary
+			await _secondaryChannel!.RefreshAsync(ctx).ConfigureAwait(false);
 			await _secondaryChannel.ApplyAliasesAsync(_secondaryIndexName!, ctx).ConfigureAwait(false);
 
 			// 3. Delete old from primary

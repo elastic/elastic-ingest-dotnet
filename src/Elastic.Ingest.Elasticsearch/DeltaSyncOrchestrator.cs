@@ -465,16 +465,18 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 	{
 		EnsureStarted();
 
+		// every channel that receives documents drains before anything changes: an alias switch is only right when all of them arrived
 		if (!await _primaryChannel!.WaitForDrainAsync(drainMaxWait, ctx).ConfigureAwait(false))
 			return false;
+		if (_strategy == IngestSyncStrategy.Multiplex && !await _secondaryChannel!.WaitForDrainAsync(drainMaxWait, ctx).ConfigureAwait(false))
+			return false;
+
 		await _primaryChannel.RefreshAsync(ctx).ConfigureAwait(false);
 		await _primaryChannel.ApplyAliasesAsync(_primaryIndexName!, ctx).ConfigureAwait(false);
 
 		if (_strategy == IngestSyncStrategy.Multiplex)
 		{
-			if (!await _secondaryChannel!.WaitForDrainAsync(drainMaxWait, ctx).ConfigureAwait(false))
-				return false;
-			await _secondaryChannel.RefreshAsync(ctx).ConfigureAwait(false);
+			await _secondaryChannel!.RefreshAsync(ctx).ConfigureAwait(false);
 			await _secondaryChannel.ApplyAliasesAsync(_secondaryIndexName!, ctx).ConfigureAwait(false);
 		}
 		else // Reindex — propagate changes via last_updated range query

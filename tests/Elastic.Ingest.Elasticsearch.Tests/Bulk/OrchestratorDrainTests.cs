@@ -45,6 +45,14 @@ public class OrchestratorDrainTests
 		|| r.Path.Contains("_reindex", StringComparison.Ordinal)
 		|| r.Path.Contains("_aliases", StringComparison.Ordinal);
 
+	// only the bulk requests for the secondary index take a while to answer
+	private static ScriptedTransport SlowSecondaryBulk() => new((_, r) => r.Path.EndsWith("_bulk", StringComparison.Ordinal)
+		? ScriptedResponse.Items(Enumerable.Repeat(201, ScriptedTransport.CountOperations(r)).ToArray())
+			.After(r.Path.Contains("secondary-docs", StringComparison.Ordinal) ? TimeSpan.FromSeconds(3) : TimeSpan.Zero)
+		: r.Path.Contains("_tasks", StringComparison.Ordinal) ? ScriptedResponse.Raw("{\"completed\":true}")
+		: r.Path.Contains("_delete_by_query", StringComparison.Ordinal) || r.Path.Contains("_reindex", StringComparison.Ordinal) ? ScriptedResponse.Raw("{\"task\":\"n:1\"}")
+		: ScriptedResponse.Raw("{}"));
+
 	[Test]
 	public async Task IncrementalCompleteChangesNothingWhenTheDrainDidNotFinish()
 	{
@@ -75,6 +83,40 @@ public class OrchestratorDrainTests
 
 		completed.Should().BeFalse("the documents were still being written");
 		t.Requests.Skip(requestsBefore).Where(ChangesTheCluster).Should().BeEmpty("no alias may point at an index that is still being filled");
+	}
+
+	[Test]
+	public async Task IncrementalCompleteChangesNothingWhenOnlyTheSecondaryDrainDidNotFinish()
+	{
+		var t = SlowSecondaryBulk();
+		using var orchestrator = new IncrementalSyncOrchestrator<TestDocument>(t.Transport,
+			Context("primary-docs", "primary-search", "primary-docs-*"), Context("secondary-docs", "secondary-search", "secondary-docs-*"));
+		_ = await orchestrator.StartAsync(BootstrapMethod.Silent);
+		orchestrator.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		for (var i = 0; i < 3; i++) orchestrator.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UnixEpoch.AddSeconds(i) }).Should().BeTrue();
+		var requestsBefore = t.Requests.Count;
+
+		var completed = await orchestrator.CompleteAsync(drainMaxWait: TimeSpan.FromMilliseconds(300));
+
+		completed.Should().BeFalse("the secondary documents were still being written");
+		t.Requests.Skip(requestsBefore).Where(ChangesTheCluster).Should().BeEmpty("the primary alias may not move before the secondary has drained");
+	}
+
+	[Test]
+	public async Task DeltaCompleteChangesNothingWhenOnlyTheSecondaryDrainDidNotFinish()
+	{
+		var t = SlowSecondaryBulk();
+		using var orchestrator = new DeltaSyncOrchestrator<TestDocument>(t.Transport,
+			Context("primary-docs", "primary-search", "primary-docs-*"), Context("secondary-docs", "secondary-search", "secondary-docs-*"));
+		_ = await orchestrator.StartAsync(BootstrapMethod.Silent);
+		orchestrator.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		for (var i = 0; i < 3; i++) orchestrator.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UnixEpoch.AddSeconds(i) }).Should().BeTrue();
+		var requestsBefore = t.Requests.Count;
+
+		var completed = await orchestrator.CompleteAsync(drainMaxWait: TimeSpan.FromMilliseconds(300));
+
+		completed.Should().BeFalse("the secondary documents were still being written");
+		t.Requests.Skip(requestsBefore).Where(ChangesTheCluster).Should().BeEmpty("the primary alias may not move before the secondary has drained");
 	}
 
 	// 12. starting twice, and a start that failed halfway
