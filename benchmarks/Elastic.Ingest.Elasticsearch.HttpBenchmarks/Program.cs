@@ -64,8 +64,8 @@ try
 	var data = StockData.CreateSampleData(events);
 	Console.WriteLine($"{events:N0} documents, scenario {scenario}, {Environment.ProcessorCount} cores, server on port {serverPort}");
 	Console.WriteLine();
-	Console.WriteLine("| producers | concurrency | batch | gzip | readonly | events/s | MB/s | cpu % | cpu ms/1k | B/event | gen0 | gen2 | blocked % | drain ms | slot util % | server cpu ms/1k | server ops |");
-	Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+	Console.WriteLine("| producers | concurrency | batch | gzip | readonly | events/s | MB/s | cpu % | cpu ms/1k | B/event | gen0 | gen2 | blocked % | drain ms | slot util % | server cpu ms/1k | server ops | accepted - written |");
+	Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
 
 	// one run to warm the JIT and the connections, not reported
 	await RunAsync(data.AsSpan(0, Math.Min(data.Length, 50_000)).ToArray(), 4, 4, 1000, false, false, report: false);
@@ -155,13 +155,16 @@ async Task RunAsync(StockData[] data, int producers, int concurrency, int batch,
 		// what the export slots could do if every request took only the time the server needs: concurrency x batch per delay
 		delay > 0 ? (data.Length / seconds / (concurrency * (double)batch / (delay / 1000.0)) * 100).ToString("N0") : "-",
 		(serverCpu.TotalMilliseconds / data.Length * 1000).ToString("N1"),
-		(stats.Operations - baseline.Operations).ToString("N0") + (drained ? "" : " NOT DRAINED")
+		(stats.Operations - baseline.Operations).ToString("N0") + (drained ? "" : " NOT DRAINED"),
+		// the operations the server took and did not reject, against the documents written: below zero a document was lost, above it one
+		// was delivered twice
+		((stats.Operations - baseline.Operations) - (stats.FailedItems - baseline.FailedItems) - data.Length).ToString("N0")
 	}).Trim() + " |");
 }
 
-async Task<(long Bytes, long Operations)> StatsAsync()
+async Task<(long Bytes, long Operations, long FailedItems)> StatsAsync()
 {
 	var json = await http.GetStringAsync($"http://127.0.0.1:{serverPort}/_stats");
 	using var doc = System.Text.Json.JsonDocument.Parse(json);
-	return (doc.RootElement.GetProperty("bytes").GetInt64(), doc.RootElement.GetProperty("operations").GetInt64());
+	return (doc.RootElement.GetProperty("bytes").GetInt64(), doc.RootElement.GetProperty("operations").GetInt64(), doc.RootElement.GetProperty("failed_items").GetInt64());
 }
