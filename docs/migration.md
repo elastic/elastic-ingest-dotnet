@@ -36,3 +36,17 @@ options.BufferOptions.ExportRetryOnException = e => e is TimeoutException;
 ## Timing
 
 A buffer that is not full is flushed once its lifetime has elapsed (its age is at least `OutboundBufferMaxLifetime`), where it used to need to be strictly older. Its age is measured on the monotonic clock of the time provider, so a wall clock that is set back no longer delays a flush.
+
+## Elastic.Transport 2.0
+
+The libraries are built and tested on `Elastic.Transport` 2.0, and need it. `ITransport`, `DistributedTransport` and the response types the libraries use are the ones you know, so code that only hands a transport to a channel compiles unchanged. What changes is below. The [transport layer](architecture/transport-layer.md) page says more about how a channel is affected.
+
+**An application that references `Elastic.Clients.Elasticsearch` and these libraries needs a client built on transport 2.0.** The response builders of transport 2.0 return `ValueTask` where earlier versions return `Task`. `Elastic.Clients.Elasticsearch` 9.2.1 was built on the earlier ones, and its ES|QL responses throw a `TypeLoadException` (on `EsqlResponseBuilder.BuildAsync`) once the transport is 2.0. The libraries do not use that client.
+
+**A cancelled request comes back as a response.** When the caller cancels, the transport sets `ApiCallDetails.IsCancelled`, marks no node as dead, and the channel gives the batch up and reports it to `ExportExceptionCallback`.
+
+**`RequestTimeout` covers reading the response body.** A node that sends the headers and then stalls ends the request at the timeout, and a connection that breaks while the body is read fails over to the next node. `MaxRetryTimeout`, which bounds the whole call with its retries, defaults to `RequestTimeout`.
+
+**`ConnectionLimit` defaults to no limit.** It was 80. A channel with a high `MaxConcurrency` opens as many connections as it has requests in flight. Set `ConnectionLimit` on the transport configuration to cap it.
+
+**A custom response builder returns `ValueTask`.** If you wrote an `IResponseBuilder` or a `TypedResponseBuilder`, `BuildAsync` returns `ValueTask<TResponse>`. `DynamicResponse` is gone: use `JsonResponse`, which the libraries already use.
