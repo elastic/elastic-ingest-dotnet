@@ -26,6 +26,21 @@ stateDiagram-v2
 
 The transitions are compare-and-swap on one value, so two threads cannot both move the channel on.
 
+## The export gate
+
+One loop reads the buffers the inbound side filled and starts their exports. It is the only reader, so its steps do not overlap. For each buffer, in this order:
+
+1. If the channel is cancelled, the loop ends with an `OperationCanceledException` before another export starts.
+2. With [adaptive concurrency](adaptive-concurrency.md), it waits while as many exports run as the target allows.
+3. It starts the export of the buffer, on the thread pool, and keeps its task in the list of running exports.
+4. It waits, one finished export at a time, while the list holds as many exports as the target allows (the target is `MaxConcurrency` unless adaptive concurrency lowers it).
+
+When the outbound channel is completed, the loop waits for every export in the list, and then the channel's outbound side is done.
+
+- **Invariant.** The exports that run at the same time are at most `MaxConcurrency`. The list is the only gate: it is read and written by the loop alone, and a task that has finished but is still in the list only makes the loop wait for it, once, without delay.
+- **Reaches the limit.** With enough buffers waiting, `MaxConcurrency` exports do run at the same time.
+- **A shared limit** ([export concurrency](export-concurrency.md)) is a second gate, taken inside the export.
+
 ## How an item ends
 
 An item is counted when it is accepted, and stops being counted at exactly one of these ends:
