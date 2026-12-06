@@ -87,7 +87,7 @@ public class OrchestratorSequenceTests
 	[Test]
 	public async Task CallsFollowTheLifecycleModel()
 	{
-		await Gen.Select(Gen.Bool, Gen.Bool, Gen.OneOfConst(Op.Start, Op.Write, Op.Write, Op.Complete).List[1, 9]).SampleAsync(async x =>
+		await Gen.Select(Gen.Bool, Gen.Bool, Gen.OneOf(Op.Start, Op.Write, Op.Write, Op.Complete).List[1, 9]).SampleAsync(async x =>
 		{
 			var (delta, disposeAtEnd, ops) = x;
 			var time = new FakeTimeProvider();

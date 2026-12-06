@@ -83,8 +83,8 @@ public class BulkSenderModelTests
 	public async Task RealisticBulkResponsesParsePositionally()
 	{
 		var actionNames = new[] { "index", "create", "update", "delete" };
-		var item = Gen.Select(Gen.Int[0, 3], Gen.OneOfConst(200, 201, 204, 400, 404, 409, 429, 500, 503), Gen.Bool, Gen.Int[0, 5], Gen.Int[0, 5]);
-		var gen = Gen.Select(item.List[0, 30], Gen.OneOfConst(true, false, (bool?)null));
+		var item = Gen.Select(Gen.Int[0, 3], Gen.OneOf(200, 201, 204, 400, 404, 409, 429, 500, 503), Gen.Bool, Gen.Int[0, 5], Gen.Int[0, 5]);
+		var gen = Gen.Select(item.List[0, 30], Gen.OneOf(true, false, (bool?)null));
 
 		await gen.SampleAsync(async x =>
 		{
@@ -132,7 +132,7 @@ public class BulkSenderModelTests
 	public async Task RetryStateMachineMatchesTheModelIncludingHttpLevelOutcomes()
 	{
 		// per attempt the HTTP outcome: 0 = normal response, 1 = HTTP 429 for the whole request, 2 = HTTP 500
-		var itemStatus = Gen.OneOfConst(201, 201, 400, 409, 429, 503);
+		var itemStatus = Gen.OneOf(201, 201, 400, 409, 429, 503);
 		var gen = Gen.Select(Gen.Int[1, 20], Gen.Int[0, 4], Gen.Bool)
 			.SelectMany(x => Gen.Select(itemStatus.Array[(x.Item2 + 1) * x.Item1], Gen.Frequency((8, Gen.Const(0)), (2, Gen.Const(1)), (1, Gen.Const(2))).Array[x.Item2 + 1],
 				(flat, http) => (n: x.Item1, retries: x.Item2, errorsFlag: x.Item3, flat, http)));
@@ -184,7 +184,7 @@ public class BulkSenderModelTests
 	[Test]
 	public async Task DirectWriteRetriesMatchTheModel()
 	{
-		var itemStatus = Gen.OneOfConst(201, 201, 400, 409, 429, 502, 503, 504);
+		var itemStatus = Gen.OneOf(201, 201, 400, 409, 429, 502, 503, 504);
 		await Gen.Select(Gen.Int[1, 20], Gen.Int[0, 4]).SelectMany(x => itemStatus.Array[(x.Item2 + 1) * x.Item1].Select(flat => (n: x.Item1, retries: x.Item2, flat))).SampleAsync(async x =>
 		{
 			var (n, retries, flat) = x;

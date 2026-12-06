@@ -24,7 +24,7 @@ public class BulkSenderPropertyTests
 		"a", "Z", "0", " ", "-", "_", "\"", "\\", "/", "\n", "\t", "\r", "\u0000", "\u001f", "é", "日本語", "😀", "<", ">", "&", "'", "{", "}", ":", ","
 	];
 
-	private static readonly Gen<string> Text = Gen.OneOfConst(Pieces).Array[0, 8].Select(p => string.Concat(p));
+	private static readonly Gen<string> Text = Gen.OneOf(Pieces).Array[0, 8].Select(p => string.Concat(p));
 	private static readonly Gen<string> NonBlank = Text.Select(s => "k" + s);
 	private static readonly Gen<string> MaybeNull = Gen.Frequency((1, Gen.Const((string)null)), (4, NonBlank));
 	internal static readonly Gen<Doc> Docs = Gen.Select(NonBlank, Text, Gen.Int, (id, name, n) => new Doc(id, name, n));
@@ -127,7 +127,7 @@ public class BulkSenderPropertyTests
 	[Test]
 	public async Task RetriesMatchAReferenceModelPositionally()
 	{
-		var statuses = Gen.OneOfConst(201, 201, 400, 409, 429, 503);
+		var statuses = Gen.OneOf(201, 201, 400, 409, 429, 503);
 		await Gen.Select(Gen.Int[1, 25], Gen.Int[0, 4]).SelectMany(x => statuses.Array[(x.Item2 + 1) * x.Item1].Select(flat => (n: x.Item1, retries: x.Item2, flat)))
 			.SampleAsync(async x =>
 		{
@@ -166,7 +166,7 @@ public class BulkSenderPropertyTests
 	[Test]
 	public async Task NoRetryPolicyAlwaysSendsOneRequestAndReturnsServerItems()
 	{
-		await Gen.Int[1, 30].SelectMany(n => Gen.OneOfConst(201, 400, 429, 503).Array[n]).SampleAsync(async statuses =>
+		await Gen.Int[1, 30].SelectMany(n => Gen.OneOf(201, 400, 429, 503).Array[n]).SampleAsync(async statuses =>
 		{
 			var t = new ScriptedTransport((_, _) => ScriptedResponse.Items(statuses));
 			var docs = statuses.Select((_, i) => new Doc($"id{i}", "n", i)).ToArray();

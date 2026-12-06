@@ -30,7 +30,7 @@ public class BulkWireProperties
 	public async Task TheRequestBodyIsNdjsonWhateverTheDocumentsHold()
 	{
 		var text = Gen.Char[' ', '~'].Select(c => c).List[0, 40].Select(cs => new string(cs.ToArray()));
-		var tricky = Gen.OneOfConst("\n", "\r\n", "\"", "\\", "\u2028", "é", "日本語", "\t", "{\"a\":1}", "\0").List[0, 5].Select(p => string.Concat(p));
+		var tricky = Gen.OneOf("\n", "\r\n", "\"", "\\", "\u2028", "é", "日本語", "\t", "{\"a\":1}", "\0").List[0, 5].Select(p => string.Concat(p));
 		var payloads = Gen.Select(text, tricky).Select((a, b) => a + b).List[1, 25];
 		await payloads.SampleAsync(async list =>
 		{
@@ -72,7 +72,7 @@ public class BulkWireProperties
 	public void AResponseIsReadItemByItemInTheServersOrder()
 	{
 		var statuses = new[] { 200, 201, 400, 404, 409, 429, 500, 503 };
-		var scenarios = Gen.Select(Gen.OneOfConst(statuses).List[0, 60], Gen.OneOfConst("index", "create", "update", "delete"), Gen.Bool);
+		var scenarios = Gen.Select(Gen.OneOf(statuses).List[0, 60], Gen.OneOf("index", "create", "update", "delete"), Gen.Bool);
 		scenarios.Sample(x =>
 		{
 			var (items, action, includeErrorsFlag) = x;
