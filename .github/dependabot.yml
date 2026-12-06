@@ -1,12 +1,42 @@
+# Version updates for what the repository builds and runs with.
+# The packages that the libraries ship as dependencies are left out on purpose: their version is the lowest one that every
+# target framework accepts, and it is what a consumer's project resolves to. A bump raises that floor for everyone who uses
+# the libraries, so it is a decision for a pull request, not a bot. Elastic.Transport follows the transport release the
+# libraries are built for.
 version: 2
 updates:
-  # GitHub actions
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: nuget
+    directory: /
     schedule:
-      interval: "weekly"
-      day: "sunday"
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: Elastic.Transport
+      - dependency-name: Elastic.Transport.VirtualizedCluster
+      - dependency-name: System.Text.Json
+      - dependency-name: System.Threading.Channels
+      - dependency-name: System.Buffers
+      - dependency-name: Microsoft.Bcl.TimeProvider
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
       time: "22:00"
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+      - ci
     groups:
       github-actions:
         patterns:

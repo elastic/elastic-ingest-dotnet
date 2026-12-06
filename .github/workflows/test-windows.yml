@@ -1,0 +1,57 @@
+name: Windows tests
+
+on:
+  push:
+    paths-ignore:
+      - '*.md'
+      - '.editorconfig'
+      - 'docs/**'
+    branches:
+      - main
+  pull_request:
+    paths-ignore:
+      - '*.md'
+      - '.editorconfig'
+      - 'docs/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: cmd
+
+jobs:
+  tests:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - run: |
+          git fetch --prune --unshallow --tags
+          echo exit code $?
+          git tag --list
+        name: Fetch Tags
+
+      - name: Setup dotnet
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          install_args: dotnet
+          cache: false
+        env:
+          MISE_JOBS: "1"
+
+      - run: build.bat build -s
+        name: Build
+
+      - run: build.bat test -s
+        name: Test
