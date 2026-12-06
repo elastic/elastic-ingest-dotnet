@@ -28,7 +28,8 @@ internal static class ConfigureAnalysisParser
 		ct.ThrowIfCancellationRequested();
 
 		// Find the ConfigureAnalysis method
-		var configureAnalysisMethod = typeSymbol.GetMembers("ConfigureAnalysis")
+		var configureAnalysisMethod = typeSymbol
+			.GetMembers("ConfigureAnalysis")
 			.OfType<IMethodSymbol>()
 			.FirstOrDefault(m => m.IsStatic && m.Parameters.Length == 1);
 
@@ -47,7 +48,8 @@ internal static class ConfigureAnalysisParser
 	{
 		ct.ThrowIfCancellationRequested();
 
-		var configureAnalysisMethod = typeSymbol.GetMembers("ConfigureAnalysis")
+		var configureAnalysisMethod = typeSymbol
+			.GetMembers("ConfigureAnalysis")
 			.OfType<IMethodSymbol>()
 			.FirstOrDefault(m => m.IsStatic && m.Parameters.Length == 1);
 
@@ -89,26 +91,35 @@ internal static class ConfigureAnalysisParser
 			switch (methodName)
 			{
 				case "Analyzer":
-					if (!analyzers.Any(a => a.Value == componentName)) analyzers.Add(component);
+					if (!analyzers.Any(a => a.Value == componentName))
+						analyzers.Add(component);
 					break;
 				case "Tokenizer":
-					if (!tokenizers.Any(t => t.Value == componentName)) tokenizers.Add(component);
+					if (!tokenizers.Any(t => t.Value == componentName))
+						tokenizers.Add(component);
 					break;
 				case "TokenFilter":
-					if (!tokenFilters.Any(f => f.Value == componentName)) tokenFilters.Add(component);
+					if (!tokenFilters.Any(f => f.Value == componentName))
+						tokenFilters.Add(component);
 					break;
 				case "CharFilter":
-					if (!charFilters.Any(f => f.Value == componentName)) charFilters.Add(component);
+					if (!charFilters.Any(f => f.Value == componentName))
+						charFilters.Add(component);
 					break;
 				case "Normalizer":
-					if (!normalizers.Any(n => n.Value == componentName)) normalizers.Add(component);
+					if (!normalizers.Any(n => n.Value == componentName))
+						normalizers.Add(component);
 					break;
 			}
 		}
 
 		return new AnalysisComponentsModel(
-			analyzers.ToImmutable(), tokenizers.ToImmutable(),
-			tokenFilters.ToImmutable(), charFilters.ToImmutable(), normalizers.ToImmutable());
+			analyzers.ToImmutable(),
+			tokenizers.ToImmutable(),
+			tokenFilters.ToImmutable(),
+			charFilters.ToImmutable(),
+			normalizers.ToImmutable()
+		);
 	}
 
 	// Literal-only extraction — used when no SemanticModel is available.
@@ -117,9 +128,10 @@ internal static class ConfigureAnalysisParser
 		if (expression is LiteralExpressionSyntax { RawKind: (int)SyntaxKind.StringLiteralExpression } literal)
 			return literal.Token.ValueText;
 
-		if (expression is InterpolatedStringExpressionSyntax interpolated &&
-			interpolated.Contents.Count == 1 &&
-			interpolated.Contents[0] is InterpolatedStringTextSyntax textContent)
+		if (
+			expression is InterpolatedStringExpressionSyntax interpolated && interpolated.Contents.Count == 1 &&
+			interpolated.Contents[0] is InterpolatedStringTextSyntax textContent
+		)
 			return textContent.TextToken.ValueText;
 
 		return null;
@@ -162,7 +174,8 @@ internal static class ConfigureAnalysisParser
 		ImmutableArray<AnalysisComponentModel>.Builder tokenFilters,
 		ImmutableArray<AnalysisComponentModel>.Builder charFilters,
 		ImmutableArray<AnalysisComponentModel>.Builder normalizers,
-		CancellationToken ct)
+		CancellationToken ct
+	)
 	{
 		ct.ThrowIfCancellationRequested();
 
@@ -267,9 +280,10 @@ internal static class ConfigureAnalysisParser
 			return literal.Token.ValueText;
 
 		// Handle interpolated strings without interpolations: $"name"
-		if (expression is InterpolatedStringExpressionSyntax interpolated &&
-			interpolated.Contents.Count == 1 &&
-			interpolated.Contents[0] is InterpolatedStringTextSyntax textContent)
+		if (
+			expression is InterpolatedStringExpressionSyntax interpolated && interpolated.Contents.Count == 1 &&
+			interpolated.Contents[0] is InterpolatedStringTextSyntax textContent
+		)
 			return textContent.TextToken.ValueText;
 
 		// Handle const references: MyConst, SomeClass.MyConst, etc.
@@ -286,8 +300,6 @@ internal static class ConfigureAnalysisParser
 		// Convert "product_name_analyzer" to "ProductNameAnalyzer" (preserving suffixes)
 		// Convert snake_case to PascalCase
 		var parts = value.Split('_');
-		return string.Concat(parts.Select(p =>
-			string.IsNullOrEmpty(p) ? "" : char.ToUpperInvariant(p[0]) + p.Substring(1).ToLowerInvariant()
-		));
+		return string.Concat(parts.Select(p => string.IsNullOrEmpty(p) ? "" : char.ToUpperInvariant(p[0]) + p.Substring(1).ToLowerInvariant()));
 	}
 }

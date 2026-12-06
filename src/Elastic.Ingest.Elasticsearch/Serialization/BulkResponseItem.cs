@@ -35,7 +35,13 @@ public class BulkResponseItem
 
 internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 {
-	private static readonly string[] ActionNames = ["index", "create", "update", "delete"];
+	private static readonly string[] ActionNames =
+	[
+		"index",
+		"create",
+		"update",
+		"delete"
+	];
 
 	// Successful items carry no per item state, so they are shared instead of allocated per response item.
 	private static readonly BulkResponseItem[] SuccessItems = CreateSuccessItems();
@@ -45,16 +51,32 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 		var items = new BulkResponseItem[4 * 2];
 		for (var a = 0; a < 4; a++)
 		{
-			items[a * 2] = new BulkResponseItem { Status = 200, Action = ActionNames[a] };
-			items[a * 2 + 1] = new BulkResponseItem { Status = 201, Action = ActionNames[a] };
+			items[a * 2] = new BulkResponseItem
+			{
+				Status = 200,
+				Action = ActionNames[a]
+			};
+			items[a * 2 + 1] = new BulkResponseItem
+			{
+				Status = 201,
+				Action = ActionNames[a]
+			};
 		}
 		return items;
 	}
 
 	private static BulkResponseItem? GetSuccessItem(string action, int status)
 	{
-		if (status != 200 && status != 201) return null;
-		var a = action switch { "index" => 0, "create" => 1, "update" => 2, "delete" => 3, _ => -1 };
+		if (status != 200 && status != 201)
+			return null;
+		var a = action switch
+		{
+			"index" => 0,
+			"create" => 1,
+			"update" => 2,
+			"delete" => 3,
+			_ => -1
+		};
 		return a < 0 ? null : SuccessItems[a * 2 + (status == 200 ? 0 : 1)];
 	}
 
@@ -71,7 +93,8 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 	internal static BulkResponseItem? ReadItem(ref Utf8JsonReader reader, ref string? lastIndex)
 	{
 		//TODO nasty null return
-		if (reader.TokenType != JsonTokenType.StartObject) return null;
+		if (reader.TokenType != JsonTokenType.StartObject)
+			return null;
 
 		reader.Read();
 		var depth = reader.CurrentDepth;
@@ -83,7 +106,8 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 		{
 			// Values we do not use, or that have an unexpected type, are stepped over whole below, so only property names
 			// of the action object itself are ever visited and a nested object such as _shards can never be mistaken for it.
-			if (reader.TokenType != JsonTokenType.PropertyName) continue;
+			if (reader.TokenType != JsonTokenType.PropertyName)
+				continue;
 
 			if (reader.ValueTextEquals("status"u8))
 			{
@@ -98,18 +122,23 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 			else if (reader.ValueTextEquals("_id"u8))
 			{
 				reader.Read();
-				if (reader.TokenType == JsonTokenType.String) id = reader.GetString();
-				else reader.Skip();
+				if (reader.TokenType == JsonTokenType.String)
+					id = reader.GetString();
+				else
+					reader.Skip();
 			}
 			else if (reader.ValueTextEquals("_index"u8))
 			{
 				reader.Read();
 				if (reader.TokenType == JsonTokenType.String)
 				{
-					if (lastIndex is not null && reader.ValueTextEquals(lastIndex)) index = lastIndex;
-					else index = lastIndex = reader.GetString();
+					if (lastIndex is not null && reader.ValueTextEquals(lastIndex))
+						index = lastIndex;
+					else
+						index = lastIndex = reader.GetString();
 				}
-				else reader.Skip();
+				else
+					reader.Skip();
 			}
 			else
 			{
@@ -123,15 +152,26 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 		if (error is null && id is null && index is null && GetSuccessItem(action, status) is { } shared)
 			return shared;
 
-		return new BulkResponseItem { Action = action, Status = status, Error = error, Id = id, Index = index };
+		return new BulkResponseItem
+		{
+			Action = action,
+			Status = status,
+			Error = error,
+			Id = id,
+			Index = index
+		};
 	}
 
 	private static string ReadActionName(ref Utf8JsonReader reader)
 	{
-		if (reader.ValueTextEquals("index"u8)) return ActionNames[0];
-		if (reader.ValueTextEquals("create"u8)) return ActionNames[1];
-		if (reader.ValueTextEquals("update"u8)) return ActionNames[2];
-		if (reader.ValueTextEquals("delete"u8)) return ActionNames[3];
+		if (reader.ValueTextEquals("index"u8))
+			return ActionNames[0];
+		if (reader.ValueTextEquals("create"u8))
+			return ActionNames[1];
+		if (reader.ValueTextEquals("update"u8))
+			return ActionNames[2];
+		if (reader.ValueTextEquals("delete"u8))
+			return ActionNames[3];
 		return reader.GetString()!;
 	}
 
@@ -154,8 +194,10 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 			JsonSerializer.Serialize(writer, value.Error, ElasticsearchTransportSerializerContext.Default.ErrorCause);
 		}
 
-		if (value.Index != null) writer.WriteString("_index", value.Index);
-		if (value.Id != null) writer.WriteString("_id", value.Id);
+		if (value.Index != null)
+			writer.WriteString("_index", value.Index);
+		if (value.Id != null)
+			writer.WriteString("_id", value.Id);
 		writer.WriteNumber("status", value.Status);
 		writer.WriteEndObject();
 		writer.WriteEndObject();

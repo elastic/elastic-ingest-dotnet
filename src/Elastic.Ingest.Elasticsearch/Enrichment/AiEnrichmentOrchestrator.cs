@@ -42,12 +42,12 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 	/// </summary>
 	public AiEnrichmentOrchestrator(ITransport transport, ElasticsearchTypeContext context)
 	{
-		var provider = context.AiEnrichmentProvider
-			?? throw new ArgumentException(
-				"Context does not carry an AiEnrichmentProvider. " +
-				"Ensure the document type has an [AiEnrichment<T>] attribute.", nameof(context));
-		var writeTarget = context.IndexStrategy?.WriteTarget
-			?? throw new InvalidOperationException("No write target configured on the context.");
+		var provider = context.AiEnrichmentProvider ??
+			throw new ArgumentException(
+				"Context does not carry an AiEnrichmentProvider. " + "Ensure the document type has an [AiEnrichment<T>] attribute.",
+				nameof(context)
+			);
+		var writeTarget = context.IndexStrategy?.WriteTarget ?? throw new InvalidOperationException("No write target configured on the context.");
 		var infra = provider.CreateInfrastructure($"{writeTarget}-ai-cache");
 
 		_transport = transport ?? throw new ArgumentNullException(nameof(transport));
@@ -58,8 +58,8 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 	}
 
 	/// <inheritdoc cref="AiEnrichmentOrchestrator"/>
-	public AiEnrichmentOrchestrator(ITransport transport, IAiEnrichmentProvider provider)
-		: this(transport, provider, null) { }
+	public AiEnrichmentOrchestrator(ITransport transport, IAiEnrichmentProvider provider) : this(transport, provider, null)
+	{ }
 
 	/// <summary>
 	/// Creates the orchestrator with explicit infrastructure names.
@@ -67,10 +67,7 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 	/// (e.g., derived from a <c>CreateContext</c>-resolved write target to namespace per environment).
 	/// When <c>null</c>, the provider's compile-time default names are used.
 	/// </summary>
-	public AiEnrichmentOrchestrator(
-		ITransport transport,
-		IAiEnrichmentProvider provider,
-		AiInfrastructure? infrastructure)
+	public AiEnrichmentOrchestrator(ITransport transport, IAiEnrichmentProvider provider, AiInfrastructure? infrastructure)
 	{
 		_transport = transport ?? throw new ArgumentNullException(nameof(transport));
 		_provider = provider ?? throw new ArgumentNullException(nameof(provider));
@@ -114,17 +111,16 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 	public async IAsyncEnumerable<AiEnrichmentProgress> EnrichAsync(
 		string targetIndex,
 		AiEnrichmentOptions? options = null,
-		[EnumeratorCancellation] CancellationToken ct = default)
+		[EnumeratorCancellation] CancellationToken ct = default
+	)
 	{
 		var opts = options ?? new AiEnrichmentOptions();
 
 		var drainGrace = opts.DrainTimeout ?? (opts.CompletionTimeout + TimeSpan.FromSeconds(30));
 		var softDelay = opts.Timeout.HasValue ? opts.Timeout.Value - drainGrace : TimeSpan.Zero;
 
-		using var softCts = opts.Timeout.HasValue && softDelay > TimeSpan.Zero
-			? CreateTimeoutCts(opts, softDelay) : null;
-		using var hardCts = opts.Timeout.HasValue
-			? CreateTimeoutCts(opts, opts.Timeout.Value) : null;
+		using var softCts = opts.Timeout.HasValue && softDelay > TimeSpan.Zero ? CreateTimeoutCts(opts, softDelay) : null;
+		using var hardCts = opts.Timeout.HasValue ? CreateTimeoutCts(opts, opts.Timeout.Value) : null;
 
 		var stopToken = softCts?.Token ?? CancellationToken.None;
 		var hardToken = hardCts?.Token ?? ct;
@@ -134,8 +130,7 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 		var totalCandidates = 0;
 
 		// ── 1. Discover candidates ──
-		yield return Progress(AiEnrichmentPhase.Querying, enriched, failed, totalCandidates,
-			$"Querying up to {opts.MaxEnrichmentsPerRun} candidates...");
+		yield return Progress(AiEnrichmentPhase.Querying, enriched, failed, totalCandidates, $"Querying up to {opts.MaxEnrichmentsPerRun} candidates...");
 
 		var candidateIds = await QueryCandidateIdsAsync(targetIndex, opts, ct).ConfigureAwait(false);
 		totalCandidates = candidateIds.Count;
@@ -146,8 +141,13 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 			yield break;
 		}
 
-		yield return Progress(AiEnrichmentPhase.Querying, enriched, failed, totalCandidates,
-			$"Found {totalCandidates} candidates, sending ES|QL COMPLETION queries...");
+		yield return Progress(
+			AiEnrichmentPhase.Querying,
+			enriched,
+			failed,
+			totalCandidates,
+			$"Found {totalCandidates} candidates, sending ES|QL COMPLETION queries..."
+		);
 
 		// ── 2. Concurrent ES|QL COMPLETION with retry/split ──
 		var chunks = ChunkList(candidateIds, opts.EsqlBatchSize);
@@ -162,8 +162,7 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 		for (var i = 0; i < chunks.Count; i++)
 			pendingChunks.Enqueue(new ChunkMeta(chunks[i], 0));
 
-		while (pendingChunks.Count > 0 && activeTasks.Count < opts.EsqlConcurrency
-			&& !stopToken.IsCancellationRequested && !ct.IsCancellationRequested)
+		while (pendingChunks.Count > 0 && activeTasks.Count < opts.EsqlConcurrency && !stopToken.IsCancellationRequested && !ct.IsCancellationRequested)
 		{
 			var meta = pendingChunks.Dequeue();
 			var task = RunEsqlCompletionAsync(targetIndex, meta.DocIds, opts, hardToken);
@@ -185,8 +184,7 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 
 			var result = await completed.ConfigureAwait(false);
 
-			if (result.Error != null && result.IsRetryable
-				&& meta.Depth < opts.CompletionMaxRetries && !stopping)
+			if (result.Error != null && result.IsRetryable && meta.Depth < opts.CompletionMaxRetries && !stopping)
 			{
 				var currentSize = meta.DocIds.Count;
 				var retrySize = Math.Max((currentSize + 1) / 2, minBatch);
@@ -196,20 +194,29 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 					var subChunks = ChunkList(meta.DocIds, retrySize);
 					var newDepth = meta.Depth + 1;
 
-					yield return Progress(AiEnrichmentPhase.Enriching, enriched, failed, totalCandidates,
-						$"Chunk timed out ({currentSize} docs) — splitting into {subChunks.Count} × {retrySize} (depth {newDepth}/{opts.CompletionMaxRetries}), waiting {retryDelay.TotalSeconds:N0}s...");
+					yield return Progress(
+						AiEnrichmentPhase.Enriching,
+						enriched,
+						failed,
+						totalCandidates,
+						$"Chunk timed out ({currentSize} docs) — splitting into {subChunks.Count} × {retrySize} (depth {newDepth}/{opts.CompletionMaxRetries}), waiting {retryDelay.TotalSeconds:N0}s..."
+					);
 
 					foreach (var sub in subChunks)
 						pendingChunks.Enqueue(new ChunkMeta(sub, newDepth));
 					totalChunks += subChunks.Count - 1;
 
-					await SchedulePendingAfterDelayAsync(
-						targetIndex, opts, retryDelay, pendingChunks, activeTasks, hardToken).ConfigureAwait(false);
+					await SchedulePendingAfterDelayAsync(targetIndex, opts, retryDelay, pendingChunks, activeTasks, hardToken).ConfigureAwait(false);
 					continue;
 				}
 
-				yield return Progress(AiEnrichmentPhase.Enriching, enriched, failed, totalCandidates,
-					$"Chunk failed ({currentSize} docs, already at minimum batch size): {result.Error}");
+				yield return Progress(
+					AiEnrichmentPhase.Enriching,
+					enriched,
+					failed,
+					totalCandidates,
+					$"Chunk failed ({currentSize} docs, already at minimum batch size): {result.Error}"
+				);
 				failed += meta.DocIds.Count;
 			}
 			else if (result.Error != null)
@@ -217,8 +224,13 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 				failed += meta.DocIds.Count;
 				completedChunks++;
 				var depthNote = meta.Depth > 0 ? $" (depth {meta.Depth})" : "";
-				yield return Progress(AiEnrichmentPhase.Enriching, enriched, failed, totalCandidates,
-					$"Chunk {completedChunks}/{totalChunks}: {result.Error}{depthNote}");
+				yield return Progress(
+					AiEnrichmentPhase.Enriching,
+					enriched,
+					failed,
+					totalCandidates,
+					$"Chunk {completedChunks}/{totalChunks}: {result.Error}{depthNote}"
+				);
 			}
 			else
 			{
@@ -229,8 +241,13 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 				enriched = allUpdates.Count;
 
 				var depthNote = meta.Depth > 0 ? $" (depth {meta.Depth})" : "";
-				yield return Progress(AiEnrichmentPhase.Enriching, enriched, failed, totalCandidates,
-					$"Chunk {completedChunks}/{totalChunks}: +{result.Updates.Count} enriched, +{result.Failed} failed{depthNote}");
+				yield return Progress(
+					AiEnrichmentPhase.Enriching,
+					enriched,
+					failed,
+					totalCandidates,
+					$"Chunk {completedChunks}/{totalChunks}: +{result.Updates.Count} enriched, +{result.Failed} failed{depthNote}"
+				);
 			}
 
 			if (!stopping)
@@ -254,8 +271,13 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 			foreach (var p in pendingChunks)
 				skippedDocs += p.DocIds.Count;
 			pendingChunks.Clear();
-			yield return Progress(AiEnrichmentPhase.Draining, enriched, failed, totalCandidates,
-				$"Graceful stop: skipped {skippedChunks} pending chunk(s) ({skippedDocs} docs)");
+			yield return Progress(
+				AiEnrichmentPhase.Draining,
+				enriched,
+				failed,
+				totalCandidates,
+				$"Graceful stop: skipped {skippedChunks} pending chunk(s) ({skippedDocs} docs)"
+			);
 		}
 
 		// ── 3. Persist to lookup index ──
@@ -269,18 +291,27 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 		// ── 4. Refresh + execute policy + backfill ──
 		if (enriched > 0)
 		{
-			yield return Progress(AiEnrichmentPhase.Refreshing, enriched, failed, totalCandidates,
-				$"Refreshing lookup index '{_infra.LookupIndexName}'...");
+			yield return Progress(AiEnrichmentPhase.Refreshing, enriched, failed, totalCandidates, $"Refreshing lookup index '{_infra.LookupIndexName}'...");
 			await RefreshAsync(_infra.LookupIndexName, hardToken).ConfigureAwait(false);
 
-			yield return Progress(AiEnrichmentPhase.ExecutingPolicy, enriched, failed, totalCandidates,
-				$"Executing enrich policy '{_infra.EnrichPolicyName}'...");
+			yield return Progress(
+				AiEnrichmentPhase.ExecutingPolicy,
+				enriched,
+				failed,
+				totalCandidates,
+				$"Executing enrich policy '{_infra.EnrichPolicyName}'..."
+			);
 			await ExecuteEnrichPolicyAsync(hardToken).ConfigureAwait(false);
 
 			if (!opts.SkipBackfill)
 			{
-				yield return Progress(AiEnrichmentPhase.Backfilling, enriched, failed, totalCandidates,
-					$"Backfilling {enriched} enriched docs into '{targetIndex}'...");
+				yield return Progress(
+					AiEnrichmentPhase.Backfilling,
+					enriched,
+					failed,
+					totalCandidates,
+					$"Backfilling {enriched} enriched docs into '{targetIndex}'..."
+				);
 				await BackfillAsync(targetIndex, allEnrichedDocIds, hardToken).ConfigureAwait(false);
 			}
 		}
@@ -308,17 +339,16 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 	public async IAsyncEnumerable<AiEnrichmentProgress> BackfillAllAsync(
 		string targetIndex,
 		TimeSpan? pollInterval = null,
-		[EnumeratorCancellation] CancellationToken ct = default)
+		[EnumeratorCancellation] CancellationToken ct = default
+	)
 	{
 		var interval = pollInterval ?? TimeSpan.FromSeconds(5);
 
-		yield return Progress(AiEnrichmentPhase.Backfilling, 0, 0, 0,
-			$"Starting full backfill on '{targetIndex}' via pipeline '{_infra.PipelineName}'...");
+		yield return Progress(AiEnrichmentPhase.Backfilling, 0, 0, 0, $"Starting full backfill on '{targetIndex}' via pipeline '{_infra.PipelineName}'...");
 
 		var matchAll = JsonElements.Parse("{\"match_all\":{}}");
 
-		await foreach (var taskResponse in RunUpdateByQueryWithPollingAsync(
-			targetIndex, matchAll, ct, interval).ConfigureAwait(false))
+		await foreach (var taskResponse in RunUpdateByQueryWithPollingAsync(targetIndex, matchAll, ct, interval).ConfigureAwait(false))
 		{
 			var updated = taskResponse.Get<int?>("task.status.updated") ?? 0;
 			var total = taskResponse.Get<int?>("task.status.total") ?? 0;
@@ -326,9 +356,13 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 			var failures = taskResponse.Get<int?>("task.status.version_conflicts") ?? 0;
 			var completed = taskResponse.Get<bool>("completed");
 
-			yield return Progress(AiEnrichmentPhase.Backfilling, updated, failures, total,
-				$"Backfilling: {updated + created}/{total} docs processed"
-				+ (completed ? " — done." : "..."));
+			yield return Progress(
+				AiEnrichmentPhase.Backfilling,
+				updated,
+				failures,
+				total,
+				$"Backfilling: {updated + created}/{total} docs processed" + (completed ? " — done." : "...")
+			);
 		}
 
 		yield return Progress(AiEnrichmentPhase.Complete, 0, 0, 0, "Full backfill completed.");
@@ -341,12 +375,15 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 	/// </summary>
 	public async Task CleanupOrphanedAsync(string targetIndex, CancellationToken ct = default)
 	{
-		var pit = new PointInTimeSearch<JsonElement>(_transport, new PointInTimeSearchOptions
-		{
-			Index = _infra.LookupIndexName,
-			Size = 1000,
-			Slices = 1
-		});
+		var pit = new PointInTimeSearch<JsonElement>(
+			_transport,
+			new PointInTimeSearchOptions
+			{
+				Index = _infra.LookupIndexName,
+				Size = 1000,
+				Slices = 1
+			}
+		);
 
 		try
 		{
@@ -355,8 +392,7 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 				var urls = new List<string>();
 				foreach (var source in page.Documents)
 				{
-					if (source.TryGetProperty(_infra.MatchField, out var urlProp)
-						&& urlProp.GetString() is { } url)
+					if (source.TryGetProperty(_infra.MatchField, out var urlProp) && urlProp.GetString() is { } url)
 						urls.Add(url);
 				}
 
@@ -383,11 +419,14 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 	{
 		var seconds = (long)maxAge.TotalSeconds;
 		var query = $"{{\"range\":{{\"created_at\":{{\"lt\":\"now-{seconds}s\"}}}}}}";
-		var dbq = new DeleteByQuery(_transport, new DeleteByQueryOptions
-		{
-			Index = _infra.LookupIndexName,
-			QueryBody = query
-		});
+		var dbq = new DeleteByQuery(
+			_transport,
+			new DeleteByQueryOptions
+			{
+				Index = _infra.LookupIndexName,
+				QueryBody = query
+			}
+		);
 		await dbq.RunAsync(ct).ConfigureAwait(false);
 	}
 
@@ -396,11 +435,14 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 	/// </summary>
 	public async Task PurgeAsync(CancellationToken ct = default)
 	{
-		var dbq = new DeleteByQuery(_transport, new DeleteByQueryOptions
-		{
-			Index = _infra.LookupIndexName,
-			QueryBody = "{\"match_all\":{}}"
-		});
+		var dbq = new DeleteByQuery(
+			_transport,
+			new DeleteByQueryOptions
+			{
+				Index = _infra.LookupIndexName,
+				QueryBody = "{\"match_all\":{}}"
+			}
+		);
 		await dbq.RunAsync(ct).ConfigureAwait(false);
 	}
 
@@ -409,8 +451,7 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 
 	// ── Shared helpers ──
 
-	private static AiEnrichmentProgress Progress(
-		AiEnrichmentPhase phase, int enriched, int failed, int totalCandidates, string? message) =>
+	private static AiEnrichmentProgress Progress(AiEnrichmentPhase phase, int enriched, int failed, int totalCandidates, string? message) =>
 		new()
 		{
 			Phase = phase,
@@ -422,8 +463,10 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 
 	private static string Truncate(string? value, int maxLength)
 	{
-		if (value == null) return "(null)";
-		if (value.Length <= maxLength) return value;
+		if (value == null)
+			return "(null)";
+		if (value.Length <= maxLength)
+			return value;
 #if NET8_0_OR_GREATER
 		return string.Concat(value.AsSpan(0, maxLength), "…");
 #else
@@ -461,16 +504,14 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 		{
 			clauses.Add($"{{\"bool\":{{\"must_not\":{{\"exists\":{{\"field\":\"{field}\"}}}}}}}}");
 
-			if (_provider.FieldPromptHashFieldNames.TryGetValue(field, out var phField)
-				&& _provider.FieldPromptHashes.TryGetValue(field, out var phValue))
+			if (_provider.FieldPromptHashFieldNames.TryGetValue(field, out var phField) && _provider.FieldPromptHashes.TryGetValue(field, out var phValue))
 				clauses.Add($"{{\"bool\":{{\"must_not\":{{\"term\":{{\"{phField}\":\"{phValue}\"}}}}}}}}");
 		}
 		var json = $"{{\"bool\":{{\"should\":[{string.Join(",", clauses)}],\"minimum_should_match\":1}}}}";
 		return JsonElements.Parse(json);
 	}
 
-	private static CancellationTokenSource CreateTimeoutCts(
-		AiEnrichmentOptions opts, TimeSpan delay)
+	private static CancellationTokenSource CreateTimeoutCts(AiEnrichmentOptions opts, TimeSpan delay)
 	{
 #if NET8_0_OR_GREATER
 		return new TimeProviderCts(opts.TimeProvider, delay);

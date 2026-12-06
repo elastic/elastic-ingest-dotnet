@@ -17,19 +17,18 @@ namespace Elastic.Ingest.Transport;
 /// looking to <see cref="ExportAsync(Elastic.Transport.ITransport,System.ArraySegment{TEvent},System.Threading.CancellationToken)"/> data
 /// over <see cref="ITransport"/>
 /// </summary>
-public abstract class TransportChannelBase<TChannelOptions, TEvent, TResponse, TBulkResponseItem> :
-	ResponseItemsBufferedChannelBase<TChannelOptions, TEvent, TResponse, TBulkResponseItem>
-	where TChannelOptions : TransportChannelOptionsBase<TEvent, TResponse, TBulkResponseItem>
-	where TResponse : TransportResponse, new()
-	where TEvent : class
+public abstract class TransportChannelBase<TChannelOptions, TEvent, TResponse, TBulkResponseItem> : ResponseItemsBufferedChannelBase<TChannelOptions, TEvent, TResponse, TBulkResponseItem> where TChannelOptions : TransportChannelOptionsBase<TEvent, TResponse, TBulkResponseItem> where TResponse : TransportResponse, new() where TEvent : class
 {
 	/// <inheritdoc cref="TransportChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}"/>
-	protected TransportChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, TResponse>>? callbackListeners)
-		: base(options, callbackListeners) { }
+	protected TransportChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, TResponse>>? callbackListeners) : base(
+			options,
+			callbackListeners
+		)
+	{ }
 
 	/// <inheritdoc cref="TransportChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}"/>
-	protected TransportChannelBase(TChannelOptions options)
-		: base(options) { }
+	protected TransportChannelBase(TChannelOptions options) : base(options)
+	{ }
 
 	/// <summary> Implement sending the current <paramref name="page"/> of the buffer to the output. </summary>
 	/// <param name="transport"></param>

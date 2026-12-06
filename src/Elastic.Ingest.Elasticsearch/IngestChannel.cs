@@ -19,20 +19,20 @@ namespace Elastic.Ingest.Elasticsearch;
 /// <see cref="IIngestStrategy{TEvent}"/>. Auto-configures from <see cref="Mapping.ElasticsearchTypeContext"/>
 /// when provided, or accepts an explicit strategy for full control.
 /// </summary>
-public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOptions<TEvent>>
-	where TEvent : class
+public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOptions<TEvent>> where TEvent : class
 {
 	private readonly IIngestStrategy<TEvent> _strategy;
 	private readonly string _bulkUrl;
 
 	/// <inheritdoc cref="IngestChannel{TEvent}"/>
-	public IngestChannel(IngestChannelOptions<TEvent> options) : this(options, null) { }
+	public IngestChannel(IngestChannelOptions<TEvent> options) : this(options, null)
+	{ }
 
 	/// <inheritdoc cref="IngestChannel{TEvent}"/>
-	public IngestChannel(
-		IngestChannelOptions<TEvent> options,
-		ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners
-	) : base(options, callbackListeners)
+	public IngestChannel(IngestChannelOptions<TEvent> options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners) : base(
+			options,
+			callbackListeners
+		)
 	{
 		_strategy = options.Strategy;
 		_bulkUrl = _strategy.DocumentIngest.GetBulkUrl(base.BulkPathAndQuery);
@@ -51,14 +51,13 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 	protected override string BulkPathAndQuery => _bulkUrl;
 
 	/// <inheritdoc />
-	protected override BulkAction CreateBulkOperationHeader(TEvent document) =>
-		_strategy.DocumentIngest.CreateBulkOperationHeader(document, ChannelHash);
+	protected override BulkAction CreateBulkOperationHeader(TEvent document) => _strategy.DocumentIngest.CreateBulkOperationHeader(document, ChannelHash);
 
 	/// <inheritdoc />
-	public override async Task<bool> BootstrapElasticsearchAsync(
-		BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
+	public override async Task<bool> BootstrapElasticsearchAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
 	{
-		if (bootstrapMethod == BootstrapMethod.None) return true;
+		if (bootstrapMethod == BootstrapMethod.None)
+			return true;
 
 		var context = CreateBootstrapContext(bootstrapMethod);
 		var result = await _strategy.Bootstrap.BootstrapAsync(context, ctx).ConfigureAwait(false);
@@ -69,7 +68,8 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 	/// <inheritdoc />
 	public override bool BootstrapElasticsearch(BootstrapMethod bootstrapMethod)
 	{
-		if (bootstrapMethod == BootstrapMethod.None) return true;
+		if (bootstrapMethod == BootstrapMethod.None)
+			return true;
 
 		var context = CreateBootstrapContext(bootstrapMethod);
 		var result = _strategy.Bootstrap.Bootstrap(context);
@@ -160,12 +160,12 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 	}
 
 	/// <inheritdoc />
-	protected override (string, string) GetDefaultIndexTemplate(
-		string name, string match, string mappingsName, string settingsName, string hash)
+	protected override (string, string) GetDefaultIndexTemplate(string name, string match, string mappingsName, string settingsName, string hash)
 	{
 		// Not used in strategy-based bootstrap flow, but required by abstract base
 		var mappingVersionFragment = Strategies.TemplateMetadataHelper.BuildMappingVersionFragment(Options.TypeContext?.MappingVersion);
-		var indexTemplateBody = @$"{{
+		var indexTemplateBody =
+			@$"{{
                 ""index_patterns"": [""{match}""],
                 ""composed_of"": [ ""{mappingsName}"", ""{settingsName}"" ],
                 ""priority"": 201,

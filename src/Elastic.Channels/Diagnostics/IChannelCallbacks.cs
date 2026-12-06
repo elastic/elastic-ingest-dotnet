@@ -97,20 +97,14 @@ internal class ChannelCallbackInvoker<TEvent, TResponse> : IChannelCallbacks<TEv
 			.Where(e => e != null)
 			.Aggregate(ExportMaxRetriesCallback, (s, f) => s + f);
 
-		ExportRetryCallback = channelCallbacks
-			.Select(e => e.ExportRetryCallback)
-			.Where(e => e != null)
-			.Aggregate(ExportRetryCallback, (s, f) => s + f);
+		ExportRetryCallback = channelCallbacks.Select(e => e.ExportRetryCallback).Where(e => e != null).Aggregate(ExportRetryCallback, (s, f) => s + f);
 
 		ExportResponseCallback = channelCallbacks
 			.Select(e => e.ExportResponseCallback)
 			.Where(e => e != null)
 			.Aggregate(ExportResponseCallback, (s, f) => s + f);
 
-		ExportBufferCallback = channelCallbacks
-			.Select(e => e.ExportBufferCallback)
-			.Where(e => e != null)
-			.Aggregate((Action?)null, (s, f) => s + f);
+		ExportBufferCallback = channelCallbacks.Select(e => e.ExportBufferCallback).Where(e => e != null).Aggregate((Action?)null, (s, f) => s + f);
 
 		ExportRetryableCountCallback = channelCallbacks
 			.Select(e => e.ExportRetryableCountCallback)

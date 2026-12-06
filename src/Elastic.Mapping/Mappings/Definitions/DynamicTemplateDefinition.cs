@@ -44,6 +44,9 @@ public sealed record DynamicTemplateDefinition(
 		if (Mapping != null)
 			template["mapping"] = Mapping.ToJson();
 
-		return new JsonObject { [Name] = template };
+		return new JsonObject
+		{
+			[Name] = template
+		};
 	}
 }

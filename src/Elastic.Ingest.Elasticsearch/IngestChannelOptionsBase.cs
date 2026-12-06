@@ -21,7 +21,8 @@ namespace Elastic.Ingest.Elasticsearch;
 public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptionsBase<TEvent, BulkResponse, BulkResponseItem>
 {
 	/// <inheritdoc cref="IngestChannelBase{TEvent,TChannelOptions}"/>
-	protected IngestChannelOptionsBase(ITransport transport) : base(transport) { }
+	protected IngestChannelOptionsBase(ITransport transport) : base(transport)
+	{ }
 
 	/// <summary>
 	/// Export option, Optionally provide a custom write implementation for <typeparamref name="TEvent"/>
@@ -34,11 +35,11 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 	/// This will eagerly serialize to <see cref="ReadOnlyMemory{TEvent}"/> and use <see cref="PostData.ReadOnlyMemory"/>.
 	/// If false (default) the channel will use <see cref="PostData.StreamHandler{T}"/> to directly write to the stream.
 	/// </summary>
-	#else
+#else
 	/// <summary>
 	/// Expert option, only available in netstandard2.1+ compatible runtimes to evaluate serialization approaches
 	/// </summary>
-	#endif
+#endif
 	[Obsolete("Temporary exposed expert option, used to evaluate two different approaches to serialization")]
 	public bool UseReadOnlyMemory { get; set; }
 
@@ -56,7 +57,8 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 		get => _returnItemIdentity;
 		set
 		{
-			if ((value & ~(Track.Id | Track.Index)) != 0) throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown Track flags.");
+			if ((value & ~(Track.Id | Track.Index)) != 0)
+				throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown Track flags.");
 			_returnItemIdentity = value;
 		}
 	}
@@ -90,14 +92,12 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 	{
 		set
 		{
-			_serializerContext = JsonTypeInfoResolver.Combine(
-				[
-					new DefaultJsonTypeInfoResolver(),
-					IngestSerializationContext.Default,
-					ElasticsearchTransportSerializerContext.Default,
-					.. value
-				]
-			);
+			_serializerContext = JsonTypeInfoResolver.Combine([
+				new DefaultJsonTypeInfoResolver(),
+				IngestSerializationContext.Default,
+				ElasticsearchTransportSerializerContext.Default,
+				.. value
+			]);
 			_serializerOptions = new JsonSerializerOptions(IngestChannelStatics.SerializerOptions)
 			{
 				TypeInfoResolver = _serializerContext,

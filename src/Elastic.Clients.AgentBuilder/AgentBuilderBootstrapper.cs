@@ -41,14 +41,12 @@ public class AgentBuilderBootstrapper
 
 	private readonly AgentBuilderClient _client;
 
-	public AgentBuilderBootstrapper(AgentBuilderClient client) =>
-		_client = client ?? throw new ArgumentNullException(nameof(client));
+	public AgentBuilderBootstrapper(AgentBuilderClient client) => _client = client ?? throw new ArgumentNullException(nameof(client));
 
 	/// <summary>
 	/// Bootstrap all tools and agents defined in <paramref name="definition"/>.
 	/// </summary>
-	public async Task<bool> BootstrapAsync(
-		BootstrapMethod method, BootstrapDefinition definition, CancellationToken ct = default)
+	public async Task<bool> BootstrapAsync(BootstrapMethod method, BootstrapDefinition definition, CancellationToken ct = default)
 	{
 		if (method == BootstrapMethod.None)
 			return true;
@@ -91,16 +89,23 @@ public class AgentBuilderBootstrapper
 
 		if (existing != null)
 		{
-			await _client.UpdateToolAsync(request.Id, new UpdateEsqlToolRequest
-			{
-				Description = request.Description,
-				Tags = MergeHashTag(request.Tags, hash),
-				Configuration = request.Configuration
-			}, ct).ConfigureAwait(false);
+			await _client.UpdateToolAsync(
+				request.Id,
+				new UpdateEsqlToolRequest
+				{
+					Description = request.Description,
+					Tags = MergeHashTag(request.Tags, hash),
+					Configuration = request.Configuration
+				},
+				ct
+			).ConfigureAwait(false);
 		}
 		else
 		{
-			var tagged = request with { Tags = MergeHashTag(request.Tags, hash) };
+			var tagged = request with
+			{
+				Tags = MergeHashTag(request.Tags, hash)
+			};
 			await _client.CreateToolAsync(tagged, ct).ConfigureAwait(false);
 		}
 	}
@@ -115,16 +120,23 @@ public class AgentBuilderBootstrapper
 
 		if (existing != null)
 		{
-			await _client.UpdateToolAsync(request.Id, new UpdateIndexSearchToolRequest
-			{
-				Description = request.Description,
-				Tags = MergeHashTag(request.Tags, hash),
-				Configuration = request.Configuration
-			}, ct).ConfigureAwait(false);
+			await _client.UpdateToolAsync(
+				request.Id,
+				new UpdateIndexSearchToolRequest
+				{
+					Description = request.Description,
+					Tags = MergeHashTag(request.Tags, hash),
+					Configuration = request.Configuration
+				},
+				ct
+			).ConfigureAwait(false);
 		}
 		else
 		{
-			var tagged = request with { Tags = MergeHashTag(request.Tags, hash) };
+			var tagged = request with
+			{
+				Tags = MergeHashTag(request.Tags, hash)
+			};
 			await _client.CreateToolAsync(tagged, ct).ConfigureAwait(false);
 		}
 	}
@@ -147,19 +159,26 @@ public class AgentBuilderBootstrapper
 
 		if (existing != null)
 		{
-			await _client.UpdateAgentAsync(request.Id, new UpdateAgentRequest
-			{
-				Name = request.Name,
-				Description = request.Description,
-				Labels = MergeHashTag(request.Labels, hash),
-				AvatarColor = request.AvatarColor,
-				AvatarSymbol = request.AvatarSymbol,
-				Configuration = request.Configuration
-			}, ct).ConfigureAwait(false);
+			await _client.UpdateAgentAsync(
+				request.Id,
+				new UpdateAgentRequest
+				{
+					Name = request.Name,
+					Description = request.Description,
+					Labels = MergeHashTag(request.Labels, hash),
+					AvatarColor = request.AvatarColor,
+					AvatarSymbol = request.AvatarSymbol,
+					Configuration = request.Configuration
+				},
+				ct
+			).ConfigureAwait(false);
 		}
 		else
 		{
-			var labeled = request with { Labels = MergeHashTag(request.Labels, hash) };
+			var labeled = request with
+			{
+				Labels = MergeHashTag(request.Labels, hash)
+			};
 			await _client.CreateAgentAsync(labeled, ct).ConfigureAwait(false);
 		}
 	}

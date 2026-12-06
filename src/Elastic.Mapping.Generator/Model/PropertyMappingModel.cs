@@ -9,11 +9,7 @@ namespace Elastic.Mapping.Generator.Model;
 /// <summary>
 /// Represents information about a nested or object type for recursive mapping.
 /// </summary>
-internal sealed record NestedTypeModel(
-	string TypeName,
-	string FullyQualifiedName,
-	ImmutableArray<PropertyMappingModel> Properties
-)
+internal sealed record NestedTypeModel(string TypeName, string FullyQualifiedName, ImmutableArray<PropertyMappingModel> Properties)
 {
 	/// <summary>
 	/// Merges this model with another analysis of the same CLR type, unioning properties by name.
@@ -34,7 +30,10 @@ internal sealed record NestedTypeModel(
 				byName[prop.PropertyName] = prop;
 		}
 
-		return this with { Properties = byName.Values.ToImmutableArray() };
+		return this with
+		{
+			Properties = byName.Values.ToImmutableArray()
+		};
 	}
 };
 
@@ -71,8 +70,17 @@ internal sealed record PropertyMappingModel(
 		string? declaringTypeNamespace = null,
 		string? declaringTypeFullyQualifiedName = null
 	) =>
-		new(propertyName, fieldName, fieldType, isIgnored, options ?? ImmutableDictionary<string, string?>.Empty, nestedType,
-			declaringTypeName, declaringTypeNamespace, declaringTypeFullyQualifiedName);
+		new(
+			propertyName,
+			fieldName,
+			fieldType,
+			isIgnored,
+			options ?? ImmutableDictionary<string, string?>.Empty,
+			nestedType,
+			declaringTypeName,
+			declaringTypeNamespace,
+			declaringTypeFullyQualifiedName
+		);
 }
 
 /// <summary>
@@ -81,8 +89,7 @@ internal sealed record PropertyMappingModel(
 internal static class FieldTypes
 {
 	/// <summary>Returns true if the field type is object-like (object or nested).</summary>
-	public static bool IsObjectLike(string fieldType) =>
-		fieldType == Object || fieldType == Nested;
+	public static bool IsObjectLike(string fieldType) => fieldType == Object || fieldType == Nested;
 	public const string Keyword = "keyword";
 	public const string Text = "text";
 	public const string Long = "long";

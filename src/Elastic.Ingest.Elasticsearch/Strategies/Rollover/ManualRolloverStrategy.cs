@@ -19,12 +19,10 @@ public class ManualRolloverStrategy : IRolloverStrategy
 	public async Task<bool> RolloverAsync(RolloverContext context, CancellationToken ctx = default)
 	{
 		var body = BuildConditionsBody(context);
-		var response = await context.Transport.RequestAsync<StringResponse>(
-			HttpMethod.POST,
-			$"{context.Target}/_rollover",
-			body != null ? PostData.String(body) : null,
-			cancellationToken: ctx
-		).ConfigureAwait(false);
+		var response = await context
+			.Transport
+			.RequestAsync<StringResponse>(HttpMethod.POST, $"{context.Target}/_rollover", body != null ? PostData.String(body) : null, cancellationToken: ctx)
+			.ConfigureAwait(false);
 
 		return response.ApiCallDetails.HasSuccessfulStatusCode;
 	}
@@ -33,11 +31,7 @@ public class ManualRolloverStrategy : IRolloverStrategy
 	public bool Rollover(RolloverContext context)
 	{
 		var body = BuildConditionsBody(context);
-		var response = context.Transport.Request<StringResponse>(
-			HttpMethod.POST,
-			$"{context.Target}/_rollover",
-			body != null ? PostData.String(body) : null
-		);
+		var response = context.Transport.Request<StringResponse>(HttpMethod.POST, $"{context.Target}/_rollover", body != null ? PostData.String(body) : null);
 
 		return response.ApiCallDetails.HasSuccessfulStatusCode;
 	}
@@ -58,14 +52,16 @@ public class ManualRolloverStrategy : IRolloverStrategy
 
 		if (context.MaxSize != null)
 		{
-			if (!first) conditions.Append(',');
+			if (!first)
+				conditions.Append(',');
 			conditions.Append(" \"max_primary_shard_size\": \"").Append(context.MaxSize).Append('"');
 			first = false;
 		}
 
 		if (context.MaxDocs != null)
 		{
-			if (!first) conditions.Append(',');
+			if (!first)
+				conditions.Append(',');
 			conditions.Append(" \"max_docs\": ").Append(context.MaxDocs);
 		}
 

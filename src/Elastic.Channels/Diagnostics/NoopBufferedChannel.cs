@@ -14,8 +14,7 @@ namespace Elastic.Channels.Diagnostics;
 /// <para> -tracks the number of times <see cref="ExportAsync"/> is invoked under <see cref="ExportedBuffers"/> </para>
 /// <para> -observes the maximum concurrent calls to <see cref="ExportAsync"/> under <see cref="ObservedConcurrency"/> </para>
 /// </summary>
-public class NoopBufferedChannel
-	: BufferedChannelBase<NoopBufferedChannel.NoopChannelOptions, NoopBufferedChannel.NoopEvent, NoopBufferedChannel.NoopResponse>
+public class NoopBufferedChannel : BufferedChannelBase<NoopBufferedChannel.NoopChannelOptions, NoopBufferedChannel.NoopEvent, NoopBufferedChannel.NoopResponse>
 {
 	/// <summary> Empty event for use with <see cref="NoopBufferedChannel"/> </summary>
 	public class NoopEvent
@@ -25,7 +24,9 @@ public class NoopBufferedChannel
 	}
 
 	/// <summary> Empty response for use with <see cref="NoopBufferedChannel"/> </summary>
-	public class NoopResponse { }
+	public class NoopResponse
+	{
+	}
 
 	/// <summary> Provides options how the <see cref="NoopBufferedChannel"/> should behave </summary>
 	public class NoopChannelOptions : ChannelOptionsBase<NoopEvent, NoopResponse>
@@ -35,20 +36,26 @@ public class NoopBufferedChannel
 	}
 
 	/// <inheritdoc cref="NoopBufferedChannel"/>
-	public NoopBufferedChannel(
-		NoopChannelOptions options,
-		ICollection<IChannelCallbacks<NoopEvent, NoopResponse>>? channelListeners = null
-	) : base(options, channelListeners) { }
+	public NoopBufferedChannel(NoopChannelOptions options, ICollection<IChannelCallbacks<NoopEvent, NoopResponse>>? channelListeners = null) : base(
+			options,
+			channelListeners
+		)
+	{ }
 
 	/// <inheritdoc cref="NoopBufferedChannel"/>
 	public NoopBufferedChannel(
 		BufferOptions options,
 		ICollection<IChannelCallbacks<NoopEvent, NoopResponse>>? channelListeners = null,
 		bool observeConcurrency = false
-	) : base(new NoopChannelOptions { BufferOptions = options, TrackConcurrency = observeConcurrency }, channelListeners)
-	{
-
-	}
+	) : base(
+			new NoopChannelOptions
+			{
+				BufferOptions = options,
+				TrackConcurrency = observeConcurrency
+			},
+			channelListeners
+		)
+	{ }
 
 	/// <summary> Returns the number of times <see cref="ExportAsync"/> was called</summary>
 	public long ExportedBuffers => _exportedBuffers;
@@ -64,19 +71,22 @@ public class NoopBufferedChannel
 	protected override async Task<NoopResponse> ExportAsync(ArraySegment<NoopEvent> buffer, CancellationToken ctx = default)
 	{
 		Interlocked.Increment(ref _exportedBuffers);
-		if (!Options.TrackConcurrency) return new NoopResponse();
+		if (!Options.TrackConcurrency)
+			return new NoopResponse();
 
 		var max = Interlocked.Increment(ref _currentMax);
 		await Task.Delay(TimeSpan.FromMilliseconds(100), ctx).ConfigureAwait(false);
 		Interlocked.Decrement(ref _currentMax);
-		if (max > ObservedConcurrency) ObservedConcurrency = max;
+		if (max > ObservedConcurrency)
+			ObservedConcurrency = max;
 		return new NoopResponse();
 	}
 
 	/// <summary>
 	/// Provides a debug message to give insights to the machinery of <see cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}"/>
 	/// </summary>
-	public override string ToString() => $@"------------------------------------------
+	public override string ToString() =>
+		$@"------------------------------------------
 {base.ToString()}
 
 InboundBuffer Count: {InboundBuffer.Count:N0}

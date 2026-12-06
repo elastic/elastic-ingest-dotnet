@@ -18,16 +18,25 @@ namespace Elastic.Channels.Diagnostics;
 public class DiagnosticsBufferedChannel : NoopBufferedChannel
 {
 	/// <inheritdoc cref="DiagnosticsBufferedChannel"/>
-	public DiagnosticsBufferedChannel(BufferOptions options, bool observeConcurrency = false, string? name = null)
-		: base(options, new [] { new ChannelDiagnosticsListener<NoopEvent, NoopResponse>(name ?? nameof(DiagnosticsBufferedChannel)) }, observeConcurrency)
-	{
-	}
+	public DiagnosticsBufferedChannel(BufferOptions options, bool observeConcurrency = false, string? name = null) : base(
+			options,
+			new[]
+			{
+				new ChannelDiagnosticsListener<NoopEvent, NoopResponse>(name ?? nameof(DiagnosticsBufferedChannel))
+			},
+			observeConcurrency
+		)
+	{ }
 
 	/// <inheritdoc cref="DiagnosticsBufferedChannel"/>
-	public DiagnosticsBufferedChannel(NoopChannelOptions options, string? name = null)
-		: base(options, new [] { new ChannelDiagnosticsListener<NoopEvent, NoopResponse>(name ?? nameof(DiagnosticsBufferedChannel)) })
-	{
-	}
+	public DiagnosticsBufferedChannel(NoopChannelOptions options, string? name = null) : base(
+			options,
+			new[]
+			{
+				new ChannelDiagnosticsListener<NoopEvent, NoopResponse>(name ?? nameof(DiagnosticsBufferedChannel))
+			}
+		)
+	{ }
 
 	private long _bufferMismatches;
 	/// <summary> Keeps track of the number of times the buffer size or the buffer offset was off</summary>
@@ -50,7 +59,8 @@ public class DiagnosticsBufferedChannel : NoopBufferedChannel
 	/// <summary>
 	/// Provides a debug message to give insights to the machinery of <see cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}"/>
 	/// </summary>
-	public override string ToString() => $@"{base.ToString()}
+	public override string ToString() =>
+		$@"{base.ToString()}
 {nameof(BufferMismatches)}: {BufferMismatches:N0}
 ------------------------------------------";
 }

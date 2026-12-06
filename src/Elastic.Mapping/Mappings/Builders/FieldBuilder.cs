@@ -18,7 +18,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a text field.</summary>
 	public TextFieldBuilder Text()
 	{
-		if (_typeBuilder is TextFieldBuilder tb) return tb;
+		if (_typeBuilder is TextFieldBuilder tb)
+			return tb;
 		var result = new TextFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -27,7 +28,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a keyword field.</summary>
 	public KeywordFieldBuilder Keyword()
 	{
-		if (_typeBuilder is KeywordFieldBuilder kb) return kb;
+		if (_typeBuilder is KeywordFieldBuilder kb)
+			return kb;
 		var result = new KeywordFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -36,7 +38,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a date field.</summary>
 	public DateFieldBuilder Date()
 	{
-		if (_typeBuilder is DateFieldBuilder db) return db;
+		if (_typeBuilder is DateFieldBuilder db)
+			return db;
 		var result = new DateFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -45,7 +48,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a long field.</summary>
 	public LongFieldBuilder Long()
 	{
-		if (_typeBuilder is LongFieldBuilder lb) return lb;
+		if (_typeBuilder is LongFieldBuilder lb)
+			return lb;
 		var result = new LongFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -54,7 +58,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates an integer field.</summary>
 	public IntegerFieldBuilder Integer()
 	{
-		if (_typeBuilder is IntegerFieldBuilder ib) return ib;
+		if (_typeBuilder is IntegerFieldBuilder ib)
+			return ib;
 		var result = new IntegerFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -63,7 +68,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a short field.</summary>
 	public ShortFieldBuilder Short()
 	{
-		if (_typeBuilder is ShortFieldBuilder sb) return sb;
+		if (_typeBuilder is ShortFieldBuilder sb)
+			return sb;
 		var result = new ShortFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -72,7 +78,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a byte field.</summary>
 	public ByteFieldBuilder Byte()
 	{
-		if (_typeBuilder is ByteFieldBuilder bb) return bb;
+		if (_typeBuilder is ByteFieldBuilder bb)
+			return bb;
 		var result = new ByteFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -81,7 +88,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a double field.</summary>
 	public DoubleFieldBuilder Double()
 	{
-		if (_typeBuilder is DoubleFieldBuilder dob) return dob;
+		if (_typeBuilder is DoubleFieldBuilder dob)
+			return dob;
 		var result = new DoubleFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -90,7 +98,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a float field.</summary>
 	public FloatFieldBuilder Float()
 	{
-		if (_typeBuilder is FloatFieldBuilder fb) return fb;
+		if (_typeBuilder is FloatFieldBuilder fb)
+			return fb;
 		var result = new FloatFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -99,7 +108,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a boolean field.</summary>
 	public BooleanFieldBuilder Boolean()
 	{
-		if (_typeBuilder is BooleanFieldBuilder boolb) return boolb;
+		if (_typeBuilder is BooleanFieldBuilder boolb)
+			return boolb;
 		var result = new BooleanFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -108,7 +118,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates an IP field.</summary>
 	public IpFieldBuilder Ip()
 	{
-		if (_typeBuilder is IpFieldBuilder ipb) return ipb;
+		if (_typeBuilder is IpFieldBuilder ipb)
+			return ipb;
 		var result = new IpFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -117,7 +128,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a geo_point field.</summary>
 	public GeoPointFieldBuilder GeoPoint()
 	{
-		if (_typeBuilder is GeoPointFieldBuilder gpb) return gpb;
+		if (_typeBuilder is GeoPointFieldBuilder gpb)
+			return gpb;
 		var result = new GeoPointFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -126,7 +138,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a geo_shape field.</summary>
 	public GeoShapeFieldBuilder GeoShape()
 	{
-		if (_typeBuilder is GeoShapeFieldBuilder gsb) return gsb;
+		if (_typeBuilder is GeoShapeFieldBuilder gsb)
+			return gsb;
 		var result = new GeoShapeFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -135,7 +148,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a nested field.</summary>
 	public NestedFieldBuilder Nested()
 	{
-		if (_typeBuilder is NestedFieldBuilder nb) return nb;
+		if (_typeBuilder is NestedFieldBuilder nb)
+			return nb;
 		var result = new NestedFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -144,7 +158,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates an object field.</summary>
 	public ObjectFieldBuilder Object()
 	{
-		if (_typeBuilder is ObjectFieldBuilder ob) return ob;
+		if (_typeBuilder is ObjectFieldBuilder ob)
+			return ob;
 		var result = new ObjectFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -153,7 +168,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a completion field.</summary>
 	public CompletionFieldBuilder Completion()
 	{
-		if (_typeBuilder is CompletionFieldBuilder cb) return cb;
+		if (_typeBuilder is CompletionFieldBuilder cb)
+			return cb;
 		var result = new CompletionFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -162,7 +178,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a dense_vector field.</summary>
 	public DenseVectorFieldBuilder DenseVector()
 	{
-		if (_typeBuilder is DenseVectorFieldBuilder dvb) return dvb;
+		if (_typeBuilder is DenseVectorFieldBuilder dvb)
+			return dvb;
 		var result = new DenseVectorFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -171,7 +188,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a semantic_text field.</summary>
 	public SemanticTextFieldBuilder SemanticText()
 	{
-		if (_typeBuilder is SemanticTextFieldBuilder stb) return stb;
+		if (_typeBuilder is SemanticTextFieldBuilder stb)
+			return stb;
 		var result = new SemanticTextFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -180,7 +198,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a search_as_you_type field.</summary>
 	public SearchAsYouTypeFieldBuilder SearchAsYouType()
 	{
-		if (_typeBuilder is SearchAsYouTypeFieldBuilder saytb) return saytb;
+		if (_typeBuilder is SearchAsYouTypeFieldBuilder saytb)
+			return saytb;
 		var result = new SearchAsYouTypeFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -189,7 +208,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a flattened field.</summary>
 	public FlattenedFieldBuilder Flattened()
 	{
-		if (_typeBuilder is FlattenedFieldBuilder flatb) return flatb;
+		if (_typeBuilder is FlattenedFieldBuilder flatb)
+			return flatb;
 		var result = new FlattenedFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -198,7 +218,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a binary field.</summary>
 	public BinaryFieldBuilder Binary()
 	{
-		if (_typeBuilder is BinaryFieldBuilder binb) return binb;
+		if (_typeBuilder is BinaryFieldBuilder binb)
+			return binb;
 		var result = new BinaryFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -226,7 +247,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a rank_feature field.</summary>
 	public RankFeatureFieldBuilder RankFeature()
 	{
-		if (_typeBuilder is RankFeatureFieldBuilder rfb) return rfb;
+		if (_typeBuilder is RankFeatureFieldBuilder rfb)
+			return rfb;
 		var result = new RankFeatureFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -251,7 +273,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a constant_keyword field.</summary>
 	public ConstantKeywordFieldBuilder ConstantKeyword()
 	{
-		if (_typeBuilder is ConstantKeywordFieldBuilder ckb) return ckb;
+		if (_typeBuilder is ConstantKeywordFieldBuilder ckb)
+			return ckb;
 		var result = new ConstantKeywordFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -260,7 +283,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a wildcard field.</summary>
 	public WildcardFieldBuilder Wildcard()
 	{
-		if (_typeBuilder is WildcardFieldBuilder wb) return wb;
+		if (_typeBuilder is WildcardFieldBuilder wb)
+			return wb;
 		var result = new WildcardFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -269,7 +293,8 @@ public sealed class FieldBuilder
 	/// <summary>Creates a token_count field.</summary>
 	public TokenCountFieldBuilder TokenCount()
 	{
-		if (_typeBuilder is TokenCountFieldBuilder tcb) return tcb;
+		if (_typeBuilder is TokenCountFieldBuilder tcb)
+			return tcb;
 		var result = new TokenCountFieldBuilder(this);
 		_typeBuilder = result;
 		return result;
@@ -331,8 +356,7 @@ public sealed class MultiFieldBuilder
 	internal void SetDefinition(IFieldDefinition definition) => _definition = definition;
 
 	/// <summary>Gets the field definition. Used by generated code.</summary>
-	public IFieldDefinition GetDefinition() =>
-		_definition ?? throw new InvalidOperationException("No multi-field type was selected.");
+	public IFieldDefinition GetDefinition() => _definition ?? throw new InvalidOperationException("No multi-field type was selected.");
 }
 
 /// <summary>Builder for keyword multi-fields.</summary>
@@ -361,10 +385,7 @@ public sealed class KeywordMultiFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator MultiFieldBuilder(KeywordMultiFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new KeywordFieldDefinition(
-			builder._normalizer,
-			builder._ignoreAbove
-		));
+		builder._parent.SetDefinition(new KeywordFieldDefinition(builder._normalizer, builder._ignoreAbove));
 		return builder._parent;
 	}
 }
@@ -403,11 +424,7 @@ public sealed class TextMultiFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator MultiFieldBuilder(TextMultiFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new TextFieldDefinition(
-			builder._analyzer,
-			builder._searchAnalyzer,
-			TermVector: builder._termVector
-		));
+		builder._parent.SetDefinition(new TextFieldDefinition(builder._analyzer, builder._searchAnalyzer, TermVector: builder._termVector));
 		return builder._parent;
 	}
 }
@@ -454,12 +471,9 @@ public sealed class SearchAsYouTypeMultiFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator MultiFieldBuilder(SearchAsYouTypeMultiFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new SearchAsYouTypeFieldDefinition(
-			builder._analyzer,
-			builder._searchAnalyzer,
-			builder._maxShingleSize,
-			builder._indexOptions
-		));
+		builder._parent.SetDefinition(
+			new SearchAsYouTypeFieldDefinition(builder._analyzer, builder._searchAnalyzer, builder._maxShingleSize, builder._indexOptions)
+		);
 		return builder._parent;
 	}
 }
@@ -513,10 +527,7 @@ public sealed class CompletionMultiFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator MultiFieldBuilder(CompletionMultiFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new CompletionFieldDefinition(
-			builder._analyzer,
-			builder._searchAnalyzer
-		));
+		builder._parent.SetDefinition(new CompletionFieldDefinition(builder._analyzer, builder._searchAnalyzer));
 		return builder._parent;
 	}
 }
@@ -555,11 +566,7 @@ public sealed class DenseVectorMultiFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator MultiFieldBuilder(DenseVectorMultiFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new DenseVectorFieldDefinition(
-			builder._dims,
-			builder._similarity,
-			builder._index
-		));
+		builder._parent.SetDefinition(new DenseVectorFieldDefinition(builder._dims, builder._similarity, builder._index));
 		return builder._parent;
 	}
 }
@@ -652,12 +659,7 @@ public sealed class TokenCountMultiFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator MultiFieldBuilder(TokenCountMultiFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new TokenCountFieldDefinition(
-			builder._analyzer,
-			builder._enablePositionIncrements,
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new TokenCountFieldDefinition(builder._analyzer, builder._enablePositionIncrements, builder._docValues, builder._index));
 		return builder._parent;
 	}
 }

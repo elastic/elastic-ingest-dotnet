@@ -53,7 +53,8 @@ public class ChannelDiagnosticsListener<TEvent, TResponse> : IChannelCallbacks<T
 		ExportBufferCallback = () => Interlocked.Increment(ref _exportedBuffers);
 		ExportItemsAttemptCallback = (retries, count) =>
 		{
-			if (retries == 0) Interlocked.Add(ref _items, count);
+			if (retries == 0)
+				Interlocked.Add(ref _items, count);
 		};
 		ExportRetryCallback = _ => Interlocked.Increment(ref _retries);
 		ExportResponseCallback = (_, _) => Interlocked.Increment(ref _responses);

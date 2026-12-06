@@ -88,17 +88,17 @@ public sealed class TextFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(TextFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new TextFieldDefinition(
-			builder._analyzer,
-			builder._searchAnalyzer,
-			builder._norms,
-			builder._index,
-			builder._copyTo,
-			builder._termVector,
-			builder._multiFields.Count > 0
-				? new Dictionary<string, IFieldDefinition>(builder._multiFields)
-				: null
-		));
+		builder._parent.SetDefinition(
+			new TextFieldDefinition(
+				builder._analyzer,
+				builder._searchAnalyzer,
+				builder._norms,
+				builder._index,
+				builder._copyTo,
+				builder._termVector,
+				builder._multiFields.Count > 0 ? new Dictionary<string, IFieldDefinition>(builder._multiFields) : null
+			)
+		);
 		return builder._parent;
 	}
 }
@@ -175,16 +175,16 @@ public sealed class KeywordFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(KeywordFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new KeywordFieldDefinition(
-			builder._normalizer,
-			builder._ignoreAbove,
-			builder._docValues,
-			builder._index,
-			builder._copyTo,
-			builder._multiFields.Count > 0
-				? new Dictionary<string, IFieldDefinition>(builder._multiFields)
-				: null
-		));
+		builder._parent.SetDefinition(
+			new KeywordFieldDefinition(
+				builder._normalizer,
+				builder._ignoreAbove,
+				builder._docValues,
+				builder._index,
+				builder._copyTo,
+				builder._multiFields.Count > 0 ? new Dictionary<string, IFieldDefinition>(builder._multiFields) : null
+			)
+		);
 		return builder._parent;
 	}
 }
@@ -223,11 +223,7 @@ public sealed class DateFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(DateFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new DateFieldDefinition(
-			builder._format,
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new DateFieldDefinition(builder._format, builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -258,10 +254,7 @@ public sealed class LongFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(LongFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new LongFieldDefinition(
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new LongFieldDefinition(builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -292,10 +285,7 @@ public sealed class IntegerFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(IntegerFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new IntegerFieldDefinition(
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new IntegerFieldDefinition(builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -326,10 +316,7 @@ public sealed class ShortFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(ShortFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new ShortFieldDefinition(
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new ShortFieldDefinition(builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -360,10 +347,7 @@ public sealed class ByteFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(ByteFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new ByteFieldDefinition(
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new ByteFieldDefinition(builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -394,10 +378,7 @@ public sealed class DoubleFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(DoubleFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new DoubleFieldDefinition(
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new DoubleFieldDefinition(builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -428,10 +409,7 @@ public sealed class FloatFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(FloatFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new FloatFieldDefinition(
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new FloatFieldDefinition(builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -462,10 +440,7 @@ public sealed class BooleanFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(BooleanFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new BooleanFieldDefinition(
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new BooleanFieldDefinition(builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -496,10 +471,7 @@ public sealed class IpFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(IpFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new IpFieldDefinition(
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new IpFieldDefinition(builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -530,10 +502,7 @@ public sealed class GeoPointFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(GeoPointFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new GeoPointFieldDefinition(
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new GeoPointFieldDefinition(builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -564,10 +533,7 @@ public sealed class GeoShapeFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(GeoShapeFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new GeoShapeFieldDefinition(
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new GeoShapeFieldDefinition(builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -598,10 +564,7 @@ public sealed class NestedFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(NestedFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new NestedFieldDefinition(
-			builder._includeInParent,
-			builder._includeInRoot
-		));
+		builder._parent.SetDefinition(new NestedFieldDefinition(builder._includeInParent, builder._includeInRoot));
 		return builder._parent;
 	}
 }
@@ -655,10 +618,7 @@ public sealed class CompletionFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(CompletionFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new CompletionFieldDefinition(
-			builder._analyzer,
-			builder._searchAnalyzer
-		));
+		builder._parent.SetDefinition(new CompletionFieldDefinition(builder._analyzer, builder._searchAnalyzer));
 		return builder._parent;
 	}
 }
@@ -697,11 +657,7 @@ public sealed class DenseVectorFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(DenseVectorFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new DenseVectorFieldDefinition(
-			builder._dims,
-			builder._similarity,
-			builder._index
-		));
+		builder._parent.SetDefinition(new DenseVectorFieldDefinition(builder._dims, builder._similarity, builder._index));
 		return builder._parent;
 	}
 }
@@ -771,12 +727,9 @@ public sealed class SearchAsYouTypeFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(SearchAsYouTypeFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new SearchAsYouTypeFieldDefinition(
-			builder._analyzer,
-			builder._searchAnalyzer,
-			builder._maxShingleSize,
-			builder._indexOptions
-		));
+		builder._parent.SetDefinition(
+			new SearchAsYouTypeFieldDefinition(builder._analyzer, builder._searchAnalyzer, builder._maxShingleSize, builder._indexOptions)
+		);
 		return builder._parent;
 	}
 }
@@ -823,12 +776,7 @@ public sealed class FlattenedFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(FlattenedFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new FlattenedFieldDefinition(
-			builder._depthLimit,
-			builder._ignoreAbove,
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new FlattenedFieldDefinition(builder._depthLimit, builder._ignoreAbove, builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -859,10 +807,7 @@ public sealed class BinaryFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(BinaryFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new BinaryFieldDefinition(
-			builder._docValues,
-			builder._store
-		));
+		builder._parent.SetDefinition(new BinaryFieldDefinition(builder._docValues, builder._store));
 		return builder._parent;
 	}
 }
@@ -906,12 +851,7 @@ public sealed class RangeFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(RangeFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new RangeFieldDefinition(
-			builder._rangeType,
-			builder._coerce,
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new RangeFieldDefinition(builder._rangeType, builder._coerce, builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -1027,12 +967,7 @@ public sealed class TokenCountFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(TokenCountFieldBuilder builder)
 	{
-		builder._parent.SetDefinition(new TokenCountFieldDefinition(
-			builder._analyzer,
-			builder._enablePositionIncrements,
-			builder._docValues,
-			builder._index
-		));
+		builder._parent.SetDefinition(new TokenCountFieldDefinition(builder._analyzer, builder._enablePositionIncrements, builder._docValues, builder._index));
 		return builder._parent;
 	}
 }
@@ -1099,9 +1034,7 @@ public sealed class RawFieldBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator FieldBuilder(RawFieldBuilder builder)
 	{
-		var multiFields = builder._multiFields.Count > 0
-			? builder._multiFields.ToDictionary(x => x.Name, x => x.Definition)
-			: null;
+		var multiFields = builder._multiFields.Count > 0 ? builder._multiFields.ToDictionary(x => x.Name, x => x.Definition) : null;
 		builder._parent.SetDefinition(new RawFieldDefinition(builder._type, builder._properties, multiFields));
 		return builder._parent;
 	}

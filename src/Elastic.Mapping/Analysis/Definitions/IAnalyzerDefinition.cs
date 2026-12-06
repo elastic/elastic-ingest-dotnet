@@ -14,11 +14,7 @@ public interface IAnalyzerDefinition
 }
 
 /// <summary>A custom analyzer definition with configurable tokenizer and filters.</summary>
-public sealed record CustomAnalyzerDefinition(
-	string Tokenizer,
-	IReadOnlyList<string> Filters,
-	IReadOnlyList<string> CharFilters
-) : IAnalyzerDefinition
+public sealed record CustomAnalyzerDefinition(string Tokenizer, IReadOnlyList<string> Filters, IReadOnlyList<string> CharFilters) : IAnalyzerDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -39,11 +35,7 @@ public sealed record CustomAnalyzerDefinition(
 }
 
 /// <summary>A pattern analyzer definition.</summary>
-public sealed record PatternAnalyzerDefinition(
-	string Pattern,
-	bool Lowercase = true,
-	string? Stopwords = null
-) : IAnalyzerDefinition
+public sealed record PatternAnalyzerDefinition(string Pattern, bool Lowercase = true, string? Stopwords = null) : IAnalyzerDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -62,14 +54,14 @@ public sealed record PatternAnalyzerDefinition(
 }
 
 /// <summary>A standard analyzer definition with optional stopwords.</summary>
-public sealed record StandardAnalyzerDefinition(
-	string? Stopwords = null,
-	int? MaxTokenLength = null
-) : IAnalyzerDefinition
+public sealed record StandardAnalyzerDefinition(string? Stopwords = null, int? MaxTokenLength = null) : IAnalyzerDefinition
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "standard" };
+		var obj = new JsonObject
+		{
+			["type"] = "standard"
+		};
 
 		if (Stopwords != null)
 			obj["stopwords"] = Stopwords;
@@ -84,37 +76,52 @@ public sealed record StandardAnalyzerDefinition(
 /// <summary>A simple analyzer definition.</summary>
 public sealed record SimpleAnalyzerDefinition : IAnalyzerDefinition
 {
-	public JsonObject ToJson() => new() { ["type"] = "simple" };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "simple"
+		};
 }
 
 /// <summary>A whitespace analyzer definition.</summary>
 public sealed record WhitespaceAnalyzerDefinition : IAnalyzerDefinition
 {
-	public JsonObject ToJson() => new() { ["type"] = "whitespace" };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "whitespace"
+		};
 }
 
 /// <summary>A keyword analyzer definition (no tokenization).</summary>
 public sealed record KeywordAnalyzerDefinition : IAnalyzerDefinition
 {
-	public JsonObject ToJson() => new() { ["type"] = "keyword" };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "keyword"
+		};
 }
 
 /// <summary>A language-specific analyzer definition.</summary>
 public sealed record LanguageAnalyzerDefinition(string Language) : IAnalyzerDefinition
 {
-	public JsonObject ToJson() => new() { ["type"] = Language };
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = Language
+		};
 }
 
 /// <summary>A fingerprint analyzer definition.</summary>
-public sealed record FingerprintAnalyzerDefinition(
-	char? Separator = null,
-	int? MaxOutputSize = null,
-	string? Stopwords = null
-) : IAnalyzerDefinition
+public sealed record FingerprintAnalyzerDefinition(char? Separator = null, int? MaxOutputSize = null, string? Stopwords = null) : IAnalyzerDefinition
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "fingerprint" };
+		var obj = new JsonObject
+		{
+			["type"] = "fingerprint"
+		};
 
 		if (Separator.HasValue)
 			obj["separator"] = Separator.Value.ToString();

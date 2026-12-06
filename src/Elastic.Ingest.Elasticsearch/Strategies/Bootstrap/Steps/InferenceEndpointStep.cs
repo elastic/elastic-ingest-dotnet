@@ -50,8 +50,7 @@ public class InferenceEndpointStep : IBootstrapStep
 
 		return context.BootstrapMethod == BootstrapMethod.Silent
 			? false
-			: throw new Exception($"Expected inference id {_inferenceId} to exist: {exists}",
-				exists.ApiCallDetails.OriginalException);
+			: throw new Exception($"Expected inference id {_inferenceId} to exist: {exists}", exists.ApiCallDetails.OriginalException);
 	}
 
 	/// <inheritdoc />
@@ -70,23 +69,24 @@ public class InferenceEndpointStep : IBootstrapStep
 
 		return context.BootstrapMethod == BootstrapMethod.Silent
 			? false
-			: throw new Exception($"Expected inference id {_inferenceId} to exist: {exists}",
-				exists.ApiCallDetails.OriginalException);
+			: throw new Exception($"Expected inference id {_inferenceId} to exist: {exists}", exists.ApiCallDetails.OriginalException);
 	}
 
 	private async Task<bool> CreateElserInferenceAsync(BootstrapContext context, CancellationToken ctx)
 	{
 		var data = ElserInferenceEndpointJson();
 		var timeout = _createTimeout ?? RequestConfiguration.DefaultRequestTimeout;
-		var response = await context.Transport.PutAsync<StringResponse>($"_inference/sparse_embedding/{_inferenceId}", PostData.String(data), timeout, ctx)
+		var response = await context
+			.Transport
+			.PutAsync<StringResponse>($"_inference/sparse_embedding/{_inferenceId}", PostData.String(data), timeout, ctx)
 			.ConfigureAwait(false);
 
-		if (response.ApiCallDetails.HasSuccessfulStatusCode) return true;
+		if (response.ApiCallDetails.HasSuccessfulStatusCode)
+			return true;
 
 		return context.BootstrapMethod == BootstrapMethod.Silent
 			? false
-			: throw new Exception($"Failure creating inference id {_inferenceId}: {response}",
-				response.ApiCallDetails.OriginalException);
+			: throw new Exception($"Failure creating inference id {_inferenceId}: {response}", response.ApiCallDetails.OriginalException);
 	}
 
 	private bool CreateElserInference(BootstrapContext context)
@@ -95,12 +95,12 @@ public class InferenceEndpointStep : IBootstrapStep
 		var timeout = _createTimeout ?? RequestConfiguration.DefaultRequestTimeout;
 		var response = context.Transport.Put<StringResponse>($"_inference/sparse_embedding/{_inferenceId}", PostData.String(data), timeout);
 
-		if (response.ApiCallDetails.HasSuccessfulStatusCode) return true;
+		if (response.ApiCallDetails.HasSuccessfulStatusCode)
+			return true;
 
 		return context.BootstrapMethod == BootstrapMethod.Silent
 			? false
-			: throw new Exception($"Failure creating inference id {_inferenceId}: {response}",
-				response.ApiCallDetails.OriginalException);
+			: throw new Exception($"Failure creating inference id {_inferenceId}: {response}", response.ApiCallDetails.OriginalException);
 	}
 
 	// language=json

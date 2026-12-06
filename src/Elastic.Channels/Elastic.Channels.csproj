@@ -22,7 +22,6 @@
     <PackageReference Include="System.Buffers" />
   </ItemGroup>
 
-
   <ItemGroup>
     <InternalsVisibleTo Include="Elastic.Channels.Tests" Key="$(TestAssemblyPublicKey)" />
     <InternalsVisibleTo Include="Elastic.Ingest.Elasticsearch.Tests" Key="$(TestAssemblyPublicKey)" />

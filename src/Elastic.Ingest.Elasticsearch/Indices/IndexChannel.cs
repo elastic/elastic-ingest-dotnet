@@ -3,8 +3,8 @@
 // See the LICENSE file in the project root for more information
 using System.Collections.Generic;
 using Elastic.Channels.Diagnostics;
-using Elastic.Ingest.Elasticsearch.DataStreams;
 using Elastic.Ingest.Elasticsearch.Bulk;
+using Elastic.Ingest.Elasticsearch.DataStreams;
 using Elastic.Ingest.Elasticsearch.Serialization;
 using Elastic.Ingest.Elasticsearch.Strategies;
 using Elastic.Ingest.Transport;
@@ -15,25 +15,28 @@ namespace Elastic.Ingest.Elasticsearch.Indices;
 /// <summary> A channel to push messages to an Elasticsearch index
 /// <para>If unsure prefer to use <see cref="DataStreamChannel{TEvent}"/></para>
 /// </summary>
-public class IndexChannel<TEvent> : IndexChannel<TEvent, IndexChannelOptions<TEvent>>
-	where TEvent : class
+public class IndexChannel<TEvent> : IndexChannel<TEvent, IndexChannelOptions<TEvent>> where TEvent : class
 {
 	/// <inheritdoc cref="IndexChannel{TEvent}"/>
-	public IndexChannel(IndexChannelOptions<TEvent> options) : base(options) { }
+	public IndexChannel(IndexChannelOptions<TEvent> options) : base(options)
+	{ }
 
 	/// <inheritdoc cref="IndexChannel{TEvent}"/>
-	public IndexChannel(IndexChannelOptions<TEvent> options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners) : base(options, callbackListeners) { }
+	public IndexChannel(IndexChannelOptions<TEvent> options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners) : base(
+			options,
+			callbackListeners
+		)
+	{ }
 }
 
 /// <inheritdoc cref="IndexChannel{TEvent}"/>
-public class IndexChannel<TEvent, TChannelOptions> : IngestChannelBase<TEvent, TChannelOptions>
-	where TChannelOptions : IndexChannelOptions<TEvent>
-	where TEvent : class
+public class IndexChannel<TEvent, TChannelOptions> : IngestChannelBase<TEvent, TChannelOptions> where TChannelOptions : IndexChannelOptions<TEvent> where TEvent : class
 {
 	private readonly IndexIngestStrategy<TEvent> _ingestStrategy;
 
 	/// <inheritdoc cref="IndexChannel{TEvent}"/>
-	public IndexChannel(TChannelOptions options) : this(options, null) { }
+	public IndexChannel(TChannelOptions options) : this(options, null)
+	{ }
 
 	/// <inheritdoc cref="IndexChannel{TEvent}"/>
 	public IndexChannel(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners) : base(options, callbackListeners)
@@ -51,8 +54,7 @@ public class IndexChannel<TEvent, TChannelOptions> : IngestChannelBase<TEvent, T
 	protected override string BulkPathAndQuery => _ingestStrategy.GetBulkUrl(base.BulkPathAndQuery);
 
 	/// <inheritdoc cref="IngestChannelBase{TEvent,TChannelOptions}.CreateBulkOperationHeader"/>
-	protected override BulkAction CreateBulkOperationHeader(TEvent document) =>
-		_ingestStrategy.CreateBulkOperationHeader(document, ChannelHash);
+	protected override BulkAction CreateBulkOperationHeader(TEvent document) => _ingestStrategy.CreateBulkOperationHeader(document, ChannelHash);
 
 	/// <inheritdoc cref="IngestChannelBase{TEvent,TChannelOptions}.TemplateName"/>
 	protected override string TemplateName { get; }
@@ -66,7 +68,8 @@ public class IndexChannel<TEvent, TChannelOptions> : IngestChannelBase<TEvent, T
 	/// <returns>A tuple of (name, body) describing the index template</returns>
 	protected override (string, string) GetDefaultIndexTemplate(string name, string match, string mappingsName, string settingsName, string hash)
 	{
-		var indexTemplateBody = @$"{{
+		var indexTemplateBody =
+			@$"{{
                 ""index_patterns"": [""{match}""],
                 ""composed_of"": [ ""{mappingsName}"", ""{settingsName}"" ],
                 ""priority"": 201,

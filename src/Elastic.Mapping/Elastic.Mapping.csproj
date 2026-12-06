@@ -1,39 +1,39 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-	<PropertyGroup>
-		<TargetFrameworks>netstandard2.0;net8.0;net10.0</TargetFrameworks>
-		<LangVersion>preview</LangVersion>
-		<ImplicitUsings>enable</ImplicitUsings>
-		<Nullable>enable</Nullable>
-		<IsPackable>true</IsPackable>
-		<Description>Elasticsearch mapping source generator for AOT-compatible compile-time mapping generation</Description>
-		<PackageTags>elasticsearch;mapping;source-generator;aot</PackageTags>
-		<GenerateDocumentationFile>false</GenerateDocumentationFile>
-		<IsAotCompatible>false</IsAotCompatible>
-		<NoWarn>$(NoWarn);IL2026;IL3050</NoWarn>
-	</PropertyGroup>
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0;net10.0</TargetFrameworks>
+    <LangVersion>preview</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>true</IsPackable>
+    <Description>Elasticsearch mapping source generator for AOT-compatible compile-time mapping generation</Description>
+    <PackageTags>elasticsearch;mapping;source-generator;aot</PackageTags>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <IsAotCompatible>false</IsAotCompatible>
+    <NoWarn>$(NoWarn);IL2026;IL3050</NoWarn>
+  </PropertyGroup>
 
-	<!-- Include the generator as an analyzer (project-to-project) -->
-	<ItemGroup>
-		<ProjectReference Include="..\Elastic.Mapping.Generator\Elastic.Mapping.Generator.csproj"
-						  OutputItemType="Analyzer"
-						  ReferenceOutputAssembly="false" />
-	</ItemGroup>
+  <!-- Include the generator as an analyzer (project-to-project) -->
+  <ItemGroup>
+    <ProjectReference Include="..\Elastic.Mapping.Generator\Elastic.Mapping.Generator.csproj"
+              OutputItemType="Analyzer"
+              ReferenceOutputAssembly="false" />
+  </ItemGroup>
 
-	<!-- Bundle the source generator into this package -->
-	<ItemGroup>
-		<None Include="$(ArtifactsPath)/bin/Elastic.Mapping.Generator/$(Configuration.ToLowerInvariant())/Elastic.Mapping.Generator.dll"
-			  Pack="true"
-			  PackagePath="analyzers/dotnet/cs"
-			  Visible="false" />
-	</ItemGroup>
+  <!-- Bundle the source generator into this package -->
+  <ItemGroup>
+    <None Include="$(ArtifactsPath)/bin/Elastic.Mapping.Generator/$(Configuration.ToLowerInvariant())/Elastic.Mapping.Generator.dll"
+        Pack="true"
+        PackagePath="analyzers/dotnet/cs"
+        Visible="false" />
+  </ItemGroup>
 
-	<!-- Polyfills for netstandard2.0 -->
-	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
-		<PackageReference Include="System.Text.Json" />
-		<PackageReference Include="Nullable" PrivateAssets="all" />
-		<PackageReference Include="IsExternalInit" PrivateAssets="all" />
-		<PackageReference Include="PolySharp" PrivateAssets="all" />
-	</ItemGroup>
+  <!-- Polyfills for netstandard2.0 -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="System.Text.Json" />
+    <PackageReference Include="Nullable" PrivateAssets="all" />
+    <PackageReference Include="IsExternalInit" PrivateAssets="all" />
+    <PackageReference Include="PolySharp" PrivateAssets="all" />
+  </ItemGroup>
 
 </Project>

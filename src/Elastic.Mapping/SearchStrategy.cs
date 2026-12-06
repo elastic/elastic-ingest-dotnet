@@ -18,6 +18,5 @@ public sealed class SearchStrategy
 	/// <summary>
 	/// Gets the effective search target, preferring pattern over alias.
 	/// </summary>
-	public string GetSearchTarget() =>
-		Pattern ?? ReadAlias ?? throw new InvalidOperationException("No search target configured");
+	public string GetSearchTarget() => Pattern ?? ReadAlias ?? throw new InvalidOperationException("No search target configured");
 }

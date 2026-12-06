@@ -19,25 +19,24 @@ using Elastic.Transport;
 using Elastic.Transport.Products.Elasticsearch;
 using static Elastic.Ingest.Elasticsearch.IngestChannelStatics;
 
-
 namespace Elastic.Ingest.Elasticsearch;
 
 /// <summary>
 /// An abstract base class for both <see cref="DataStreamChannel{TEvent}"/> and <see cref="IndexChannel{TEvent}"/>
 /// <para>Coordinates most of the sending to- and bootstrapping of Elasticsearch</para>
 /// </summary>
-public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
-	: TransportChannelBase<TChannelOptions, TDocument, BulkResponse, BulkResponseItem>
-	where TChannelOptions : IngestChannelOptionsBase<TDocument>
-	where TDocument : class
+public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : TransportChannelBase<TChannelOptions, TDocument, BulkResponse, BulkResponseItem> where TChannelOptions : IngestChannelOptionsBase<TDocument> where TDocument : class
 {
 	/// <inheritdoc cref="IngestChannelBase{TEvent,TChannelOptions}"/>
-	protected IngestChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners)
-		: base(options, callbackListeners) { }
+	protected IngestChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners) : base(
+			options,
+			callbackListeners
+		)
+	{ }
 
 	/// <inheritdoc cref="IngestChannelBase{TEvent,TChannelOptions}"/>
-	protected IngestChannelBase(TChannelOptions options)
-		: base(options) { }
+	protected IngestChannelBase(TChannelOptions options) : base(options)
+	{ }
 
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}.Retry"/>
 	protected override bool Retry(BulkResponse response)
@@ -52,8 +51,7 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 
 	/// Returns the request timeout as the maximum time <see cref="BufferedChannelBase{TChannelOptions, TEvent, TResponse}.WaitForDrainAsync"/>
 	/// should wait for pending flushes
-	protected override TimeSpan DrainRequestTimeout =>
-		Options.Transport.Configuration.RequestTimeout ?? RequestConfiguration.DefaultRequestTimeout;
+	protected override TimeSpan DrainRequestTimeout => Options.Transport.Configuration.RequestTimeout ?? RequestConfiguration.DefaultRequestTimeout;
 
 	/// <summary>
 	/// The URL for the bulk request.
@@ -61,7 +59,8 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	protected virtual string BulkPathAndQuery => "_bulk?filter_path=errors,error,items.*.status,items.*.error,items.*.result,items.*._version";
 
 	// BulkPathAndQuery can change at runtime (catalog channels switch index), so the identity variant is derived per export
-	private string EffectiveBulkPathAndQuery => Options.ReturnItemIdentity == Track.None ? BulkPathAndQuery : WithItemIdentity(BulkPathAndQuery, Options.ReturnItemIdentity);
+	private string EffectiveBulkPathAndQuery =>
+		Options.ReturnItemIdentity == Track.None ? BulkPathAndQuery : WithItemIdentity(BulkPathAndQuery, Options.ReturnItemIdentity);
 
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}.RetryAllItems"/>
 	protected override bool RetryAllItems(BulkResponse response) => response.ApiCallDetails.HttpStatusCode == 429;
@@ -70,7 +69,8 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	protected override List<(TDocument, BulkResponseItem)> Zip(BulkResponse response, IReadOnlyCollection<TDocument> page)
 	{
 		// ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-		if (response.Items == null) return new List<(TDocument, BulkResponseItem)>();
+		if (response.Items == null)
+			return new List<(TDocument, BulkResponseItem)>();
 
 		var zipped = new List<(TDocument, BulkResponseItem)>(Math.Min(page.Count, response.Items.Count));
 		using var documents = page.GetEnumerator();
@@ -87,12 +87,10 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	protected override bool AllItemsSucceeded(BulkResponse response) => response.Errors == false;
 
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}.RetryEvent"/>
-	protected override bool RetryEvent((TDocument, BulkResponseItem) item) =>
-		RetryStatusCodes.Contains(item.Item2.Status);
+	protected override bool RetryEvent((TDocument, BulkResponseItem) item) => RetryStatusCodes.Contains(item.Item2.Status);
 
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}.RejectEvent"/>
-	protected override bool RejectEvent((TDocument, BulkResponseItem) item) =>
-		item.Item2.Status < 200 || item.Item2.Status > 299;
+	protected override bool RejectEvent((TDocument, BulkResponseItem) item) => item.Item2.Status < 200 || item.Item2.Status > 299;
 
 	/// <inheritdoc cref="TransportChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}.ExportAsync(Elastic.Transport.ITransport,System.ArraySegment{TEvent},System.Threading.CancellationToken)"/>
 	protected override Task<BulkResponse> ExportAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx = default)
@@ -115,13 +113,22 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	}
 
 	private Task<BulkResponse> ExportStreamingAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx) =>
-		transport.RequestAsync<BulkResponse>(new(HttpMethod.POST, EffectiveBulkPathAndQuery),
-			PostData.StreamHandler(page,
-				(_, _) => { /* sync writer not used */ },
-				async (b, stream, localCtx) =>
-					await BulkRequestDataFactory.WriteBufferToStreamAsync(b, stream, Options, CreateBulkOperationHeader, localCtx)
-						.ConfigureAwait(false)),
-			ctx);
+		transport.RequestAsync<BulkResponse>(
+			new(HttpMethod.POST, EffectiveBulkPathAndQuery),
+			PostData.StreamHandler(
+				page,
+				(_, _) =>
+				{ /* sync writer not used */ },
+				async (b, stream, localCtx) => await BulkRequestDataFactory.WriteBufferToStreamAsync(
+					b,
+					stream,
+					Options,
+					CreateBulkOperationHeader,
+					localCtx
+				).ConfigureAwait(false)
+			),
+			ctx
+		);
 
 #if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
 	private async Task<BulkResponse> ExportWithSubBatchingAsync(
@@ -265,8 +272,7 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	/// <para>Convenience overload that accepts documents as <c>params</c>.</para>
 	/// </summary>
 	/// <param name="documents">One or more documents to index.</param>
-	public Task<BulkResponse> DirectWriteAsync(params TDocument[] documents) =>
-		DirectWriteAsync(documents, CancellationToken.None);
+	public Task<BulkResponse> DirectWriteAsync(params TDocument[] documents) => DirectWriteAsync(documents, CancellationToken.None);
 
 	/// <summary>
 	/// Writes documents directly to Elasticsearch using the <c>_bulk</c> API, bypassing all channel
@@ -288,7 +294,8 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 		IReadOnlyList<TDocument> documents,
 		int retries,
 		TimeSpan? backoffPeriod = null,
-		CancellationToken ctx = default)
+		CancellationToken ctx = default
+	)
 	{
 		backoffPeriod ??= TimeSpan.FromSeconds(2);
 		var all = documents as TDocument[] ?? documents.ToArray();
@@ -328,7 +335,8 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 			for (var i = 0; i < items.Count; i++)
 			{
 				merged[map is null ? i : map[i]] = items[i];
-				if (RetryStatusCodes.Contains(items[i].Status)) retryPositions.Add(i);
+				if (RetryStatusCodes.Contains(items[i].Status))
+					retryPositions.Add(i);
 			}
 
 			if (retryPositions.Count == 0 || attempt == retries)
@@ -347,7 +355,8 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 		}
 
 		// Items always line up positionally with the documents that were passed in.
-		if (merged != null) response.Items = merged;
+		if (merged != null)
+			response.Items = merged;
 
 		return response;
 	}
@@ -358,14 +367,22 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	protected abstract BulkAction CreateBulkOperationHeader(TDocument document);
 
 	/// <summary>  </summary>
-	protected class HeadIndexTemplateResponse : ElasticsearchResponse { }
+	protected class HeadIndexTemplateResponse : ElasticsearchResponse
+	{
+	}
 
 	/// <summary>  </summary>
-	protected class PutIndexTemplateResponse : ElasticsearchResponse { }
+	protected class PutIndexTemplateResponse : ElasticsearchResponse
+	{
+	}
 
 	/// <summary>  </summary>
-	protected class PutComponentTemplateResponse : ElasticsearchResponse { }
+	protected class PutComponentTemplateResponse : ElasticsearchResponse
+	{
+	}
 
 	/// <summary>  </summary>
-	protected class RefreshResponse : ElasticsearchResponse { }
+	protected class RefreshResponse : ElasticsearchResponse
+	{
+	}
 }

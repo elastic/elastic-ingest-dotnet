@@ -31,11 +31,7 @@ public class TypeContextIndexIngestStrategy<TDocument> : IDocumentIngestStrategy
 	/// Used by <see cref="IncrementalSyncOrchestrator{TEvent}"/> to inject a custom
 	/// hash-match script that updates batch tracking fields instead of NOOPing.
 	/// </summary>
-	public Func<object, string, string, HashedBulkUpdate>? HashInfoFactory
-	{
-		get => _hashInfoFactory;
-		set => _hashInfoFactory = value;
-	}
+	public Func<object, string, string, HashedBulkUpdate>? HashInfoFactory { get => _hashInfoFactory; set => _hashInfoFactory = value; }
 
 	/// <summary>
 	/// Creates a new TypeContext-driven index ingest strategy.
@@ -50,28 +46,21 @@ public class TypeContextIndexIngestStrategy<TDocument> : IDocumentIngestStrategy
 		_url = baseBulkPathAndQuery;
 
 		// When the configured index format represents a fixed index name, optimize
-		if (string.Format(InvariantCulture, indexFormat, DateTimeOffset.UtcNow)
-			.Equals(indexFormat, StringComparison.Ordinal))
+		if (string.Format(InvariantCulture, indexFormat, DateTimeOffset.UtcNow).Equals(indexFormat, StringComparison.Ordinal))
 		{
 			_url = $"{indexFormat}/{baseBulkPathAndQuery}";
 			_skipIndexNameOnOperations = true;
 		}
 
-		_refreshTargets = _skipIndexNameOnOperations
-			? indexFormat
-			: string.Format(InvariantCulture, indexFormat, "*");
+		_refreshTargets = _skipIndexNameOnOperations ? indexFormat : string.Format(InvariantCulture, indexFormat, "*");
 	}
 
 	/// <inheritdoc />
 	public BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
 	{
-		var indexTime = _typeContext.GetTimestamp != null
-			? _typeContext.GetTimestamp(document!) ?? DateTimeOffset.Now
-			: DateTimeOffset.Now;
+		var indexTime = _typeContext.GetTimestamp != null ? _typeContext.GetTimestamp(document!) ?? DateTimeOffset.Now : DateTimeOffset.Now;
 
-		var index = _skipIndexNameOnOperations
-			? string.Empty
-			: string.Format(InvariantCulture, _indexFormat, indexTime);
+		var index = _skipIndexNameOnOperations ? string.Empty : string.Format(InvariantCulture, _indexFormat, indexTime);
 
 		var id = _typeContext.GetId?.Invoke(document!);
 
@@ -87,8 +76,7 @@ public class TypeContextIndexIngestStrategy<TDocument> : IDocumentIngestStrategy
 				var combinedHash = HashedBulkUpdate.CreateHash(channelHash, contentHash);
 				var hashInfo = _hashInfoFactory != null
 					? _hashInfoFactory(document!, _typeContext.ContentHashFieldName ?? "content_hash", combinedHash)
-					: new HashedBulkUpdate(
-						_typeContext.ContentHashFieldName ?? "content_hash", combinedHash);
+					: new HashedBulkUpdate(_typeContext.ContentHashFieldName ?? "content_hash", combinedHash);
 				return BulkAction.ScriptedHashUpsert(id, hashInfo, _skipIndexNameOnOperations ? null : index);
 			}
 		}

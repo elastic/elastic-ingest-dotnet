@@ -54,9 +54,7 @@ internal static class TypeAnalyzer
 		var (hasConfigureAnalysis, hasConfigureMappings, mappingsBuilderTypeName) = DetectConfigureMethods(typeSymbol);
 
 		// Parse analysis components if the type has ConfigureAnalysis
-		var analysisComponents = hasConfigureAnalysis
-			? ConfigureAnalysisParser.Parse(typeSymbol, ct)
-			: AnalysisComponentsModel.Empty;
+		var analysisComponents = hasConfigureAnalysis ? ConfigureAnalysisParser.Parse(typeSymbol, ct) : AnalysisComponentsModel.Empty;
 
 		return new TypeMappingModel(
 			typeSymbol.ContainingNamespace?.ToDisplayString() ?? string.Empty,
@@ -78,11 +76,7 @@ internal static class TypeAnalyzer
 	/// Properties declared on the registered type itself get <c>null</c> declaring-type fields;
 	/// properties from base types are stamped with the declaring type's identity.
 	/// </summary>
-	private static ImmutableArray<PropertyMappingModel> GetProperties(
-		INamedTypeSymbol typeSymbol,
-		StjContextConfig? stjConfig,
-		CancellationToken ct
-	)
+	private static ImmutableArray<PropertyMappingModel> GetProperties(INamedTypeSymbol typeSymbol, StjContextConfig? stjConfig, CancellationToken ct)
 	{
 		var builder = ImmutableArray.CreateBuilder<PropertyMappingModel>();
 
@@ -263,22 +257,10 @@ internal static class TypeAnalyzer
 		if (fieldType is FieldTypes.Nested or FieldTypes.Object)
 			nestedType = AnalyzeNestedType(property.Type, stjConfig, visitedTypes, ct);
 
-		return PropertyMappingModel.Create(
-			property.Name,
-			fieldName,
-			fieldType,
-			isIgnored,
-			options,
-			nestedType
-		);
+		return PropertyMappingModel.Create(property.Name, fieldName, fieldType, isIgnored, options, nestedType);
 	}
 
-	private static NestedTypeModel? AnalyzeNestedType(
-		ITypeSymbol typeSymbol,
-		StjContextConfig? stjConfig,
-		HashSet<string> visitedTypes,
-		CancellationToken ct
-	)
+	private static NestedTypeModel? AnalyzeNestedType(ITypeSymbol typeSymbol, StjContextConfig? stjConfig, HashSet<string> visitedTypes, CancellationToken ct)
 	{
 		// Get the element type (unwrap List<T>, T[], etc.)
 		var elementType = GetElementType(typeSymbol);
@@ -320,8 +302,7 @@ internal static class TypeAnalyzer
 		if (typeSymbol is INamedTypeSymbol namedType && namedType.IsGenericType)
 		{
 			var originalDef = namedType.OriginalDefinition.ToDisplayString();
-			if (originalDef.StartsWith("System.Collections.Generic.", StringComparison.Ordinal) ||
-				originalDef == "System.Collections.IEnumerable")
+			if (originalDef.StartsWith("System.Collections.Generic.", StringComparison.Ordinal) || originalDef == "System.Collections.IEnumerable")
 			{
 				if (namedType.TypeArguments.Length > 0)
 					return namedType.TypeArguments[0];
@@ -364,7 +345,8 @@ internal static class TypeAnalyzer
 	private static (string FieldType, ImmutableDictionary<string, string?> Options) DetermineFieldTypeAndOptions(
 		IPropertySymbol property,
 		ImmutableArray<AttributeData> attrs,
-		StjContextConfig? stjConfig)
+		StjContextConfig? stjConfig
+	)
 	{
 		var optionsBuilder = ImmutableDictionary.CreateBuilder<string, string?>();
 
@@ -438,10 +420,7 @@ internal static class TypeAnalyzer
 		return (fieldType, optionsBuilder.ToImmutable());
 	}
 
-	private static void ExtractOptions(
-		AttributeData attr,
-		ImmutableDictionary<string, string?>.Builder builder,
-		params string[] optionNames)
+	private static void ExtractOptions(AttributeData attr, ImmutableDictionary<string, string?>.Builder builder, params string[] optionNames)
 	{
 		foreach (var optionName in optionNames)
 		{
@@ -454,8 +433,7 @@ internal static class TypeAnalyzer
 	private static string InferFieldType(ITypeSymbol type, IPropertySymbol? property, StjContextConfig? stjConfig)
 	{
 		// Unwrap nullable value types (e.g. int?, bool?)
-		if (type is INamedTypeSymbol namedType &&
-			namedType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+		if (type is INamedTypeSymbol namedType && namedType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
 			type = namedType.TypeArguments[0];
 
 		// Unwrap array/collection element types — ES doesn't distinguish single values from arrays
@@ -517,27 +495,25 @@ internal static class TypeAnalyzer
 		return arg.Key != null ? arg.Value.Value : null;
 	}
 
-	private static string FormatValue(object value) =>
-		value switch
-		{
-			bool b => b ? "true" : "false",
-			string s => $"\"{s}\"",
-			_ => value.ToString() ?? string.Empty
-		};
+	private static string FormatValue(object value) => value switch
+	{
+		bool b => b ? "true" : "false",
+		string s => $"\"{s}\"",
+		_ => value.ToString() ?? string.Empty
+	};
 
 	/// <summary>
 	/// Applies a naming policy to a property name to derive the ES field name.
 	/// </summary>
-	internal static string ApplyNamingPolicy(string name, NamingPolicy policy) =>
-		policy switch
-		{
-			NamingPolicy.CamelCase => ToCamelCase(name),
-			NamingPolicy.SnakeCaseLower => ToSnakeCaseLower(name),
-			NamingPolicy.SnakeCaseUpper => ToSnakeCaseUpper(name),
-			NamingPolicy.KebabCaseLower => ToKebabCaseLower(name),
-			NamingPolicy.KebabCaseUpper => ToKebabCaseUpper(name),
-			_ => ToCamelCase(name) // Default/Unspecified → camelCase (preserve existing behavior)
-		};
+	internal static string ApplyNamingPolicy(string name, NamingPolicy policy) => policy switch
+	{
+		NamingPolicy.CamelCase => ToCamelCase(name),
+		NamingPolicy.SnakeCaseLower => ToSnakeCaseLower(name),
+		NamingPolicy.SnakeCaseUpper => ToSnakeCaseUpper(name),
+		NamingPolicy.KebabCaseLower => ToKebabCaseLower(name),
+		NamingPolicy.KebabCaseUpper => ToKebabCaseUpper(name),
+		_ => ToCamelCase(name) // Default/Unspecified → camelCase (preserve existing behavior)
+	};
 
 	internal static string ToCamelCase(string name)
 	{
@@ -607,18 +583,17 @@ internal static class TypeAnalyzer
 	private static (bool HasConfigureAnalysis, bool HasConfigureMappings, string? MappingsBuilderTypeName) DetectConfigureMethods(INamedTypeSymbol typeSymbol)
 	{
 		// Check if the type implements IConfigureElasticsearch<T>
-		var implementsInterface = typeSymbol.AllInterfaces
-			.Any(i => i.ToDisplayString().StartsWith(ConfigureElasticsearchInterfacePrefix, StringComparison.Ordinal));
+		var implementsInterface = typeSymbol.AllInterfaces.Any(
+			i => i.ToDisplayString().StartsWith(ConfigureElasticsearchInterfacePrefix, StringComparison.Ordinal)
+		);
 
 		// Check for static methods (legacy) or instance methods (interface)
-		var hasConfigureAnalysis = implementsInterface ||
-			typeSymbol.GetMembers("ConfigureAnalysis")
-				.OfType<IMethodSymbol>()
-				.Any(m => m.IsStatic && m.Parameters.Length == 1);
-
-		var configureMappingsMethod = typeSymbol.GetMembers("ConfigureMappings")
+		var hasConfigureAnalysis = implementsInterface || typeSymbol
+			.GetMembers("ConfigureAnalysis")
 			.OfType<IMethodSymbol>()
-			.FirstOrDefault(m => m.Parameters.Length == 1);
+			.Any(m => m.IsStatic && m.Parameters.Length == 1);
+
+		var configureMappingsMethod = typeSymbol.GetMembers("ConfigureMappings").OfType<IMethodSymbol>().FirstOrDefault(m => m.Parameters.Length == 1);
 
 		var hasConfigureMappings = implementsInterface || configureMappingsMethod != null;
 		string? mappingsBuilderTypeName = null;

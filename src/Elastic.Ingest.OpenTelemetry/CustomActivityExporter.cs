@@ -16,8 +16,7 @@ public class CustomActivityProcessor : BatchActivityExportProcessor
 		int scheduledDelayMilliseconds = 5000,
 		int exporterTimeoutMilliseconds = 30000,
 		int maxExportBatchSize = 512
-	)
-		: base(exporter, maxQueueSize, scheduledDelayMilliseconds, exporterTimeoutMilliseconds, maxExportBatchSize)
+	) : base(exporter, maxQueueSize, scheduledDelayMilliseconds, exporterTimeoutMilliseconds, maxExportBatchSize)
 	{
 		Activity.DefaultIdFormat = ActivityIdFormat.W3C;
 		Activity.ForceDefaultIdFormat = true;

@@ -16,8 +16,7 @@ public class NoopBootstrapStep : IBootstrapStep
 	public string Name => "Noop";
 
 	/// <inheritdoc />
-	public Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default) =>
-		Task.FromResult(true);
+	public Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default) => Task.FromResult(true);
 
 	/// <inheritdoc />
 	public bool Execute(BootstrapContext context) => true;

@@ -15,8 +15,7 @@ namespace Elastic.Ingest.Elasticsearch.Enrichment;
 
 public partial class AiEnrichmentOrchestrator
 {
-	private async Task<HashSet<string>> FindExistingUrlsAsync(
-		string targetIndex, List<string> urls, CancellationToken ct)
+	private async Task<HashSet<string>> FindExistingUrlsAsync(string targetIndex, List<string> urls, CancellationToken ct)
 	{
 		var existing = new HashSet<string>();
 		var terms = string.Join(",", urls.Select(u =>
@@ -25,14 +24,15 @@ public partial class AiEnrichmentOrchestrator
 			return $"\"{encoded}\"";
 		}));
 
-		var query = $"{{\"size\":{urls.Count}"
-			+ $",\"_source\":[\"{_infra.MatchField}\"]"
-			+ $",\"query\":{{\"terms\":{{\"{_infra.MatchField}\":[{terms}]}}}}"
-			+ $",\"collapse\":{{\"field\":\"{_infra.MatchField}\"}}"
-			+ "}";
+		var query = $"{{\"size\":{urls.Count}" + $",\"_source\":[\"{_infra.MatchField}\"]" + $",\"query\":{{\"terms\":{{\"{_infra.MatchField}\":[{terms}]}}}}" +
+			$",\"collapse\":{{\"field\":\"{_infra.MatchField}\"}}" + "}";
 
 		var response = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.POST, $"{targetIndex}/_search", PostData.String(query), cancellationToken: ct).ConfigureAwait(false);
+			HttpMethod.POST,
+			$"{targetIndex}/_search",
+			PostData.String(query),
+			cancellationToken: ct
+		).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
 			return existing;
@@ -62,11 +62,14 @@ public partial class AiEnrichmentOrchestrator
 			return $"\"{encoded}\"";
 		}));
 		var deleteQuery = $"{{\"terms\":{{\"{_infra.MatchField}\":[{terms}]}}}}";
-		var dbq = new DeleteByQuery(_transport, new DeleteByQueryOptions
-		{
-			Index = index,
-			QueryBody = deleteQuery
-		});
+		var dbq = new DeleteByQuery(
+			_transport,
+			new DeleteByQueryOptions
+			{
+				Index = index,
+				QueryBody = deleteQuery
+			}
+		);
 		await dbq.RunAsync(ct).ConfigureAwait(false);
 	}
 }

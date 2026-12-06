@@ -14,11 +14,7 @@ public interface ITokenizerDefinition
 }
 
 /// <summary>A pattern tokenizer definition.</summary>
-public sealed record PatternTokenizerDefinition(
-	string Pattern,
-	string? Flags = null,
-	int Group = 0
-) : ITokenizerDefinition
+public sealed record PatternTokenizerDefinition(string Pattern, string? Flags = null, int Group = 0) : ITokenizerDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -39,10 +35,7 @@ public sealed record PatternTokenizerDefinition(
 }
 
 /// <summary>A char_group tokenizer definition.</summary>
-public sealed record CharGroupTokenizerDefinition(
-	IReadOnlyList<string> TokenizeOnChars,
-	int? MaxTokenLength = null
-) : ITokenizerDefinition
+public sealed record CharGroupTokenizerDefinition(IReadOnlyList<string> TokenizeOnChars, int? MaxTokenLength = null) : ITokenizerDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -60,11 +53,7 @@ public sealed record CharGroupTokenizerDefinition(
 }
 
 /// <summary>An edge_ngram tokenizer definition.</summary>
-public sealed record EdgeNGramTokenizerDefinition(
-	int MinGram = 1,
-	int MaxGram = 2,
-	IReadOnlyList<string>? TokenChars = null
-) : ITokenizerDefinition
+public sealed record EdgeNGramTokenizerDefinition(int MinGram = 1, int MaxGram = 2, IReadOnlyList<string>? TokenChars = null) : ITokenizerDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -83,11 +72,7 @@ public sealed record EdgeNGramTokenizerDefinition(
 }
 
 /// <summary>An ngram tokenizer definition.</summary>
-public sealed record NGramTokenizerDefinition(
-	int MinGram = 1,
-	int MaxGram = 2,
-	IReadOnlyList<string>? TokenChars = null
-) : ITokenizerDefinition
+public sealed record NGramTokenizerDefinition(int MinGram = 1, int MaxGram = 2, IReadOnlyList<string>? TokenChars = null) : ITokenizerDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -106,12 +91,7 @@ public sealed record NGramTokenizerDefinition(
 }
 
 /// <summary>A path_hierarchy tokenizer definition.</summary>
-public sealed record PathHierarchyTokenizerDefinition(
-	char Delimiter = '/',
-	char? Replacement = null,
-	int Skip = 0,
-	bool Reverse = false
-) : ITokenizerDefinition
+public sealed record PathHierarchyTokenizerDefinition(char Delimiter = '/', char? Replacement = null, int Skip = 0, bool Reverse = false) : ITokenizerDefinition
 {
 	public JsonObject ToJson()
 	{
@@ -135,13 +115,14 @@ public sealed record PathHierarchyTokenizerDefinition(
 }
 
 /// <summary>A UAX URL email tokenizer definition.</summary>
-public sealed record UaxUrlEmailTokenizerDefinition(
-	int? MaxTokenLength = null
-) : ITokenizerDefinition
+public sealed record UaxUrlEmailTokenizerDefinition(int? MaxTokenLength = null) : ITokenizerDefinition
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "uax_url_email" };
+		var obj = new JsonObject
+		{
+			["type"] = "uax_url_email"
+		};
 
 		if (MaxTokenLength.HasValue)
 			obj["max_token_length"] = MaxTokenLength.Value;
@@ -155,7 +136,10 @@ public sealed record KeywordTokenizerDefinition(int? BufferSize = null) : IToken
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "keyword" };
+		var obj = new JsonObject
+		{
+			["type"] = "keyword"
+		};
 
 		if (BufferSize.HasValue)
 			obj["buffer_size"] = BufferSize.Value;
@@ -169,7 +153,10 @@ public sealed record StandardTokenizerDefinition(int? MaxTokenLength = null) : I
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "standard" };
+		var obj = new JsonObject
+		{
+			["type"] = "standard"
+		};
 
 		if (MaxTokenLength.HasValue)
 			obj["max_token_length"] = MaxTokenLength.Value;
@@ -183,7 +170,10 @@ public sealed record WhitespaceTokenizerDefinition(int? MaxTokenLength = null) :
 {
 	public JsonObject ToJson()
 	{
-		var obj = new JsonObject { ["type"] = "whitespace" };
+		var obj = new JsonObject
+		{
+			["type"] = "whitespace"
+		};
 
 		if (MaxTokenLength.HasValue)
 			obj["max_token_length"] = MaxTokenLength.Value;
@@ -195,19 +185,21 @@ public sealed record WhitespaceTokenizerDefinition(int? MaxTokenLength = null) :
 /// <summary>A simple pattern tokenizer definition.</summary>
 public sealed record SimplePatternTokenizerDefinition(string Pattern) : ITokenizerDefinition
 {
-	public JsonObject ToJson() => new()
-	{
-		["type"] = "simple_pattern",
-		["pattern"] = Pattern
-	};
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "simple_pattern",
+			["pattern"] = Pattern
+		};
 }
 
 /// <summary>A simple pattern split tokenizer definition.</summary>
 public sealed record SimplePatternSplitTokenizerDefinition(string Pattern) : ITokenizerDefinition
 {
-	public JsonObject ToJson() => new()
-	{
-		["type"] = "simple_pattern_split",
-		["pattern"] = Pattern
-	};
+	public JsonObject ToJson() =>
+		new()
+		{
+			["type"] = "simple_pattern_split",
+			["pattern"] = Pattern
+		};
 }

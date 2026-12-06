@@ -41,8 +41,7 @@ public static class PointInTimeSearchRequestBuilder
 		return sb.ToString();
 	}
 
-	private static string EscapeJson(string value) =>
-		value.Replace("\\", "\\\\").Replace("\"", "\\\"");
+	private static string EscapeJson(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
 	private static void AppendSourceFilter(StringBuilder sb, PointInTimeSearchOptions options)
 	{

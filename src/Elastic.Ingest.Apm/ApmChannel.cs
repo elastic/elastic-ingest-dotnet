@@ -22,8 +22,9 @@ namespace Elastic.Ingest.Apm;
 /// </summary>
 public class ApmChannel : TransportChannelBase<ApmChannelOptions, IIntakeObject, EventIntakeResponse, IntakeErrorItem>
 {
-/// <inheritdoc cref="ApmChannel"/>
-	public ApmChannel(ApmChannelOptions options) : base(options) { }
+	/// <inheritdoc cref="ApmChannel"/>
+	public ApmChannel(ApmChannelOptions options) : base(options)
+	{ }
 
 	//retry if APM server returns 429
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}.Retry"/>
@@ -34,8 +35,7 @@ public class ApmChannel : TransportChannelBase<ApmChannelOptions, IIntakeObject,
 
 	//APM does not return the status for all events sent. Therefor we always return an empty set for individual items to retry
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}.Zip"/>
-	protected override List<(IIntakeObject, IntakeErrorItem)> Zip(EventIntakeResponse response, IReadOnlyCollection<IIntakeObject> page) =>
-		_emptyZip;
+	protected override List<(IIntakeObject, IntakeErrorItem)> Zip(EventIntakeResponse response, IReadOnlyCollection<IIntakeObject> page) => _emptyZip;
 
 	private readonly List<(IIntakeObject, IntakeErrorItem)> _emptyZip = new();
 
@@ -47,14 +47,19 @@ public class ApmChannel : TransportChannelBase<ApmChannelOptions, IIntakeObject,
 
 	/// <inheritdoc cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}.ExportAsync"/>
 	protected override Task<EventIntakeResponse> ExportAsync(ITransport transport, ArraySegment<IIntakeObject> page, CancellationToken ctx = default) =>
-		transport.RequestAsync<EventIntakeResponse>(new EndpointPath(HttpMethod.POST, "/intake/v2/events"),
-			PostData.StreamHandler(page,
-				(_, _) =>
-				{
-					/* NOT USED */
-				},
-				async (b, stream, ctx) => { await WriteBufferToStreamAsync(b, stream, ctx).ConfigureAwait(false); })
-			, default, ApmChannelStatics.RequestConfig, ctx);
+		transport.RequestAsync<EventIntakeResponse>(
+			new EndpointPath(HttpMethod.POST, "/intake/v2/events"),
+			PostData.StreamHandler(page, (_, _) =>
+			{
+				/* NOT USED */
+			}, async (b, stream, ctx) =>
+			{
+				await WriteBufferToStreamAsync(b, stream, ctx).ConfigureAwait(false);
+			}),
+			default,
+			ApmChannelStatics.RequestConfig,
+			ctx
+		);
 
 	private async Task WriteStanzaToStreamAsync(Stream stream, CancellationToken ctx)
 	{
@@ -78,8 +83,7 @@ public class ApmChannel : TransportChannelBase<ApmChannelOptions, IIntakeObject,
 				}
 			}
 		};
-		await JsonSerializer.SerializeAsync(stream, metadata, metadata.GetType(), ApmChannelStatics.SerializerOptions, ctx)
-			.ConfigureAwait(false);
+		await JsonSerializer.SerializeAsync(stream, metadata, metadata.GetType(), ApmChannelStatics.SerializerOptions, ctx).ConfigureAwait(false);
 		await stream.WriteAsync(ApmChannelStatics.LineFeed, 0, 1, ctx).ConfigureAwait(false);
 	}
 
@@ -88,17 +92,23 @@ public class ApmChannel : TransportChannelBase<ApmChannelOptions, IIntakeObject,
 		await WriteStanzaToStreamAsync(stream, ctx).ConfigureAwait(false);
 		foreach (var @event in b)
 		{
-			if (@event == null) continue;
+			if (@event == null)
+				continue;
 
 			var type = @event switch
 			{
 				Transaction _ => "transaction",
 				_ => "unknown"
 			};
-			var dictionary = new Dictionary<string, object>() { { type, @event } };
+			var dictionary = new Dictionary<string, object>()
+			{
+				{
+					type,
+					@event
+				}
+			};
 
-			await JsonSerializer.SerializeAsync(stream, dictionary, dictionary.GetType(), ApmChannelStatics.SerializerOptions, ctx)
-				.ConfigureAwait(false);
+			await JsonSerializer.SerializeAsync(stream, dictionary, dictionary.GetType(), ApmChannelStatics.SerializerOptions, ctx).ConfigureAwait(false);
 
 			await stream.WriteAsync(ApmChannelStatics.LineFeed, 0, 1, ctx).ConfigureAwait(false);
 		}

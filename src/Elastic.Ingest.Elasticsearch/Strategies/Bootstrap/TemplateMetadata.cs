@@ -29,11 +29,12 @@ public static class TemplateMetadataHelper
 	/// <summary>
 	/// Fetches the <c>_meta</c> from an existing index template (async).
 	/// </summary>
-	public static async Task<TemplateMetadata> FetchMetaAsync(
-		ITransport transport, string templateName, CancellationToken ctx = default)
+	public static async Task<TemplateMetadata> FetchMetaAsync(ITransport transport, string templateName, CancellationToken ctx = default)
 	{
 		var response = await transport.RequestAsync<StringResponse>(
-			HttpMethod.GET, $"/_index_template/{templateName}?filter_path={FilterPath}", ctx
+			HttpMethod.GET,
+			$"/_index_template/{templateName}?filter_path={FilterPath}",
+			ctx
 		).ConfigureAwait(false);
 
 		if (!response.ApiCallDetails.HasSuccessfulStatusCode || string.IsNullOrEmpty(response.Body))
@@ -47,9 +48,7 @@ public static class TemplateMetadataHelper
 	/// </summary>
 	public static TemplateMetadata FetchMeta(ITransport transport, string templateName)
 	{
-		var response = transport.Request<StringResponse>(
-			HttpMethod.GET, $"/_index_template/{templateName}?filter_path={FilterPath}"
-		);
+		var response = transport.Request<StringResponse>(HttpMethod.GET, $"/_index_template/{templateName}?filter_path={FilterPath}");
 
 		if (!response.ApiCallDetails.HasSuccessfulStatusCode || string.IsNullOrEmpty(response.Body))
 			return TemplateMetadata.Empty;
@@ -98,15 +97,15 @@ public static class TemplateMetadataHelper
 	/// applies — the original hash-only behavior.
 	/// </para>
 	/// </summary>
-	public static bool ShouldSkipBootstrap(
-		TemplateMetadata remote, string localHash, string? localMappingVersion)
+	public static bool ShouldSkipBootstrap(TemplateMetadata remote, string localHash, string? localMappingVersion)
 	{
 		// Version guard: if both sides have a parseable mapping_version and remote is newer, skip
-		if (localMappingVersion != null
-			&& remote.MappingVersion != null
-			&& Version.TryParse(remote.MappingVersion, out var remoteVersion)
-			&& Version.TryParse(localMappingVersion, out var localVersion)
-			&& remoteVersion > localVersion)
+		if (
+			localMappingVersion != null && remote.MappingVersion != null && Version.TryParse(remote.MappingVersion, out var remoteVersion) && Version.TryParse(
+				localMappingVersion,
+				out var localVersion
+			) && remoteVersion > localVersion
+		)
 		{
 			return true;
 		}

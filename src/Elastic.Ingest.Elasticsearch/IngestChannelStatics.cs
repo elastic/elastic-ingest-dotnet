@@ -15,13 +15,15 @@ namespace Elastic.Ingest.Elasticsearch;
 
 internal static class IngestChannelStatics
 {
-	public static readonly byte[] LineFeed = [(byte)'\n'];
+	public static readonly byte[] LineFeed =
+	[
+		(byte)'\n'
+	];
 
 	public static readonly byte[] DocUpdateHeaderStart = "{\"doc_as_upsert\": true, \"doc\": "u8.ToArray();
 	public static readonly byte[] DocUpdateHeaderEnd = " }"u8.ToArray();
 
-	public static readonly byte[] ScriptedHashUpsertStart =
-		"{ \"scripted_upsert\": true, \"upsert\": {}, \"script\": { \"source\": \"if (ctx._source."u8.ToArray();
+	public static readonly byte[] ScriptedHashUpsertStart = "{ \"scripted_upsert\": true, \"upsert\": {}, \"script\": { \"source\": \"if (ctx._source."u8.ToArray();
 
 	public static readonly byte[] ScriptedHashUpsertAfterIfCheck = " == params.hash ) { "u8.ToArray();
 
@@ -30,14 +32,11 @@ internal static class IngestChannelStatics
 	public static readonly byte[] ScriptedHashParamComma = ", "u8.ToArray();
 	public static readonly byte[] ScriptedHashKeySeparator = ": "u8.ToArray();
 
-	public static readonly byte[] ScriptedHashElseBranchStart =
-		" } else { ctx._source = params.doc; ctx._source."u8.ToArray();
+	public static readonly byte[] ScriptedHashElseBranchStart = " } else { ctx._source = params.doc; ctx._source."u8.ToArray();
 
-	public static readonly byte[] ScriptedHashElseBranchEnd =
-		" = params.hash } \", \"params\": { \"hash\": "u8.ToArray();
+	public static readonly byte[] ScriptedHashElseBranchEnd = " = params.hash } \", \"params\": { \"hash\": "u8.ToArray();
 
-	public static readonly byte[] ScriptHashDocAsParameter =
-		", \"doc\":"u8.ToArray();
+	public static readonly byte[] ScriptHashDocAsParameter = ", \"doc\":"u8.ToArray();
 
 	public static readonly byte[] ScriptedHashUpsertEnd = " } } }"u8.ToArray();
 
@@ -52,12 +51,20 @@ internal static class IngestChannelStatics
 	public static string WithItemIdentity(string bulkPathAndQuery, Track track)
 	{
 		var extra = string.Empty;
-		if ((track & Track.Id) != 0 && !bulkPathAndQuery.Contains("items.*._id", System.StringComparison.Ordinal)) extra += ",items.*._id";
-		if ((track & Track.Index) != 0 && !bulkPathAndQuery.Contains("items.*._index", System.StringComparison.Ordinal)) extra += ",items.*._index";
+		if ((track & Track.Id) != 0 && !bulkPathAndQuery.Contains("items.*._id", System.StringComparison.Ordinal))
+			extra += ",items.*._id";
+		if ((track & Track.Index) != 0 && !bulkPathAndQuery.Contains("items.*._index", System.StringComparison.Ordinal))
+			extra += ",items.*._index";
 		return extra.Length == 0 ? bulkPathAndQuery : bulkPathAndQuery.Replace(DefaultBulkFilterPath, DefaultBulkFilterPath + extra);
 	}
 
-	public static readonly HashSet<int> RetryStatusCodes = [502, 503, 504, 429];
+	public static readonly HashSet<int> RetryStatusCodes =
+	[
+		502,
+		503,
+		504,
+		429
+	];
 
 	public static readonly JsonSerializerOptions SerializerOptions = new(IngestSerializationContext.Default.Options)
 	{
@@ -65,6 +72,11 @@ internal static class IngestChannelStatics
 	};
 
 	public static readonly JsonWriterOptions WriterOptions =
-		// SkipValidation as we write ndjson
-		new() { Encoder = SerializerOptions.Encoder, Indented = SerializerOptions.WriteIndented, SkipValidation = true};
+	// SkipValidation as we write ndjson
+	new()
+	{
+		Encoder = SerializerOptions.Encoder,
+		Indented = SerializerOptions.WriteIndented,
+		SkipValidation = true
+	};
 }

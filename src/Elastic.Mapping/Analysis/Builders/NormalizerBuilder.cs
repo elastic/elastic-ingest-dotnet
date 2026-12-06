@@ -67,10 +67,7 @@ public sealed class CustomNormalizerBuilder
 	/// <summary>Implicit conversion finalizes the builder and returns the parent.</summary>
 	public static implicit operator NormalizerBuilder(CustomNormalizerBuilder builder)
 	{
-		builder._parent.SetDefinition(new CustomNormalizerDefinition(
-			builder._filters.ToList(),
-			builder._charFilters.ToList()
-		));
+		builder._parent.SetDefinition(new CustomNormalizerDefinition(builder._filters.ToList(), builder._charFilters.ToList()));
 		return builder._parent;
 	}
 }

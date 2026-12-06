@@ -37,7 +37,8 @@ public sealed class MappingOverrides
 		IReadOnlyDictionary<string, RuntimeFieldDefinition> runtimeFields,
 		IReadOnlyList<DynamicTemplateDefinition> dynamicTemplates,
 		IReadOnlyDictionary<string, FieldContainer>? fieldContainers = null,
-		IReadOnlyList<string>? mergeSources = null)
+		IReadOnlyList<string>? mergeSources = null
+	)
 	{
 		Fields = fields;
 		RuntimeFields = runtimeFields;
@@ -47,11 +48,7 @@ public sealed class MappingOverrides
 	}
 
 	/// <summary>Returns true if any mapping overrides are configured.</summary>
-	public bool HasConfiguration =>
-		Fields.Count > 0 ||
-		RuntimeFields.Count > 0 ||
-		DynamicTemplates.Count > 0 ||
-		MergeSources.Count > 0;
+	public bool HasConfiguration => Fields.Count > 0 || RuntimeFields.Count > 0 || DynamicTemplates.Count > 0 || MergeSources.Count > 0;
 
 	/// <summary>
 	/// Merges these mapping overrides into an existing mappings JSON string.
@@ -146,7 +143,10 @@ public sealed class MappingOverrides
 			}
 		}
 
-		return node.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+		return node.ToJsonString(new JsonSerializerOptions
+		{
+			WriteIndented = false
+		});
 	}
 
 	/// <summary>
@@ -190,7 +190,11 @@ public sealed class MappingOverrides
 		MergeFieldsContainer(targetContainer, sourceContainer);
 	}
 
-	private static readonly HashSet<string> ObjectTypes = ["object", "nested"];
+	private static readonly HashSet<string> ObjectTypes =
+	[
+		"object",
+		"nested"
+	];
 
 	private static void MergeFieldAtPath(JsonObject properties, string path, IFieldDefinition definition, FieldContainer intent)
 	{
@@ -211,12 +215,16 @@ public sealed class MappingOverrides
 					// Silently creating type:object would be wrong and reproduce the bug.
 					throw new InvalidOperationException(
 						$"Cannot add '{parts[parts.Length - 1]}' as a multi-field of '{string.Join(".", parts, 0, parts.Length - 1)}': " +
-						$"the parent field is not defined. " +
-						$"Define the parent field first, or use AddProperty(\"{path}\", ...) if you intended a sub-property.");
+							$"the parent field is not defined. " +
+							$"Define the parent field first, or use AddProperty(\"{path}\", ...) if you intended a sub-property."
+					);
 				}
 
 				// Property intent or intermediate segment: create an object parent.
-				next = new JsonObject { ["type"] = "object" };
+				next = new JsonObject
+				{
+					["type"] = "object"
+				};
 				current[part] = next;
 			}
 
@@ -239,8 +247,8 @@ public sealed class MappingOverrides
 							// Known object/nested — contradiction.
 							throw new InvalidOperationException(
 								$"Cannot add '{parts[parts.Length - 1]}' as a multi-field of '{string.Join(".", parts, 0, parts.Length - 1)}' " +
-								$"(type: {parentType}): object and nested fields use sub-properties. " +
-								$"Use AddProperty(\"{path}\", ...) instead.");
+									$"(type: {parentType}): object and nested fields use sub-properties. " + $"Use AddProperty(\"{path}\", ...) instead."
+							);
 						}
 						else
 						{
@@ -260,8 +268,8 @@ public sealed class MappingOverrides
 							// Known leaf type — contradiction.
 							throw new InvalidOperationException(
 								$"Cannot add '{parts[parts.Length - 1]}' as a sub-property of '{string.Join(".", parts, 0, parts.Length - 1)}' " +
-								$"(type: {parentType}): leaf fields use multi-fields. " +
-								$"Use AddField(\"{path}\", ...) instead.");
+									$"(type: {parentType}): leaf fields use multi-fields. " + $"Use AddField(\"{path}\", ...) instead."
+							);
 						}
 						break;
 
@@ -311,9 +319,5 @@ public sealed class MappingOverrides
 	/// <summary>
 	/// Creates an empty MappingOverrides instance.
 	/// </summary>
-	public static MappingOverrides Empty { get; } = new(
-		new Dictionary<string, IFieldDefinition>(),
-		new Dictionary<string, RuntimeFieldDefinition>(),
-		[]
-	);
+	public static MappingOverrides Empty { get; } = new(new Dictionary<string, IFieldDefinition>(), new Dictionary<string, RuntimeFieldDefinition>(), []);
 }

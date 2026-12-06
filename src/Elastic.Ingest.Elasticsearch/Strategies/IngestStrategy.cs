@@ -12,8 +12,7 @@ namespace Elastic.Ingest.Elasticsearch.Strategies;
 /// Default implementation of <see cref="IIngestStrategy{TEvent}"/> that bundles all sub-strategies.
 /// Use <see cref="IngestStrategies"/> factory methods to create common configurations.
 /// </summary>
-public class IngestStrategy<TEvent> : IIngestStrategy<TEvent>
-	where TEvent : class
+public class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : class
 {
 	/// <summary>
 	/// Creates a composed ingest strategy from individual sub-strategies and a type context.
@@ -24,7 +23,8 @@ public class IngestStrategy<TEvent> : IIngestStrategy<TEvent>
 		IDocumentIngestStrategy<TEvent> documentIngest,
 		IIndexProvisioningStrategy provisioning,
 		IAliasStrategy alias,
-		IRolloverStrategy? rollover = null)
+		IRolloverStrategy? rollover = null
+	)
 	{
 		Bootstrap = bootstrap ?? throw new ArgumentNullException(nameof(bootstrap));
 		DocumentIngest = documentIngest ?? throw new ArgumentNullException(nameof(documentIngest));
@@ -52,7 +52,8 @@ public class IngestStrategy<TEvent> : IIngestStrategy<TEvent>
 		Func<string>? getMappingsJson = null,
 		Func<string>? getMappingSettings = null,
 		string? dataStreamType = null,
-		IRolloverStrategy? rollover = null)
+		IRolloverStrategy? rollover = null
+	)
 	{
 		TemplateName = templateName ?? throw new ArgumentNullException(nameof(templateName));
 		TemplateWildcard = templateWildcard ?? throw new ArgumentNullException(nameof(templateWildcard));
@@ -125,8 +126,7 @@ public class IngestStrategy<TEvent> : IIngestStrategy<TEvent>
 				return $$"""{ "analysis": {{analysisJson}} }""";
 
 			var lastBrace = baseJson.LastIndexOf('}');
-			return baseJson.Substring(0, lastBrace).TrimEnd()
-				+ $$""", "analysis": {{analysisJson}} }""";
+			return baseJson.Substring(0, lastBrace).TrimEnd() + $$""", "analysis": {{analysisJson}} }""";
 		};
 	}
 

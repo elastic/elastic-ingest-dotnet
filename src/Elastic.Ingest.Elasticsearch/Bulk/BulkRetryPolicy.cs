@@ -14,10 +14,16 @@ namespace Elastic.Ingest.Elasticsearch.Bulk;
 public sealed record BulkRetryPolicy
 {
 	/// <summary>Exactly one request, no retries. Callers own retry and backoff.</summary>
-	public static BulkRetryPolicy None { get; } = new() { MaxRetries = 0 };
+	public static BulkRetryPolicy None { get; } = new()
+	{
+		MaxRetries = 0
+	};
 
 	/// <summary>Three retries of items that failed with 429, 502, 503 or 504, backing off two seconds.</summary>
-	public static BulkRetryPolicy Default { get; } = new() { MaxRetries = 3 };
+	public static BulkRetryPolicy Default { get; } = new()
+	{
+		MaxRetries = 3
+	};
 
 	/// <summary>The maximum number of times failed items are re-sent.</summary>
 	public int MaxRetries { get; init; }

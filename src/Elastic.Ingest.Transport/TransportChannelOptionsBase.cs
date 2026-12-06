@@ -10,8 +10,7 @@ namespace Elastic.Ingest.Transport;
 /// <summary>
 /// Provides channel options to <see cref="TransportChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}"/> implementation.
 /// </summary>
-public abstract class TransportChannelOptionsBase<TEvent, TResponse, TResponseItem>
-	: ResponseItemsChannelOptionsBase<TEvent, TResponse, TResponseItem>
+public abstract class TransportChannelOptionsBase<TEvent, TResponse, TResponseItem> : ResponseItemsChannelOptionsBase<TEvent, TResponse, TResponseItem>
 {
 	/// <inheritdoc cref="TransportChannelOptionsBase{TEvent,TResponse,TResponseItem}"/>
 	protected TransportChannelOptionsBase(ITransport transport) => Transport = transport;

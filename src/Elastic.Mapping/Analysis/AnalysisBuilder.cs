@@ -79,8 +79,7 @@ public sealed class AnalysisBuilder
 	/// </summary>
 	/// <param name="resolver">The generated static mapping resolver for <typeparamref name="TOther"/>
 	/// (e.g. <c>SomeContext.SomeOtherDocument</c>).</param>
-	public AnalysisBuilder Merge<TOther>(IStaticMappingResolver<TOther> resolver)
-		where TOther : class
+	public AnalysisBuilder Merge<TOther>(IStaticMappingResolver<TOther> resolver) where TOther : class
 	{
 		var other = new AnalysisBuilder();
 		resolver.Context.ConfigureAnalysis?.Invoke(other);
@@ -137,10 +136,7 @@ public sealed class AnalysisBuilder
 
 	/// <summary>Returns true if any analysis components have been configured.</summary>
 	public bool HasConfiguration =>
-		_analyzers.Count > 0 ||
-		_tokenizers.Count > 0 ||
-		_tokenFilters.Count > 0 ||
-		_normalizers.Count > 0 ||
-		_charFilters.Count > 0 ||
-		_mergeSources.Any(s => s.HasConfiguration);
+		_analyzers.Count > 0 || _tokenizers.Count > 0 || _tokenFilters.Count > 0 || _normalizers.Count > 0 || _charFilters.Count > 0 || _mergeSources.Any(
+			s => s.HasConfiguration
+		);
 }

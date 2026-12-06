@@ -22,7 +22,12 @@ public abstract class MappingsBuilderBase<TSelf> where TSelf : MappingsBuilderBa
 
 	private TSelf AddFieldCore(string path, Func<FieldBuilder, FieldBuilder> configure, FieldContainer container)
 	{
-		_fieldActions.Add((path, fb => { _ = configure(fb); }, container));
+		_fieldActions.Add(
+			(path, fb =>
+			{
+				_ = configure(fb);
+			}, container)
+		);
 		return (TSelf)this;
 	}
 
@@ -30,8 +35,7 @@ public abstract class MappingsBuilderBase<TSelf> where TSelf : MappingsBuilderBa
 	/// Adds a field definition at the specified path.
 	/// Called by generated property methods.
 	/// </summary>
-	protected TSelf AddPropertyField(string path, Func<FieldBuilder, FieldBuilder> configure) =>
-		AddFieldCore(path, configure, FieldContainer.Auto);
+	protected TSelf AddPropertyField(string path, Func<FieldBuilder, FieldBuilder> configure) => AddFieldCore(path, configure, FieldContainer.Auto);
 
 	/// <summary>
 	/// Adds a field action directly at the specified path.
@@ -71,8 +75,7 @@ public abstract class MappingsBuilderBase<TSelf> where TSelf : MappingsBuilderBa
 	/// Throws at build if the parent is an object or nested type; use <see cref="AddProperty"/> instead.
 	/// For single-segment paths the field is placed directly in the root <c>properties</c>.
 	/// </summary>
-	public TSelf AddField(string name, Func<FieldBuilder, FieldBuilder> configure) =>
-		AddFieldCore(name, configure, FieldContainer.Field);
+	public TSelf AddField(string name, Func<FieldBuilder, FieldBuilder> configure) => AddFieldCore(name, configure, FieldContainer.Field);
 
 	/// <summary>
 	/// Adds a sub-property under the parent field's <c>"properties"</c> container.
@@ -82,8 +85,7 @@ public abstract class MappingsBuilderBase<TSelf> where TSelf : MappingsBuilderBa
 	/// Creates a new <c>type: object</c> parent when no parent is defined yet.
 	/// For single-segment paths the field is placed directly in the root <c>properties</c>.
 	/// </summary>
-	public TSelf AddProperty(string name, Func<FieldBuilder, FieldBuilder> configure) =>
-		AddFieldCore(name, configure, FieldContainer.Property);
+	public TSelf AddProperty(string name, Func<FieldBuilder, FieldBuilder> configure) => AddFieldCore(name, configure, FieldContainer.Property);
 
 	/// <summary>
 	/// Adds a runtime field definition.
@@ -110,11 +112,7 @@ public abstract class MappingsBuilderBase<TSelf> where TSelf : MappingsBuilderBa
 	/// <summary>
 	/// Returns true if any mapping configurations have been added.
 	/// </summary>
-	public bool HasConfiguration =>
-		_fieldActions.Count > 0 ||
-		_runtimeFields.Count > 0 ||
-		_dynamicTemplates.Count > 0 ||
-		_mergeSources.Count > 0;
+	public bool HasConfiguration => _fieldActions.Count > 0 || _runtimeFields.Count > 0 || _dynamicTemplates.Count > 0 || _mergeSources.Count > 0;
 
 	/// <summary>
 	/// Builds the mapping overrides from all configured fields, runtime fields, and dynamic templates.
@@ -140,6 +138,16 @@ public abstract class MappingsBuilderBase<TSelf> where TSelf : MappingsBuilderBa
 		foreach (var (name, def) in _runtimeFields)
 			runtimeFields[name] = def;
 
-		return new(fields, runtimeFields, [.. _dynamicTemplates], containers, [.. _mergeSources]);
+		return new(
+			fields,
+			runtimeFields,
+			[
+				.. _dynamicTemplates
+			],
+			containers,
+			[
+				.. _mergeSources
+			]
+		);
 	}
 }

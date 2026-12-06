@@ -61,15 +61,24 @@ public class DataStreamTemplateStep : IndexTemplateStep
 	/// </summary>
 	protected static List<string> GetInferredComponentTemplates(BootstrapContext context)
 	{
-		var components = new List<string> { "data-streams-mappings" };
+		var components = new List<string>
+		{
+			"data-streams-mappings"
+		};
 
 		if (context.DataStreamType != null)
 		{
 			var type = context.DataStreamType.ToLowerInvariant();
 			if (type == "logs")
-				components.AddRange(["logs-settings", "logs-mappings"]);
+				components.AddRange([
+					"logs-settings",
+					"logs-mappings"
+				]);
 			else if (type == "metrics")
-				components.AddRange(["metrics-settings", "metrics-mappings"]);
+				components.AddRange([
+					"metrics-settings",
+					"metrics-mappings"
+				]);
 		}
 
 		return components;

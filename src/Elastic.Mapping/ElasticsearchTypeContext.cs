@@ -89,11 +89,8 @@ public record ElasticsearchTypeContext(
 	/// </summary>
 	public string ResolveIndexName(DateTimeOffset timestamp)
 	{
-		var wt = IndexStrategy?.WriteTarget
-			?? throw new InvalidOperationException("No write target configured");
-		return (IndexStrategy?.DatePattern is { } pattern
-			? $"{wt}-{timestamp.ToString(pattern, CultureInfo.InvariantCulture)}"
-			: wt).ToLowerInvariant();
+		var wt = IndexStrategy?.WriteTarget ?? throw new InvalidOperationException("No write target configured");
+		return (IndexStrategy?.DatePattern is { } pattern ? $"{wt}-{timestamp.ToString(pattern, CultureInfo.InvariantCulture)}" : wt).ToLowerInvariant();
 	}
 
 	/// <summary>
@@ -107,13 +104,10 @@ public record ElasticsearchTypeContext(
 	/// </summary>
 	public string ResolveIndexFormat(DateTimeOffset? batchTimestamp = null)
 	{
-		var wt = (IndexStrategy?.WriteTarget
-			?? throw new InvalidOperationException("No write target configured")).ToLowerInvariant();
+		var wt = (IndexStrategy?.WriteTarget ?? throw new InvalidOperationException("No write target configured")).ToLowerInvariant();
 		if (IndexStrategy?.DatePattern is { } pattern)
 		{
-			return batchTimestamp is { } ts
-				? $"{wt}-{ts.ToString(pattern, CultureInfo.InvariantCulture)}"
-				: $"{wt}-{{0:{pattern}}}";
+			return batchTimestamp is { } ts ? $"{wt}-{ts.ToString(pattern, CultureInfo.InvariantCulture)}" : $"{wt}-{{0:{pattern}}}";
 		}
 		return wt;
 	}
@@ -127,8 +121,7 @@ public record ElasticsearchTypeContext(
 	/// </summary>
 	public string ResolveWriteAlias()
 	{
-		var wt = (IndexStrategy?.WriteTarget
-			?? throw new InvalidOperationException("No write target configured")).ToLowerInvariant();
+		var wt = (IndexStrategy?.WriteTarget ?? throw new InvalidOperationException("No write target configured")).ToLowerInvariant();
 		return IndexStrategy?.DatePattern != null ? $"{wt}-latest" : wt;
 	}
 
@@ -150,21 +143,15 @@ public record ElasticsearchTypeContext(
 	/// Data streams: <c>"{type}-{dataset}-*"</c>.
 	/// </para>
 	/// </summary>
-	public string ResolveSearchPattern()
-	{
-		return (EntityTarget switch
+	public string ResolveSearchPattern() =>
+		(EntityTarget switch
 		{
-			EntityTarget.DataStream or EntityTarget.WiredStream
-				when IndexStrategy?.Type != null && IndexStrategy?.Dataset != null =>
+			EntityTarget.DataStream or EntityTarget.WiredStream when IndexStrategy?.Type != null && IndexStrategy?.Dataset != null =>
 				$"{IndexStrategy.Type}-{IndexStrategy.Dataset}-*",
-			EntityTarget.Index when IndexStrategy is { WriteTarget: { } wt, DatePattern: not null } =>
-				$"{wt}-*",
-			EntityTarget.Index when IndexStrategy?.WriteTarget != null =>
-				$"{IndexStrategy.WriteTarget}*",
-			_ => MappedType?.Name.ToLowerInvariant() + "-*"
-				?? throw new InvalidOperationException("Cannot resolve search pattern from context.")
+			EntityTarget.Index when IndexStrategy is { WriteTarget: { } wt, DatePattern: not null } => $"{wt}-*",
+			EntityTarget.Index when IndexStrategy?.WriteTarget != null => $"{IndexStrategy.WriteTarget}*",
+			_ => MappedType?.Name.ToLowerInvariant() + "-*" ?? throw new InvalidOperationException("Cannot resolve search pattern from context.")
 		}).ToLowerInvariant();
-	}
 
 	/// <summary>
 	/// Resolves the format string for alias operations.
@@ -176,8 +163,7 @@ public record ElasticsearchTypeContext(
 	/// </summary>
 	public string ResolveAliasFormat()
 	{
-		var wt = (IndexStrategy?.WriteTarget
-			?? throw new InvalidOperationException("No write target configured")).ToLowerInvariant();
+		var wt = (IndexStrategy?.WriteTarget ?? throw new InvalidOperationException("No write target configured")).ToLowerInvariant();
 		return IndexStrategy?.DatePattern != null ? $"{wt}-{{0}}" : wt;
 	}
 
@@ -199,8 +185,7 @@ public record ElasticsearchTypeContext(
 			return $"{IndexStrategy.Type}-{IndexStrategy.Dataset}-{ns}".ToLowerInvariant();
 		}
 
-		throw new InvalidOperationException(
-			"DataStream targets require either DataStreamName or Type+Dataset on IndexStrategy.");
+		throw new InvalidOperationException("DataStream targets require either DataStreamName or Type+Dataset on IndexStrategy.");
 	}
 
 	/// <summary>
@@ -209,20 +194,16 @@ public record ElasticsearchTypeContext(
 	public string ResolveTemplateName() =>
 		(EntityTarget switch
 		{
-			EntityTarget.DataStream or EntityTarget.WiredStream
-				when IndexStrategy?.Type != null && IndexStrategy?.Dataset != null =>
+			EntityTarget.DataStream or EntityTarget.WiredStream when IndexStrategy?.Type != null && IndexStrategy?.Dataset != null =>
 				$"{IndexStrategy.Type}-{IndexStrategy.Dataset}",
-			EntityTarget.Index when IndexStrategy?.WriteTarget != null =>
-				$"{IndexStrategy.WriteTarget}-template",
-			_ => MappedType?.Name.ToLowerInvariant() + "-template"
-				?? throw new InvalidOperationException("Cannot resolve template name from context.")
+			EntityTarget.Index when IndexStrategy?.WriteTarget != null => $"{IndexStrategy.WriteTarget}-template",
+			_ => MappedType?.Name.ToLowerInvariant() + "-template" ?? throw new InvalidOperationException("Cannot resolve template name from context.")
 		}).ToLowerInvariant();
 
 	/// <summary>
 	/// Resolves the wired stream bulk URL path prefix (<c>logs</c>, <c>logs.ecs</c>, or <c>logs.otel</c>).
 	/// </summary>
-	public string ResolveWiredStreamBulkPathPrefix() =>
-		WiredStreamIngestEndpoint.ToBulkPathPrefix();
+	public string ResolveWiredStreamBulkPathPrefix() => WiredStreamIngestEndpoint.ToBulkPathPrefix();
 
 	// ── With* methods ────────────────────────────────────────────────────
 
@@ -232,22 +213,26 @@ public record ElasticsearchTypeContext(
 	public ElasticsearchTypeContext WithNamespace(string ns) =>
 		this with
 		{
-			IndexStrategy = IndexStrategy == null ? null : new IndexStrategy
-			{
-				DataStreamName = (IndexStrategy.Type != null && IndexStrategy.Dataset != null
-					? $"{IndexStrategy.Type}-{IndexStrategy.Dataset}-{ns}"
-					: IndexStrategy.DataStreamName)?.ToLowerInvariant(),
-				Type = IndexStrategy.Type?.ToLowerInvariant(),
-				Dataset = IndexStrategy.Dataset?.ToLowerInvariant(),
-				Namespace = ns.ToLowerInvariant(),
-				WriteTarget = IndexStrategy.WriteTarget?.ToLowerInvariant(),
-				DatePattern = IndexStrategy.DatePattern,
-			},
-			SearchStrategy = SearchStrategy == null ? null : new SearchStrategy
-			{
-				Pattern = SearchStrategy.Pattern?.ToLowerInvariant(),
-				ReadAlias = SearchStrategy.ReadAlias?.ToLowerInvariant(),
-			}
+			IndexStrategy = IndexStrategy == null
+				? null
+				: new IndexStrategy
+				{
+					DataStreamName = (IndexStrategy.Type != null && IndexStrategy.Dataset != null
+						? $"{IndexStrategy.Type}-{IndexStrategy.Dataset}-{ns}"
+						: IndexStrategy.DataStreamName)?.ToLowerInvariant(),
+					Type = IndexStrategy.Type?.ToLowerInvariant(),
+					Dataset = IndexStrategy.Dataset?.ToLowerInvariant(),
+					Namespace = ns.ToLowerInvariant(),
+					WriteTarget = IndexStrategy.WriteTarget?.ToLowerInvariant(),
+					DatePattern = IndexStrategy.DatePattern,
+				},
+			SearchStrategy = SearchStrategy == null
+				? null
+				: new SearchStrategy
+				{
+					Pattern = SearchStrategy.Pattern?.ToLowerInvariant(),
+					ReadAlias = SearchStrategy.ReadAlias?.ToLowerInvariant(),
+				}
 		};
 
 	/// <summary>
@@ -257,15 +242,17 @@ public record ElasticsearchTypeContext(
 	public ElasticsearchTypeContext WithIndexName(string writeTarget) =>
 		this with
 		{
-			IndexStrategy = IndexStrategy == null ? null : new IndexStrategy
-			{
-				WriteTarget = writeTarget.ToLowerInvariant(),
-				DatePattern = IndexStrategy.DatePattern,
-				DataStreamName = IndexStrategy.DataStreamName?.ToLowerInvariant(),
-				Type = IndexStrategy.Type?.ToLowerInvariant(),
-				Dataset = IndexStrategy.Dataset?.ToLowerInvariant(),
-				Namespace = IndexStrategy.Namespace?.ToLowerInvariant(),
-			},
+			IndexStrategy = IndexStrategy == null
+				? null
+				: new IndexStrategy
+				{
+					WriteTarget = writeTarget.ToLowerInvariant(),
+					DatePattern = IndexStrategy.DatePattern,
+					DataStreamName = IndexStrategy.DataStreamName?.ToLowerInvariant(),
+					Type = IndexStrategy.Type?.ToLowerInvariant(),
+					Dataset = IndexStrategy.Dataset?.ToLowerInvariant(),
+					Namespace = IndexStrategy.Namespace?.ToLowerInvariant(),
+				},
 			SearchStrategy = new SearchStrategy
 			{
 				ReadAlias = SearchStrategy?.ReadAlias?.ToLowerInvariant(),
@@ -276,8 +263,7 @@ public record ElasticsearchTypeContext(
 	/// <summary>
 	/// Returns a copy of this context with the namespace resolved from environment variables.
 	/// </summary>
-	public ElasticsearchTypeContext WithEnvironmentNamespace() =>
-		WithNamespace(ResolveDefaultNamespace());
+	public ElasticsearchTypeContext WithEnvironmentNamespace() => WithNamespace(ResolveDefaultNamespace());
 
 	// ── Static helpers ───────────────────────────────────────────────────
 
@@ -294,10 +280,9 @@ public record ElasticsearchTypeContext(
 	/// falling back to <see cref="DefaultNamespaceFallback"/>.
 	/// </summary>
 	public static string ResolveDefaultNamespace() =>
-		Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
-		?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
-		?? Environment.GetEnvironmentVariable("ENVIRONMENT")
-		?? DefaultNamespaceFallback;
+		Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? Environment.GetEnvironmentVariable(
+			"ASPNETCORE_ENVIRONMENT"
+		) ?? Environment.GetEnvironmentVariable("ENVIRONMENT") ?? DefaultNamespaceFallback;
 
 	// ── Hash computation ────────────────────────────────────────────────
 
@@ -331,7 +316,8 @@ public record ElasticsearchTypeContext(
 	public static string BuildFullSettingsJson(
 		string baseSettingsJson,
 		Func<AnalysisBuilder, AnalysisBuilder>? configureAnalysis,
-		IReadOnlyDictionary<string, string>? indexSettings)
+		IReadOnlyDictionary<string, string>? indexSettings
+	)
 	{
 		var settings = baseSettingsJson;
 
@@ -349,7 +335,10 @@ public record ElasticsearchTypeContext(
 			var obj = node.AsObject();
 			foreach (var kv in indexSettings.OrderBy(x => x.Key))
 				obj[kv.Key] = kv.Value;
-			settings = node.ToJsonString(new JsonSerializerOptions { WriteIndented = false });
+			settings = node.ToJsonString(new JsonSerializerOptions
+			{
+				WriteIndented = false
+			});
 		}
 
 		return settings;

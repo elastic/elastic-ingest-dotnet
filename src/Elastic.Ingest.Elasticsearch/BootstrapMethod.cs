@@ -22,4 +22,3 @@ public enum BootstrapMethod
 	/// </summary>
 	Failure
 }
-

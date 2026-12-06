@@ -65,8 +65,7 @@ public class OrchestratorContext<TEvent> : ISyncOrchestratorContext where TEvent
 /// has changed, a new backing index is created and all data is reindexed from primary.
 /// Multiplex (write to both) is only used when creating entirely new backing indices.
 /// </summary>
-public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent>
-	where TEvent : class
+public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEvent : class
 {
 	private readonly ITransport _transport;
 	private readonly ElasticsearchTypeContext _primaryTypeContext;
@@ -95,10 +94,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent>
 	/// with fully configured <see cref="IndexStrategy"/> and <see cref="SearchStrategy"/>.
 	/// Batch tracking field names and setter delegates are resolved from the primary resolver.
 	/// </summary>
-	public IncrementalSyncOrchestrator(
-		ITransport transport,
-		IStaticMappingResolver<TEvent> primary,
-		IStaticMappingResolver<TEvent> secondary)
+	public IncrementalSyncOrchestrator(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary)
 	{
 		_transport = transport;
 		_setBatchIndexDate = primary.SetBatchIndexDate;
@@ -107,26 +103,37 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent>
 		BatchIndexDateField = primary.BatchIndexDateFieldName ?? "batch_index_date";
 		LastUpdatedField = primary.LastUpdatedFieldName ?? "last_updated";
 
-		_primaryTypeContext = primary.Context with { IndexPatternUseBatchDate = true };
-		_secondaryTypeContext = secondary.Context with { IndexPatternUseBatchDate = true };
+		_primaryTypeContext = primary.Context with
+		{
+			IndexPatternUseBatchDate = true
+		};
+		_secondaryTypeContext = secondary.Context with
+		{
+			IndexPatternUseBatchDate = true
+		};
 	}
 
 	/// <summary>
 	/// Creates the orchestrator from two raw <see cref="ElasticsearchTypeContext"/> instances.
 	/// Batch tracking delegates and field names are read from the primary context.
 	/// </summary>
-	public IncrementalSyncOrchestrator(
-		ITransport transport,
-		ElasticsearchTypeContext primary,
-		ElasticsearchTypeContext secondary)
+	public IncrementalSyncOrchestrator(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary)
 	{
 		_transport = transport;
-		_primaryTypeContext = primary with { IndexPatternUseBatchDate = true };
-		_secondaryTypeContext = secondary with { IndexPatternUseBatchDate = true };
+		_primaryTypeContext = primary with
+		{
+			IndexPatternUseBatchDate = true
+		};
+		_secondaryTypeContext = secondary with
+		{
+			IndexPatternUseBatchDate = true
+		};
 		_setBatchIndexDate = primary.SetBatchIndexDate;
 		_setLastUpdated = primary.SetLastUpdated;
-		if (primary.BatchIndexDateFieldName != null) BatchIndexDateField = primary.BatchIndexDateFieldName;
-		if (primary.LastUpdatedFieldName != null) LastUpdatedField = primary.LastUpdatedFieldName;
+		if (primary.BatchIndexDateFieldName != null)
+			BatchIndexDateField = primary.BatchIndexDateFieldName;
+		if (primary.LastUpdatedFieldName != null)
+			LastUpdatedField = primary.LastUpdatedFieldName;
 	}
 
 	/// <summary> The field name used for last-updated range queries. </summary>
@@ -191,8 +198,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent>
 	/// <summary>
 	/// Adds a task that runs before channel bootstrap (e.g., creating synonym sets or query rules).
 	/// </summary>
-	public ISyncOrchestrator<TEvent> AddPreBootstrapTask(
-		Func<ITransport, CancellationToken, Task> task)
+	public ISyncOrchestrator<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
 	{
 		_preBootstrapTasks.Add(task);
 		return this;
@@ -205,7 +211,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent>
 	/// hash changed, a new backing index is created and all data is reindexed from primary.
 	/// Multiplex (write to both) is only used when creating entirely new backing indices.
 	/// </summary>
-		public async Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
+	public async Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
 	{
 		_lifecycle.BeginStart();
 		try
@@ -226,7 +232,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent>
 		}
 	}
 
-private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod method, CancellationToken ctx = default)
+	private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod method, CancellationToken ctx = default)
 	{
 		// 1. Run pre-bootstrap tasks
 		foreach (var task in _preBootstrapTasks)
@@ -238,16 +244,17 @@ private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod meth
 		_primaryWriteAlias = ResolvePrimaryWriteAlias();
 		var reusePrimary = await TryResolveReusableIndexAsync(_primaryTypeContext, _primaryWriteAlias, ctx).ConfigureAwait(false);
 
-		var primaryOpts = new IngestChannelOptions<TEvent>(
-			_transport, _primaryTypeContext, _batchTimestamp, indexNameOverride: reusePrimary);
+		var primaryOpts = new IngestChannelOptions<TEvent>(_transport, _primaryTypeContext, _batchTimestamp, indexNameOverride: reusePrimary);
 		ConfigurePrimary?.Invoke(primaryOpts);
 		_primaryChannel = new IngestChannel<TEvent>(primaryOpts);
 
-		if (_primaryTypeContext.GetContentHash != null
-		    && _primaryChannel.Options.Strategy.DocumentIngest is TypeContextIndexIngestStrategy<TEvent> primaryStrategy)
+		if (
+			_primaryTypeContext.GetContentHash != null &&
+			_primaryChannel.Options.Strategy.DocumentIngest is TypeContextIndexIngestStrategy<TEvent> primaryStrategy
+		)
 		{
-			primaryStrategy.HashInfoFactory = (_, fieldName, combinedHash) =>
-				CreateHashMatchUpdate(fieldName, combinedHash, BatchIndexDateField, _batchTimestamp, ForceReindex);
+			primaryStrategy.HashInfoFactory =
+				(_, fieldName, combinedHash) => CreateHashMatchUpdate(fieldName, combinedHash, BatchIndexDateField, _batchTimestamp, ForceReindex);
 		}
 
 		var primaryMeta = await _primaryChannel.GetIndexTemplateMetaAsync(ctx).ConfigureAwait(false);
@@ -280,11 +287,13 @@ private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod meth
 		var secondaryExists = head.ApiCallDetails.HttpStatusCode == 200;
 
 		// 4. Detect index reuse for secondary (same logic as primary).
-		var secondaryTc = _secondaryTypeContext with { GetContentHash = null };
+		var secondaryTc = _secondaryTypeContext with
+		{
+			GetContentHash = null
+		};
 		var reuseSecondary = await TryResolveReusableIndexAsync(_secondaryTypeContext, _secondaryWriteAlias, ctx).ConfigureAwait(false);
 
-		var secondaryOpts = new IngestChannelOptions<TEvent>(
-			_transport, secondaryTc, _batchTimestamp, indexNameOverride: reuseSecondary);
+		var secondaryOpts = new IngestChannelOptions<TEvent>(_transport, secondaryTc, _batchTimestamp, indexNameOverride: reuseSecondary);
 		ConfigureSecondary?.Invoke(secondaryOpts);
 		_secondaryChannel = new IngestChannel<TEvent>(secondaryOpts);
 
@@ -434,12 +443,22 @@ private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod meth
 			// 3. Reindex updates: last_updated > reindexCutoff (max batch_index_date from secondary).
 			//    Strict "gt" because docs whose last_updated equals the cutoff were already
 			//    reindexed in the previous batch — re-reindexing them would wipe AI-enriched fields.
-			await ReindexAsync("reindex-updates", _primaryWriteAlias!, secondaryTarget!,
-				BuildRangeQuery(LastUpdatedField, "gt", _reindexCutoff), ctx).ConfigureAwait(false);
+			await ReindexAsync(
+				"reindex-updates",
+				_primaryWriteAlias!,
+				secondaryTarget!,
+				BuildRangeQuery(LastUpdatedField, "gt", _reindexCutoff),
+				ctx
+			).ConfigureAwait(false);
 
 			// 4. Reindex deletions: batch_index_date < batchTimestamp → delete script
-			await ReindexWithDeleteScriptAsync("reindex-deletes", _primaryWriteAlias!, secondaryTarget!,
-				BuildRangeQuery(BatchIndexDateField, "lt"), ctx).ConfigureAwait(false);
+			await ReindexWithDeleteScriptAsync(
+				"reindex-deletes",
+				_primaryWriteAlias!,
+				secondaryTarget!,
+				BuildRangeQuery(BatchIndexDateField, "lt"),
+				ctx
+			).ConfigureAwait(false);
 
 			// 5. Delete old from primary
 			await DeleteOldDocumentsAsync("primary-cleanup", _primaryWriteAlias!, ctx).ConfigureAwait(false);
@@ -504,7 +523,12 @@ private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod meth
 	/// batch index date; with <paramref name="forceReindex"/> the stored document is replaced by the incoming one.
 	/// </summary>
 	internal static HashedBulkUpdate CreateHashMatchUpdate(
-		string hashField, string combinedHash, string batchIndexDateField, DateTimeOffset batchTimestamp, bool forceReindex)
+		string hashField,
+		string combinedHash,
+		string batchIndexDateField,
+		DateTimeOffset batchTimestamp,
+		bool forceReindex
+	)
 	{
 		var matchScript = forceReindex
 			? $"ctx._source = params.doc; ctx._source.{hashField} = params.hash"
@@ -513,7 +537,11 @@ private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod meth
 			hashField,
 			combinedHash,
 			matchScript,
-			new Dictionary<string, string> { [batchIndexDateField] = batchTimestamp.ToString("o") });
+			new Dictionary<string, string>
+			{
+				[batchIndexDateField] = batchTimestamp.ToString("o")
+			}
+		);
 	}
 
 	private void StampDocument(TEvent item)
@@ -531,8 +559,7 @@ private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod meth
 		return primary && secondary;
 	}
 
-	private OrchestratorContext<TEvent> BuildContext(
-		IndexRolloverInfo primaryRollover, IndexRolloverInfo secondaryRollover) =>
+	private OrchestratorContext<TEvent> BuildContext(IndexRolloverInfo primaryRollover, IndexRolloverInfo secondaryRollover) =>
 		new()
 		{
 			Strategy = _strategy,
@@ -545,31 +572,36 @@ private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod meth
 			SecondaryRollover = secondaryRollover,
 		};
 
-	private string ResolvePrimaryWriteAlias() =>
-		_primaryTypeContext.ResolveWriteAlias();
+	private string ResolvePrimaryWriteAlias() => _primaryTypeContext.ResolveWriteAlias();
 
-	private string ResolveSecondaryWriteAlias() =>
-		_secondaryTypeContext.ResolveWriteAlias();
+	private string ResolveSecondaryWriteAlias() => _secondaryTypeContext.ResolveWriteAlias();
 
 	private async Task<DateTimeOffset> QueryMaxBatchDateAsync(string index, CancellationToken ctx)
 	{
-		var body = $$"""
+		var body =
+			$$"""
 		{
 			"size": 0,
 			"aggs": { "max_batch": { "max": { "field": "{{BatchIndexDateField}}" } } }
 		}
 		""";
 		var response = await _transport.RequestAsync<StringResponse>(
-			HttpMethod.POST, $"{index}/_search", PostData.String(body), cancellationToken: ctx
+			HttpMethod.POST,
+			$"{index}/_search",
+			PostData.String(body),
+			cancellationToken: ctx
 		).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
 			return DateTimeOffset.MinValue;
 
 		using var doc = JsonDocument.Parse(response.Body);
-		if (doc.RootElement.TryGetProperty("aggregations", out var aggs)
-		    && aggs.TryGetProperty("max_batch", out var maxBatch)
-		    && maxBatch.TryGetProperty("value_as_string", out var valueStr))
+		if (
+			doc.RootElement.TryGetProperty("aggregations", out var aggs) && aggs.TryGetProperty("max_batch", out var maxBatch) && maxBatch.TryGetProperty(
+				"value_as_string",
+				out var valueStr
+			)
+		)
 		{
 			if (DateTimeOffset.TryParse(valueStr.GetString(), out var parsed))
 				return parsed;
@@ -580,16 +612,16 @@ private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod meth
 
 	private async Task<string?> ResolveExistingIndexAsync(string alias, CancellationToken ctx)
 	{
-		var rq = new RequestConfiguration { Accept = "text/plain" };
-		var response = await _transport.RequestAsync<StringResponse>(
-			HttpMethod.GET, $"_cat/aliases/{alias}?h=index", null, rq, ctx
-		).ConfigureAwait(false);
+		var rq = new RequestConfiguration
+		{
+			Accept = "text/plain"
+		};
+		var response = await _transport.RequestAsync<StringResponse>(HttpMethod.GET, $"_cat/aliases/{alias}?h=index", null, rq, ctx).ConfigureAwait(false);
 		var index = response.Body?.Trim(Environment.NewLine.ToCharArray());
 		return string.IsNullOrEmpty(index) ? null : index;
 	}
 
-	private async Task<string?> TryResolveReusableIndexAsync(
-		ElasticsearchTypeContext tc, string writeAlias, CancellationToken ctx)
+	private async Task<string?> TryResolveReusableIndexAsync(ElasticsearchTypeContext tc, string writeAlias, CancellationToken ctx)
 	{
 		if (tc.IndexStrategy?.DatePattern == null)
 			return null;
@@ -609,31 +641,38 @@ private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod meth
 
 	private async Task ReindexAsync(string label, string source, string dest, string query, CancellationToken ctx)
 	{
-		var reindex = new ServerReindex(_transport, new ServerReindexOptions
-		{
-			Source = source,
-			Destination = dest,
-			Query = query,
-		});
+		var reindex = new ServerReindex(
+			_transport,
+			new ServerReindexOptions
+			{
+				Source = source,
+				Destination = dest,
+				Query = query,
+			}
+		);
 		await foreach (var progress in reindex.MonitorAsync(ctx).ConfigureAwait(false))
 			OnReindexProgress?.Invoke(label, progress);
 	}
 
 	private async Task ReindexWithDeleteScriptAsync(string label, string source, string dest, string query, CancellationToken ctx)
 	{
-		var body = $$"""
+		var body =
+			$$"""
 		{
 			"source": { "index": "{{source}}", "query": {{query}} },
 			"dest": { "index": "{{dest}}", "op_type": "index" },
 			"script": { "source": "ctx.op = 'delete'", "lang": "painless" }
 		}
 		""";
-		var reindex = new ServerReindex(_transport, new ServerReindexOptions
-		{
-			Source = source,
-			Destination = dest,
-			Body = body,
-		});
+		var reindex = new ServerReindex(
+			_transport,
+			new ServerReindexOptions
+			{
+				Source = source,
+				Destination = dest,
+				Body = body,
+			}
+		);
 		await foreach (var progress in reindex.MonitorAsync(ctx).ConfigureAwait(false))
 			OnReindexProgress?.Invoke(label, progress);
 	}
@@ -641,11 +680,14 @@ private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod meth
 	private async Task DeleteOldDocumentsAsync(string label, string alias, CancellationToken ctx)
 	{
 		var query = BuildRangeQuery(BatchIndexDateField, "lt");
-		var dbq = new DeleteByQuery(_transport, new DeleteByQueryOptions
-		{
-			Index = alias,
-			QueryBody = query,
-		});
+		var dbq = new DeleteByQuery(
+			_transport,
+			new DeleteByQueryOptions
+			{
+				Index = alias,
+				QueryBody = query,
+			}
+		);
 		await foreach (var progress in dbq.MonitorAsync(ctx).ConfigureAwait(false))
 			OnDeleteByQueryProgress?.Invoke(label, progress);
 	}

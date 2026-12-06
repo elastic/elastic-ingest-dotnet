@@ -14,12 +14,10 @@ namespace Elastic.Ingest.Elasticsearch.Strategies;
 public class AlwaysCreateProvisioning : IIndexProvisioningStrategy
 {
 	/// <inheritdoc />
-	public Task<ProvisioningDecision> DecideAsync(BootstrapContext context, CancellationToken ctx = default) =>
-		Task.FromResult(ProvisioningDecision.CreateNew);
+	public Task<ProvisioningDecision> DecideAsync(BootstrapContext context, CancellationToken ctx = default) => Task.FromResult(ProvisioningDecision.CreateNew);
 
 	/// <inheritdoc />
-	public ProvisioningDecision Decide(BootstrapContext context) =>
-		ProvisioningDecision.CreateNew;
+	public ProvisioningDecision Decide(BootstrapContext context) => ProvisioningDecision.CreateNew;
 
 	/// <inheritdoc />
 	public Task<string?> ResolveExistingIndexAsync(string indexPattern, string latestAlias, ITransport transport, CancellationToken ctx = default) =>

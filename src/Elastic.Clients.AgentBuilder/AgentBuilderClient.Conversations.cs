@@ -20,12 +20,9 @@ public partial class AgentBuilderClient
 		PostAsync<ConverseRequest, ConverseResponse>("/converse", request, ct);
 
 	/// <summary> Send a chat message and receive a stream of typed SSE events. </summary>
-	public async IAsyncEnumerable<ConverseStreamEvent> ConverseStreamAsync(
-		ConverseRequest request,
-		[EnumeratorCancellation] CancellationToken ct = default)
+	public async IAsyncEnumerable<ConverseStreamEvent> ConverseStreamAsync(ConverseRequest request, [EnumeratorCancellation] CancellationToken ct = default)
 	{
-		using var response = await PostStreamAsync("/converse/async", request, ct)
-			.ConfigureAwait(false);
+		using var response = await PostStreamAsync("/converse/async", request, ct).ConfigureAwait(false);
 
 		var parser = SseParser.Create(response.Body, ParseSseEvent);
 		await foreach (var item in parser.EnumerateAsync(ct).ConfigureAwait(false))
@@ -36,44 +33,36 @@ public partial class AgentBuilderClient
 	}
 
 	/// <summary> List all conversations. </summary>
-	public Task<ListConversationsResponse> ListConversationsAsync(CancellationToken ct = default) =>
-		GetAsync<ListConversationsResponse>("/conversations", ct);
+	public Task<ListConversationsResponse> ListConversationsAsync(CancellationToken ct = default) => GetAsync<ListConversationsResponse>("/conversations", ct);
 
 	/// <summary> Get a conversation by its ID. </summary>
 	public Task<Conversation> GetConversationAsync(string conversationId, CancellationToken ct = default) =>
 		GetAsync<Conversation>($"/conversations/{conversationId}", ct);
 
 	/// <summary> Delete a conversation by its ID. </summary>
-	public Task DeleteConversationAsync(string conversationId, CancellationToken ct = default) =>
-		DeleteAsync($"/conversations/{conversationId}", ct);
+	public Task DeleteConversationAsync(string conversationId, CancellationToken ct = default) => DeleteAsync($"/conversations/{conversationId}", ct);
 
 	/// <summary> List all attachments for a conversation. </summary>
-	public Task<ListAttachmentsResponse> ListAttachmentsAsync(
-		string conversationId, bool includeDeleted = false, CancellationToken ct = default)
+	public Task<ListAttachmentsResponse> ListAttachmentsAsync(string conversationId, bool includeDeleted = false, CancellationToken ct = default)
 	{
-		var path = includeDeleted
-			? $"/conversations/{conversationId}/attachments?include_deleted=true"
-			: $"/conversations/{conversationId}/attachments";
+		var path = includeDeleted ? $"/conversations/{conversationId}/attachments?include_deleted=true" : $"/conversations/{conversationId}/attachments";
 		return GetAsync<ListAttachmentsResponse>(path, ct);
 	}
 
 	/// <summary> Create a new attachment for a conversation. </summary>
-	public Task<Attachment> CreateAttachmentAsync(
-		string conversationId, CreateAttachmentRequest request, CancellationToken ct = default) =>
-		PostAsync<CreateAttachmentRequest, Attachment>(
-			$"/conversations/{conversationId}/attachments", request, ct);
+	public Task<Attachment> CreateAttachmentAsync(string conversationId, CreateAttachmentRequest request, CancellationToken ct = default) =>
+		PostAsync<CreateAttachmentRequest, Attachment>($"/conversations/{conversationId}/attachments", request, ct);
 
 	/// <summary> Update an attachment's content (creates a new version if content changed). </summary>
 	public Task<Attachment> UpdateAttachmentAsync(
-		string conversationId, string attachmentId,
-		UpdateAttachmentRequest request, CancellationToken ct = default) =>
-		PutAsync<UpdateAttachmentRequest, Attachment>(
-			$"/conversations/{conversationId}/attachments/{attachmentId}", request, ct);
+		string conversationId,
+		string attachmentId,
+		UpdateAttachmentRequest request,
+		CancellationToken ct = default
+	) => PutAsync<UpdateAttachmentRequest, Attachment>($"/conversations/{conversationId}/attachments/{attachmentId}", request, ct);
 
 	/// <summary> Delete an attachment (soft delete by default). </summary>
-	public Task DeleteAttachmentAsync(
-		string conversationId, string attachmentId,
-		bool permanent = false, CancellationToken ct = default)
+	public Task DeleteAttachmentAsync(string conversationId, string attachmentId, bool permanent = false, CancellationToken ct = default)
 	{
 		var path = permanent
 			? $"/conversations/{conversationId}/attachments/{attachmentId}?permanent=true"
@@ -82,17 +71,16 @@ public partial class AgentBuilderClient
 	}
 
 	/// <summary> Restore a soft-deleted attachment. </summary>
-	public Task<Attachment> RestoreAttachmentAsync(
-		string conversationId, string attachmentId, CancellationToken ct = default) =>
-		PostEmptyAsync<Attachment>(
-			$"/conversations/{conversationId}/attachments/{attachmentId}/_restore", ct);
+	public Task<Attachment> RestoreAttachmentAsync(string conversationId, string attachmentId, CancellationToken ct = default) =>
+		PostEmptyAsync<Attachment>($"/conversations/{conversationId}/attachments/{attachmentId}/_restore", ct);
 
 	/// <summary> Update the origin reference for an attachment. </summary>
 	public Task<Attachment> UpdateAttachmentOriginAsync(
-		string conversationId, string attachmentId,
-		UpdateAttachmentOriginRequest request, CancellationToken ct = default) =>
-		PutAsync<UpdateAttachmentOriginRequest, Attachment>(
-			$"/conversations/{conversationId}/attachments/{attachmentId}/origin", request, ct);
+		string conversationId,
+		string attachmentId,
+		UpdateAttachmentOriginRequest request,
+		CancellationToken ct = default
+	) => PutAsync<UpdateAttachmentOriginRequest, Attachment>($"/conversations/{conversationId}/attachments/{attachmentId}/origin", request, ct);
 
 	/// <summary>
 	/// Parses the raw UTF-8 bytes of an SSE <c>data:</c> line directly into a typed

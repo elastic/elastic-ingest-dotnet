@@ -66,20 +66,16 @@ public readonly struct BulkAction
 	public bool HasBody => Kind != BulkActionKind.Delete;
 
 	/// <summary>Index the document, replacing any existing document with the same id.</summary>
-	public static BulkAction Index(string? id = null, string? index = null) =>
-		new(BulkActionKind.Index, id, index, false, null);
+	public static BulkAction Index(string? id = null, string? index = null) => new(BulkActionKind.Index, id, index, false, null);
 
 	/// <summary>Create the document, failing with a 409 if it exists.</summary>
-	public static BulkAction Create(string? id = null, string? index = null) =>
-		new(BulkActionKind.Create, id, index, false, null);
+	public static BulkAction Create(string? id = null, string? index = null) => new(BulkActionKind.Create, id, index, false, null);
 
 	/// <summary>Upsert the document using <c>doc_as_upsert</c>.</summary>
-	public static BulkAction Update(string id, string? index = null) =>
-		new(BulkActionKind.Update, id, index, false, null);
+	public static BulkAction Update(string id, string? index = null) => new(BulkActionKind.Update, id, index, false, null);
 
 	/// <summary>Delete the document. No body line is written.</summary>
-	public static BulkAction Delete(string id, string? index = null) =>
-		new(BulkActionKind.Delete, id, index, false, null);
+	public static BulkAction Delete(string id, string? index = null) => new(BulkActionKind.Delete, id, index, false, null);
 
 	/// <summary>Scripted upsert that only replaces the document if <paramref name="update"/> hash differs from the stored one.</summary>
 	public static BulkAction ScriptedHashUpsert(string id, HashedBulkUpdate update, string? index = null) =>
@@ -89,13 +85,13 @@ public readonly struct BulkAction
 	public BulkAction WithRequireAlias() => new(Kind, Id, IndexName, true, _extra);
 
 	/// <summary>Returns a copy with <paramref name="templates"/> as dynamic templates (index/create only).</summary>
-	public BulkAction WithDynamicTemplates(IReadOnlyDictionary<string, string> templates) =>
-		new(Kind, Id, IndexName, RequireAlias, templates);
+	public BulkAction WithDynamicTemplates(IReadOnlyDictionary<string, string> templates) => new(Kind, Id, IndexName, RequireAlias, templates);
 
 	/// <summary>Converts a <see cref="BulkOperationHeader"/> into the equivalent <see cref="BulkAction"/>.</summary>
 	public static BulkAction From(BulkOperationHeader header)
 	{
-		if (header is null) throw new ArgumentNullException(nameof(header));
+		if (header is null)
+			throw new ArgumentNullException(nameof(header));
 		var action = header switch
 		{
 			CreateOperation c => Create(c.Id, c.Index).WithTemplatesIfAny(c.DynamicTemplates),
@@ -108,8 +104,7 @@ public readonly struct BulkAction
 		return header.RequireAlias == true ? action.WithRequireAlias() : action;
 	}
 
-	private BulkAction WithTemplatesIfAny(IReadOnlyDictionary<string, string>? templates) =>
-		templates is null ? this : WithDynamicTemplates(templates);
+	private BulkAction WithTemplatesIfAny(IReadOnlyDictionary<string, string>? templates) => templates is null ? this : WithDynamicTemplates(templates);
 
 	/// <summary>Converts a <see cref="BulkOperationHeader"/> into the equivalent <see cref="BulkAction"/>.</summary>
 	public static implicit operator BulkAction(BulkOperationHeader header) => From(header);

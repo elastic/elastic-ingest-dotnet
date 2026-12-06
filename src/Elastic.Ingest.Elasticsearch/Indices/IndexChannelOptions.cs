@@ -22,8 +22,7 @@ public record HashedBulkUpdate
 	/// <param name="hash">The current hash of the document</param>
 	/// <param name="updateScript">The update script</param>
 	/// <param name="parameters"></param>
-	public HashedBulkUpdate(string field, string hash, string? updateScript, IDictionary<string, string>? parameters)
-		: this(field, hash)
+	public HashedBulkUpdate(string field, string hash, string? updateScript, IDictionary<string, string>? parameters) : this(field, hash)
 	{
 		UpdateScript = updateScript;
 		Parameters = parameters;
@@ -76,7 +75,8 @@ public record HashedBulkUpdate
 public class IndexChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent>
 {
 	/// <inheritdoc cref="IndexChannelOptions{TEvent}"/>
-	public IndexChannelOptions(ITransport transport) : base(transport) { }
+	public IndexChannelOptions(ITransport transport) : base(transport)
+	{ }
 
 	/// <summary>
 	/// Gets or sets the format string for the Elastic search index. The current <c>DateTimeOffset</c> is passed as parameter

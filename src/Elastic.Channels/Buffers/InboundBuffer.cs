@@ -34,8 +34,7 @@ internal class InboundBuffer<TEvent>(int maxBufferSize, TimeSpan forceFlushAfter
 	public TimeSpan? DurationSinceFirstWrite => TimestampOfFirstWrite is { } start ? timeProvider.GetElapsedTime(start) : null;
 	public TimeSpan? DurationSinceFirstWaitToRead => TimestampOfFirstWaitToRead is { } start ? timeProvider.GetElapsedTime(start) : null;
 
-	public bool NoThresholdsHit => Count == 0
-		|| (Count < maxBufferSize && DurationSinceFirstWaitToRead < forceFlushAfter);
+	public bool NoThresholdsHit => Count == 0 || (Count < maxBufferSize && DurationSinceFirstWaitToRead < forceFlushAfter);
 
 	public bool ThresholdsHit => !NoThresholdsHit;
 
@@ -74,5 +73,6 @@ internal class InboundBuffer<TEvent>(int maxBufferSize, TimeSpan forceFlushAfter
 		}
 	}
 
-	public void Dispose() {}
+	public void Dispose()
+	{ }
 }

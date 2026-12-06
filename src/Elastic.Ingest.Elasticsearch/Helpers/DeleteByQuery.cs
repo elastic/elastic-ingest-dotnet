@@ -27,9 +27,8 @@ public sealed class DeleteByQuery
 	{
 		_transport = transport;
 		_options = options;
-		_index = options.Index
-			?? (options.TypeContext != null ? options.TypeContext.ResolveWriteAlias() : null)
-			?? throw new InvalidOperationException("Either Index or TypeContext must be provided on DeleteByQueryOptions.");
+		_index = options.Index ?? (options.TypeContext != null ? options.TypeContext.ResolveWriteAlias() : null) ??
+			throw new InvalidOperationException("Either Index or TypeContext must be provided on DeleteByQueryOptions.");
 	}
 
 	/// <summary>
@@ -54,7 +53,10 @@ public sealed class DeleteByQuery
 		DeleteByQueryProgress? last = null;
 		await foreach (var progress in MonitorAsync(ctx).ConfigureAwait(false))
 			last = progress;
-		return last ?? new DeleteByQueryProgress { IsCompleted = true };
+		return last ?? new DeleteByQueryProgress
+		{
+			IsCompleted = true
+		};
 	}
 
 	private async Task<string> StartDeleteByQueryAsync(CancellationToken ctx)
@@ -62,18 +64,12 @@ public sealed class DeleteByQuery
 		var url = BuildUrl();
 		var body = $@"{{""query"":{_options.QueryBody}}}";
 
-		var response = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.POST, url, PostData.String(body), cancellationToken: ctx
-		).ConfigureAwait(false);
+		var response = await _transport.RequestAsync<JsonResponse>(HttpMethod.POST, url, PostData.String(body), cancellationToken: ctx).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
-			throw new Exception(
-				$"Failed to start _delete_by_query on '{_index}': {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			throw new Exception($"Failed to start _delete_by_query on '{_index}': {response}", response.ApiCallDetails.OriginalException);
 
-		return response.Get<string>("task")
-			?? throw new Exception("Delete by query response did not contain a 'task' field.");
+		return response.Get<string>("task") ?? throw new Exception("Delete by query response did not contain a 'task' field.");
 	}
 
 	private string BuildUrl()

@@ -31,12 +31,10 @@ public record ToolResult
 	public JsonElement Data { get; init; }
 
 	/// <summary> Deserialize as tabular data when <see cref="Type"/> is <c>"tabular_data"</c>. </summary>
-	public TabularData? AsTabularData() =>
-		Type == "tabular_data" ? Data.Deserialize(AgentBuilderSerializationContext.Default.TabularData) : null;
+	public TabularData? AsTabularData() => Type == "tabular_data" ? Data.Deserialize(AgentBuilderSerializationContext.Default.TabularData) : null;
 
 	/// <summary> Deserialize as a query result when <see cref="Type"/> is <c>"query"</c>. </summary>
-	public QueryResult? AsQuery() =>
-		Type == "query" ? Data.Deserialize(AgentBuilderSerializationContext.Default.QueryResult) : null;
+	public QueryResult? AsQuery() => Type == "query" ? Data.Deserialize(AgentBuilderSerializationContext.Default.QueryResult) : null;
 }
 
 /// <summary>

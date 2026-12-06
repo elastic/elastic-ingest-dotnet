@@ -13,9 +13,7 @@ using Elastic.Transport;
 
 namespace Elastic.Ingest.Elasticsearch;
 
-public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
-	where TChannelOptions : IngestChannelOptionsBase<TDocument>
-	where TDocument : class
+public abstract partial class IngestChannelBase<TDocument, TChannelOptions> where TChannelOptions : IngestChannelOptionsBase<TDocument> where TDocument : class
 {
 	/// <summary> The index template name <see cref="BootstrapElasticsearch"/> should register.</summary>
 	protected abstract string TemplateName { get; }
@@ -54,7 +52,8 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 
 		GenerateChannelHash(bootstrapMethod, out var settingsName, out var settingsBody, out var mappingsName, out var mappingsBody);
 
-		if (bootstrapMethod == BootstrapMethod.None) return true;
+		if (bootstrapMethod == BootstrapMethod.None)
+			return true;
 
 		var indexTemplateExists = await IndexTemplateExistsAsync(TemplateName, ctx).ConfigureAwait(false);
 		var shouldSkip = false;
@@ -107,7 +106,8 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	{
 		GenerateChannelHash(bootstrapMethod, out var settingsName, out var settingsBody, out var mappingsName, out var mappingsBody);
 
-		if (bootstrapMethod == BootstrapMethod.None) return true;
+		if (bootstrapMethod == BootstrapMethod.None)
+			return true;
 
 		var indexTemplateExists = IndexTemplateExists(TemplateName);
 		var shouldSkip = false;
@@ -151,8 +151,7 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	}
 
 	/// <summary> Get the stored metadata on the index template if available </summary>
-	public Strategies.TemplateMetadata GetIndexTemplateMeta() =>
-		Strategies.TemplateMetadataHelper.FetchMeta(Options.Transport, TemplateName);
+	public Strategies.TemplateMetadata GetIndexTemplateMeta() => Strategies.TemplateMetadataHelper.FetchMeta(Options.Transport, TemplateName);
 
 	/// <summary> Get the stored metadata on the index template if available (async) </summary>
 	public Task<Strategies.TemplateMetadata> GetIndexTemplateMetaAsync(CancellationToken ctx = default) =>
@@ -191,8 +190,7 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	public async Task<bool> RefreshAsync(CancellationToken ctx = default)
 	{
 		var url = $"{RefreshTargets}/_refresh?allow_no_indices=true&ignore_unavailable=true";
-		var refresh = await Options.Transport.RequestAsync<RefreshResponse>(HttpMethod.POST, url, PostData.Empty, ctx)
-			.ConfigureAwait(false);
+		var refresh = await Options.Transport.RequestAsync<RefreshResponse>(HttpMethod.POST, url, PostData.Empty, ctx).ConfigureAwait(false);
 		var statusCode = refresh.ApiCallDetails.HttpStatusCode;
 		return statusCode is 200;
 	}
@@ -209,8 +207,9 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	/// <summary></summary>
 	protected async Task<bool> IndexTemplateExistsAsync(string name, CancellationToken ctx = default)
 	{
-		var templateExists = await Options.Transport.RequestAsync<HeadIndexTemplateResponse>
-				(HttpMethod.HEAD, $"_index_template/{name}", cancellationToken: ctx)
+		var templateExists = await Options
+			.Transport
+			.RequestAsync<HeadIndexTemplateResponse>(HttpMethod.HEAD, $"_index_template/{name}", cancellationToken: ctx)
 			.ConfigureAwait(false);
 		var statusCode = templateExists.ApiCallDetails.HttpStatusCode;
 		return statusCode is 200;
@@ -219,10 +218,9 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	/// <summary></summary>
 	protected bool PutIndexTemplate(BootstrapMethod bootstrapMethod, string name, string body)
 	{
-		var putIndexTemplateResponse = Options.Transport.Request<PutIndexTemplateResponse>(
-			HttpMethod.PUT, $"_index_template/{name}", PostData.String(body)
-		);
-		if (putIndexTemplateResponse.ApiCallDetails.HasSuccessfulStatusCode) return true;
+		var putIndexTemplateResponse = Options.Transport.Request<PutIndexTemplateResponse>(HttpMethod.PUT, $"_index_template/{name}", PostData.String(body));
+		if (putIndexTemplateResponse.ApiCallDetails.HasSuccessfulStatusCode)
+			return true;
 
 
 		return bootstrapMethod == BootstrapMethod.Silent
@@ -236,10 +234,12 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	/// <summary></summary>
 	protected async Task<bool> PutIndexTemplateAsync(BootstrapMethod bootstrapMethod, string name, string body, CancellationToken ctx = default)
 	{
-		var putIndexTemplateResponse = await Options.Transport.RequestAsync<PutIndexTemplateResponse>
-				(HttpMethod.PUT, $"_index_template/{name}", PostData.String(body), cancellationToken: ctx)
+		var putIndexTemplateResponse = await Options
+			.Transport
+			.RequestAsync<PutIndexTemplateResponse>(HttpMethod.PUT, $"_index_template/{name}", PostData.String(body), cancellationToken: ctx)
 			.ConfigureAwait(false);
-		if (putIndexTemplateResponse.ApiCallDetails.HasSuccessfulStatusCode) return true;
+		if (putIndexTemplateResponse.ApiCallDetails.HasSuccessfulStatusCode)
+			return true;
 
 		return bootstrapMethod == BootstrapMethod.Silent
 			? false
@@ -252,9 +252,13 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	/// <summary></summary>
 	protected bool PutComponentTemplate(BootstrapMethod bootstrapMethod, string name, string body)
 	{
-		var putComponentTemplate = Options.Transport.Request<PutComponentTemplateResponse>
-			(HttpMethod.PUT, $"_component_template/{name}", PostData.String(body));
-		if (putComponentTemplate.ApiCallDetails.HasSuccessfulStatusCode) return true;
+		var putComponentTemplate = Options.Transport.Request<PutComponentTemplateResponse>(
+			HttpMethod.PUT,
+			$"_component_template/{name}",
+			PostData.String(body)
+		);
+		if (putComponentTemplate.ApiCallDetails.HasSuccessfulStatusCode)
+			return true;
 
 		return bootstrapMethod == BootstrapMethod.Silent
 			? false
@@ -267,10 +271,12 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	/// <summary></summary>
 	protected async Task<bool> PutComponentTemplateAsync(BootstrapMethod bootstrapMethod, string name, string body, CancellationToken ctx = default)
 	{
-		var putComponentTemplate = await Options.Transport.RequestAsync<PutComponentTemplateResponse>
-				(HttpMethod.PUT, $"_component_template/{name}", PostData.String(body), cancellationToken: ctx)
+		var putComponentTemplate = await Options
+			.Transport
+			.RequestAsync<PutComponentTemplateResponse>(HttpMethod.PUT, $"_component_template/{name}", PostData.String(body), cancellationToken: ctx)
 			.ConfigureAwait(false);
-		if (putComponentTemplate.ApiCallDetails.HasSuccessfulStatusCode) return true;
+		if (putComponentTemplate.ApiCallDetails.HasSuccessfulStatusCode)
+			return true;
 
 		return bootstrapMethod == BootstrapMethod.Silent
 			? false
@@ -299,7 +305,8 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 
 		var settingsName = $"{indexTemplateName}-settings";
 		var mappingVersionFragment = Strategies.TemplateMetadataHelper.BuildMappingVersionFragment(MappingVersion);
-		var settingsBody = $@"{{
+		var settingsBody =
+			$@"{{
               ""template"": {{
                 ""settings"": {settings}
               }},
@@ -324,7 +331,8 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 		var mappings = GetMappings() ?? "{}";
 		var settings = GetMappingSettings() ?? "{}";
 		var mappingVersionFragment = Strategies.TemplateMetadataHelper.BuildMappingVersionFragment(MappingVersion);
-		var settingsBody = $@"{{
+		var settingsBody =
+			$@"{{
               ""template"": {{
                 ""settings"": {settings},
                 ""mappings"": {mappings}

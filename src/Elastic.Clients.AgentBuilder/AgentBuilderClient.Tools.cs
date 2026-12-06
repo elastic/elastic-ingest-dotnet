@@ -11,12 +11,10 @@ namespace Elastic.Clients.AgentBuilder;
 public partial class AgentBuilderClient
 {
 	/// <summary> List all available tools. </summary>
-	public Task<ListToolsResponse> ListToolsAsync(CancellationToken ct = default) =>
-		GetAsync<ListToolsResponse>("/tools", ct);
+	public Task<ListToolsResponse> ListToolsAsync(CancellationToken ct = default) => GetAsync<ListToolsResponse>("/tools", ct);
 
 	/// <summary> Get a tool by its ID. </summary>
-	public Task<AgentBuilderTool> GetToolAsync(string toolId, CancellationToken ct = default) =>
-		GetAsync<AgentBuilderTool>($"/tools/{toolId}", ct);
+	public Task<AgentBuilderTool> GetToolAsync(string toolId, CancellationToken ct = default) => GetAsync<AgentBuilderTool>($"/tools/{toolId}", ct);
 
 	/// <summary> Create an ES|QL tool. </summary>
 	public Task<AgentBuilderTool> CreateToolAsync(CreateEsqlToolRequest request, CancellationToken ct = default) =>
@@ -51,8 +49,7 @@ public partial class AgentBuilderClient
 		PutAsync<UpdateWorkflowToolRequest, AgentBuilderTool>($"/tools/{toolId}", request, ct);
 
 	/// <summary> Delete a tool by its ID. </summary>
-	public Task DeleteToolAsync(string toolId, CancellationToken ct = default) =>
-		DeleteAsync($"/tools/{toolId}", ct);
+	public Task DeleteToolAsync(string toolId, CancellationToken ct = default) => DeleteAsync($"/tools/{toolId}", ct);
 
 	/// <summary> Execute a tool with parameters. </summary>
 	public Task<ExecuteToolResponse> ExecuteToolAsync(ExecuteToolRequest request, CancellationToken ct = default) =>

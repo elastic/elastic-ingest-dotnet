@@ -14,8 +14,7 @@ namespace Elastic.Mapping;
 /// </para>
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
-public sealed class AiEnrichmentAttribute<TDocument> : Attribute
-	where TDocument : class
+public sealed class AiEnrichmentAttribute<TDocument> : Attribute where TDocument : class
 {
 	/// <summary>
 	/// Optional role preamble injected at the top of the generated prompt.

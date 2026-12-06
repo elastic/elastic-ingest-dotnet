@@ -14,25 +14,25 @@ using static System.StringComparison;
 namespace Elastic.Ingest.Elasticsearch.DataStreams;
 
 /// <summary> A channel to push messages to Elasticsearch data streams </summary>
-public class DataStreamChannel<TEvent> : IngestChannelBase<TEvent, DataStreamChannelOptions<TEvent>>
-	where TEvent : class
+public class DataStreamChannel<TEvent> : IngestChannelBase<TEvent, DataStreamChannelOptions<TEvent>> where TEvent : class
 {
 	private readonly DataStreamIngestStrategy<TEvent> _ingestStrategy;
 
 	/// <inheritdoc cref="DataStreamChannel{TEvent}"/>
-	public DataStreamChannel(DataStreamChannelOptions<TEvent> options) : this(options, null) { }
+	public DataStreamChannel(DataStreamChannelOptions<TEvent> options) : this(options, null)
+	{ }
 
 	/// <inheritdoc cref="DataStreamChannel{TEvent}"/>
-	public DataStreamChannel(DataStreamChannelOptions<TEvent> options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners)
-		: base(options, callbackListeners) =>
-		_ingestStrategy = new DataStreamIngestStrategy<TEvent>(Options.DataStream.ToString(), base.BulkPathAndQuery);
+	public DataStreamChannel(DataStreamChannelOptions<TEvent> options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners) : base(
+			options,
+			callbackListeners
+		) => _ingestStrategy = new DataStreamIngestStrategy<TEvent>(Options.DataStream.ToString(), base.BulkPathAndQuery);
 
 	/// <inheritdoc cref="IngestChannelBase{TEvent,TChannelOptions}.RefreshTargets"/>
 	protected override string RefreshTargets => _ingestStrategy.RefreshTargets;
 
 	/// <inheritdoc cref="IngestChannelBase{TEvent,TChannelOptions}.CreateBulkOperationHeader"/>
-	protected override BulkAction CreateBulkOperationHeader(TEvent document) =>
-		_ingestStrategy.CreateBulkOperationHeader(document, ChannelHash);
+	protected override BulkAction CreateBulkOperationHeader(TEvent document) => _ingestStrategy.CreateBulkOperationHeader(document, ChannelHash);
 
 	/// <inheritdoc cref="IngestChannelBase{TEvent,TChannelOptions}.TemplateName"/>
 	protected override string TemplateName => Options.DataStream.GetTemplateName();
@@ -51,7 +51,8 @@ public class DataStreamChannel<TEvent> : IngestChannelBase<TEvent, DataStreamCha
 		var additionalComponents = GetInferredComponentTemplates();
 		var additionalComponentsJson = string.Join(", ", additionalComponents.Select(a => $"\"{a}\""));
 
-		var indexTemplateBody = @$"{{
+		var indexTemplateBody =
+			@$"{{
                 ""index_patterns"": [""{match}""],
                 ""data_stream"": {{ }},
                 ""composed_of"": [ ""{mappingsName}"", ""{settingsName}"", {additionalComponentsJson} ],
@@ -70,12 +71,21 @@ public class DataStreamChannel<TEvent> : IngestChannelBase<TEvent, DataStreamCha
 	/// </summary>
 	protected List<string> GetInferredComponentTemplates()
 	{
-		var additionalComponents = new List<string> { "data-streams-mappings" };
+		var additionalComponents = new List<string>
+		{
+			"data-streams-mappings"
+		};
 		// if we know the type of data is logs or metrics apply certain defaults that Elasticsearch ships with.
 		if (Options.DataStream.Type.Equals("logs", OrdinalIgnoreCase))
-			additionalComponents.AddRange(["logs-settings", "logs-mappings"]);
+			additionalComponents.AddRange([
+				"logs-settings",
+				"logs-mappings"
+			]);
 		else if (string.Equals(Options.DataStream.Type.ToLowerInvariant(), "metrics", OrdinalIgnoreCase))
-			additionalComponents.AddRange(["metrics-settings", "metrics-mappings"]);
+			additionalComponents.AddRange([
+				"metrics-settings",
+				"metrics-mappings"
+			]);
 		return additionalComponents;
 	}
 }

@@ -28,7 +28,8 @@ internal static class AiEnrichmentAnalyzer
 		string? matchField,
 		string? indexVariant,
 		StjContextConfig? stjConfig,
-		CancellationToken ct)
+		CancellationToken ct
+	)
 	{
 		ct.ThrowIfCancellationRequested();
 
@@ -59,9 +60,7 @@ internal static class AiEnrichmentAnalyzer
 				}
 				else if (attrName == AiFieldAttributeName)
 				{
-					var description = attr.ConstructorArguments.Length > 0
-						? attr.ConstructorArguments[0].Value as string ?? ""
-						: "";
+					var description = attr.ConstructorArguments.Length > 0 ? attr.ConstructorArguments[0].Value as string ?? "" : "";
 
 					var minItems = GetNamedArg<int>(attr, "MinItems");
 					var maxItems = GetNamedArg<int>(attr, "MaxItems");
@@ -70,16 +69,7 @@ internal static class AiEnrichmentAnalyzer
 					var promptHash = ComputeHash(description);
 					var promptHashFieldName = fieldName + "_ph";
 
-					outputs.Add(new AiOutputFieldModel(
-						property.Name,
-						fieldName,
-						description,
-						isArray,
-						minItems,
-						maxItems,
-						promptHash,
-						promptHashFieldName
-					));
+					outputs.Add(new AiOutputFieldModel(property.Name, fieldName, description, isArray, minItems, maxItems, promptHash, promptHashFieldName));
 				}
 			}
 		}
@@ -117,10 +107,7 @@ internal static class AiEnrichmentAnalyzer
 		attrs
 			.Where(a => a.AttributeClass?.ToDisplayString() == JsonPropertyNameAttributeName)
 			.Select(a => a.ConstructorArguments.FirstOrDefault().Value as string)
-			.FirstOrDefault()
-		?? TypeAnalyzer.ApplyNamingPolicy(
-			property.Name,
-			stjConfig?.PropertyNamingPolicy ?? NamingPolicy.Unspecified);
+			.FirstOrDefault() ?? TypeAnalyzer.ApplyNamingPolicy(property.Name, stjConfig?.PropertyNamingPolicy ?? NamingPolicy.Unspecified);
 
 	private static bool IsStringArray(ITypeSymbol type)
 	{
@@ -129,9 +116,7 @@ internal static class AiEnrichmentAnalyzer
 			return arr.ElementType.SpecialType == SpecialType.System_String;
 
 		// string[]? (nullable)
-		if (type is INamedTypeSymbol named
-			&& named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
-			&& named.TypeArguments.Length > 0)
+		if (type is INamedTypeSymbol named && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && named.TypeArguments.Length > 0)
 			return IsStringArray(named.TypeArguments[0]);
 
 		return false;

@@ -7,9 +7,9 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Channels.Diagnostics;
+using Elastic.Ingest.Elasticsearch.Bulk;
 using Elastic.Ingest.Elasticsearch.DataStreams;
 using Elastic.Ingest.Elasticsearch.Indices;
-using Elastic.Ingest.Elasticsearch.Bulk;
 using Elastic.Ingest.Elasticsearch.Serialization;
 using Elastic.Ingest.Elasticsearch.Strategies;
 using Elastic.Transport;
@@ -40,12 +40,14 @@ public class CatalogIndexChannelOptions<TDocument>(ITransport transport) : Catal
 }
 
 /// <inheritdoc cref="CatalogIndexChannel{TDocument}" />
-public class CatalogIndexChannel<TDocument> : CatalogIndexChannel<TDocument, CatalogIndexChannelOptions<TDocument>>
-	where TDocument : class
+public class CatalogIndexChannel<TDocument> : CatalogIndexChannel<TDocument, CatalogIndexChannelOptions<TDocument>> where TDocument : class
 {
 	/// <inheritdoc cref="CatalogIndexChannel{TDocument}" />
-	public CatalogIndexChannel(CatalogIndexChannelOptions<TDocument> options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners = null)
-		: base(options, callbackListeners) { }
+	public CatalogIndexChannel(
+		CatalogIndexChannelOptions<TDocument> options,
+		ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners = null
+	) : base(options, callbackListeners)
+	{ }
 
 	/// <inheritdoc cref="IngestChannelBase{TEvent,TChannelOptions}.GetMappings"/>>
 	protected override string? GetMappings() => Options.GetMapping?.Invoke();
@@ -61,16 +63,16 @@ public class CatalogIndexChannel<TDocument> : CatalogIndexChannel<TDocument, Cat
 /// <para><see cref="IndexChannel{TEvent}"/></para>
 /// <para></para>
 /// <para>Primary use case for this channel to provide controlled aliasing of indices after all data has been written</para>
-public abstract class CatalogIndexChannel<TDocument, TChannelOptions> : IndexChannel<TDocument, TChannelOptions>
-	where TChannelOptions : CatalogIndexChannelOptionsBase<TDocument>
-	where TDocument : class
+public abstract class CatalogIndexChannel<TDocument, TChannelOptions> : IndexChannel<TDocument, TChannelOptions> where TChannelOptions : CatalogIndexChannelOptionsBase<TDocument> where TDocument : class
 {
 	private readonly CatalogIngestStrategy<TDocument> _ingestStrategy;
 	private readonly LatestAndSearchAliasStrategy _aliasStrategy;
 
 	/// <inheritdoc cref="CatalogIndexChannel{TDocument}"/>
-	public CatalogIndexChannel(TChannelOptions options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners = null)
-		: base(options, callbackListeners)
+	public CatalogIndexChannel(TChannelOptions options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners = null) : base(
+			options,
+			callbackListeners
+		)
 	{
 		var date = DateTimeOffset.UtcNow;
 		IndexName = string.Format(InvariantCulture, Options.IndexFormat, date);
@@ -91,8 +93,7 @@ public abstract class CatalogIndexChannel<TDocument, TChannelOptions> : IndexCha
 	public string IndexName { get; private set; }
 
 	/// <inheritdoc cref="IngestChannelBase{TEvent,TChannelOptions}.CreateBulkOperationHeader"/>
-	protected override BulkAction CreateBulkOperationHeader(TDocument document) =>
-		_ingestStrategy.CreateBulkOperationHeader(document, ChannelHash);
+	protected override BulkAction CreateBulkOperationHeader(TDocument document) => _ingestStrategy.CreateBulkOperationHeader(document, ChannelHash);
 
 	/// <inheritdoc cref="IngestChannelBase{TEvent,TChannelOptions}.RefreshTargets"/>
 	protected override string RefreshTargets => _ingestStrategy.RefreshTargets;
@@ -178,19 +179,19 @@ public abstract class CatalogIndexChannel<TDocument, TChannelOptions> : IndexCha
 	public async Task<bool> ApplyAliasesAsync(CancellationToken ctx = default) =>
 		await _aliasStrategy.ApplyAliasesAsync(CreateAliasContext(), ctx).ConfigureAwait(false);
 
-	private AliasContext CreateAliasContext() => new()
-	{
-		Transport = Options.Transport,
-		IndexName = IndexName,
-		IndexPattern = string.Format(InvariantCulture, Options.IndexFormat, "*"),
-		ActiveSearchAlias = Options.ActiveSearchAlias
-	};
+	private AliasContext CreateAliasContext() =>
+		new()
+		{
+			Transport = Options.Transport,
+			IndexName = IndexName,
+			IndexPattern = string.Format(InvariantCulture, Options.IndexFormat, "*"),
+			ActiveSearchAlias = Options.ActiveSearchAlias
+		};
 
 	private async Task<string> ShouldRemovePreviousAliasAsync(string matchingIndices, string alias, CancellationToken ctx)
 	{
 		var hasPreviousVersions = await Options.Transport.HeadAsync($"{matchingIndices}?allow_no_indices=false", ctx).ConfigureAwait(false);
-		var queryAliasIndex = (await CatAsync($"_cat/aliases/{alias}?h=index", ctx).ConfigureAwait(false))
-			.Trim(Environment.NewLine.ToCharArray());
+		var queryAliasIndex = (await CatAsync($"_cat/aliases/{alias}?h=index", ctx).ConfigureAwait(false)).Trim(Environment.NewLine.ToCharArray());
 		return hasPreviousVersions.ApiCallDetails.HttpStatusCode == 200 ? queryAliasIndex : string.Empty;
 	}
 
@@ -203,15 +204,23 @@ public abstract class CatalogIndexChannel<TDocument, TChannelOptions> : IndexCha
 
 	private async Task<string> CatAsync(string url, CancellationToken ctx)
 	{
-		var rq = new RequestConfiguration { Accept = "text/plain" };
-		var catResponse = await Options.Transport.RequestAsync<StringResponse>(new EndpointPath(HttpMethod.GET, url), postData: null, null, rq, ctx)
+		var rq = new RequestConfiguration
+		{
+			Accept = "text/plain"
+		};
+		var catResponse = await Options
+			.Transport
+			.RequestAsync<StringResponse>(new EndpointPath(HttpMethod.GET, url), postData: null, null, rq, ctx)
 			.ConfigureAwait(false);
 		return catResponse.Body;
 	}
 
 	private string Cat(string url)
 	{
-		var rq = new RequestConfiguration { Accept = "text/plain" };
+		var rq = new RequestConfiguration
+		{
+			Accept = "text/plain"
+		};
 		var catResponse = Options.Transport.Request<StringResponse>(new EndpointPath(HttpMethod.GET, url), postData: null, null, rq);
 		return catResponse.Body;
 	}

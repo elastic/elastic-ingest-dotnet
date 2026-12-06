@@ -39,6 +39,5 @@ internal static class AiIndexTemplate
                 ""ignore_missing_component_templates"": [ ""{AiIndexMapping.MappingsComponentTemplate}"", ""{AiIndexMapping.CustomComponentTemplate}"" ],"
 			: string.Empty;
 
-	public static int Priority(BootstrapContext context) =>
-		context.AiIndex ? AiIndexMapping.TemplatePriority : DefaultPriority;
+	public static int Priority(BootstrapContext context) => context.AiIndex ? AiIndexMapping.TemplatePriority : DefaultPriority;
 }

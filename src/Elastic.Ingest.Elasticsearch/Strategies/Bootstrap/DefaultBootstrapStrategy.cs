@@ -93,10 +93,5 @@ public class DefaultBootstrapStrategy : IBootstrapStrategy
 			throw new ArgumentException("DataStreamLifecycleStep must precede DataStreamTemplateStep.");
 	}
 
-	private int? IndexOf<T>() where T : IBootstrapStep =>
-		Steps
-			.Select((s, i) => (s, i))
-			.Where(t => t.s is T)
-			.Select(t => (int?)t.i)
-			.FirstOrDefault();
+	private int? IndexOf<T>() where T : IBootstrapStep => Steps.Select((s, i) => (s, i)).Where(t => t.s is T).Select(t => (int?)t.i).FirstOrDefault();
 }

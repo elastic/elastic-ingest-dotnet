@@ -88,33 +88,28 @@ public class IndexTemplateStep : IBootstrapStep
 
 	private static async Task<bool> PutIndexTemplateAsync(BootstrapContext context, string name, string body, CancellationToken ctx)
 	{
-		var response = await context.Transport.RequestAsync<StringResponse>(
-			HttpMethod.PUT, $"_index_template/{name}", PostData.String(body), cancellationToken: ctx
-		).ConfigureAwait(false);
+		var response = await context
+			.Transport
+			.RequestAsync<StringResponse>(HttpMethod.PUT, $"_index_template/{name}", PostData.String(body), cancellationToken: ctx)
+			.ConfigureAwait(false);
 
-		if (response.ApiCallDetails.HasSuccessfulStatusCode) return true;
+		if (response.ApiCallDetails.HasSuccessfulStatusCode)
+			return true;
 
 		return context.BootstrapMethod == BootstrapMethod.Silent
 			? false
-			: throw new Exception(
-				$"Failure to create index template for {context.TemplateWildcard}: {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			: throw new Exception($"Failure to create index template for {context.TemplateWildcard}: {response}", response.ApiCallDetails.OriginalException);
 	}
 
 	private static bool PutIndexTemplate(BootstrapContext context, string name, string body)
 	{
-		var response = context.Transport.Request<StringResponse>(
-			HttpMethod.PUT, $"_index_template/{name}", PostData.String(body)
-		);
+		var response = context.Transport.Request<StringResponse>(HttpMethod.PUT, $"_index_template/{name}", PostData.String(body));
 
-		if (response.ApiCallDetails.HasSuccessfulStatusCode) return true;
+		if (response.ApiCallDetails.HasSuccessfulStatusCode)
+			return true;
 
 		return context.BootstrapMethod == BootstrapMethod.Silent
 			? false
-			: throw new Exception(
-				$"Failure to create index template for {context.TemplateWildcard}: {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			: throw new Exception($"Failure to create index template for {context.TemplateWildcard}: {response}", response.ApiCallDetails.OriginalException);
 	}
 }

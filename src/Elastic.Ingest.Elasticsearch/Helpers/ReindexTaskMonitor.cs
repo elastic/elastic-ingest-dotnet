@@ -19,7 +19,11 @@ internal static class ReindexTaskMonitor
 	/// <summary>
 	/// Indicates which API shape a <see cref="JsonResponse"/> was obtained from.
 	/// </summary>
-	internal enum ApiShape { ReindexApi, TaskApi }
+	internal enum ApiShape
+	{
+		ReindexApi,
+		TaskApi
+	}
 
 	internal readonly record struct PollResult(JsonResponse Response, ApiShape Shape);
 
@@ -32,7 +36,8 @@ internal static class ReindexTaskMonitor
 		ITransport transport,
 		string taskId,
 		TimeSpan pollInterval,
-		[EnumeratorCancellation] CancellationToken ctx = default)
+		[EnumeratorCancellation] CancellationToken ctx = default
+	)
 	{
 		var useReindexApi = true;
 
@@ -53,9 +58,7 @@ internal static class ReindexTaskMonitor
 
 			yield return result;
 
-			var completed = result.Shape == ApiShape.ReindexApi
-				? result.Response.Get<bool>("completed")
-				: result.Response.Get<bool>("completed");
+			var completed = result.Shape == ApiShape.ReindexApi ? result.Response.Get<bool>("completed") : result.Response.Get<bool>("completed");
 			if (completed)
 				yield break;
 
@@ -66,21 +69,15 @@ internal static class ReindexTaskMonitor
 	/// <summary>
 	/// Single-shot status fetch via the reindex management API with fallback.
 	/// </summary>
-	internal static async Task<PollResult> GetStatusAsync(
-		ITransport transport, string taskId, CancellationToken ctx = default)
+	internal static async Task<PollResult> GetStatusAsync(ITransport transport, string taskId, CancellationToken ctx = default)
 	{
 		var result = await TryReindexApiAsync(transport, taskId, ctx).ConfigureAwait(false);
 		return result;
 	}
 
-	private static async Task<PollResult> TryReindexApiAsync(
-		ITransport transport, string taskId, CancellationToken ctx)
+	private static async Task<PollResult> TryReindexApiAsync(ITransport transport, string taskId, CancellationToken ctx)
 	{
-		var response = await transport.RequestAsync<JsonResponse>(
-			HttpMethod.GET,
-			$"/_reindex/{taskId}",
-			cancellationToken: ctx
-		).ConfigureAwait(false);
+		var response = await transport.RequestAsync<JsonResponse>(HttpMethod.GET, $"/_reindex/{taskId}", cancellationToken: ctx).ConfigureAwait(false);
 
 		var status = response.ApiCallDetails.HttpStatusCode;
 
@@ -96,20 +93,12 @@ internal static class ReindexTaskMonitor
 		return new PollResult(fallback, ApiShape.TaskApi);
 	}
 
-	private static async Task<JsonResponse> FetchTaskApiAsync(
-		ITransport transport, string taskId, CancellationToken ctx)
+	private static async Task<JsonResponse> FetchTaskApiAsync(ITransport transport, string taskId, CancellationToken ctx)
 	{
-		var response = await transport.RequestAsync<JsonResponse>(
-			HttpMethod.GET,
-			$"/_tasks/{taskId}",
-			cancellationToken: ctx
-		).ConfigureAwait(false);
+		var response = await transport.RequestAsync<JsonResponse>(HttpMethod.GET, $"/_tasks/{taskId}", cancellationToken: ctx).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
-			throw new Exception(
-				$"Failed to get task status for '{taskId}': {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			throw new Exception($"Failed to get task status for '{taskId}': {response}", response.ApiCallDetails.OriginalException);
 
 		return response;
 	}

@@ -13,16 +13,13 @@ namespace Elastic.Mapping.Generator.Analysis;
 /// </summary>
 internal static class StjContextAnalyzer
 {
-	private const string JsonSourceGenerationOptionsAttribute =
-		"System.Text.Json.Serialization.JsonSourceGenerationOptionsAttribute";
+	private const string JsonSourceGenerationOptionsAttribute = "System.Text.Json.Serialization.JsonSourceGenerationOptionsAttribute";
 
-	private const string JsonConverterAttribute =
-		"System.Text.Json.Serialization.JsonConverterAttribute";
+	private const string JsonConverterAttribute = "System.Text.Json.Serialization.JsonConverterAttribute";
 
 	private const string JsonStringEnumConverterName = "JsonStringEnumConverter";
 
-	private const string JsonSerializableAttribute =
-		"System.Text.Json.Serialization.JsonSerializableAttribute";
+	private const string JsonSerializableAttribute = "System.Text.Json.Serialization.JsonSerializableAttribute";
 
 	/// <summary>
 	/// Analyzes a <c>JsonSerializerContext</c> type symbol and extracts STJ configuration.
@@ -32,8 +29,7 @@ internal static class StjContextAnalyzer
 		if (jsonContextSymbol == null)
 			return null;
 
-		var optionsAttr = jsonContextSymbol.GetAttributes()
-			.FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == JsonSourceGenerationOptionsAttribute);
+		var optionsAttr = jsonContextSymbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == JsonSourceGenerationOptionsAttribute);
 
 		if (optionsAttr == null)
 			return StjContextConfig.Default;
@@ -94,9 +90,10 @@ internal static class StjContextAnalyzer
 			if (attr.AttributeClass?.ToDisplayString() != JsonConverterAttribute)
 				continue;
 
-			if (attr.ConstructorArguments.Length > 0 &&
-				attr.ConstructorArguments[0].Value is INamedTypeSymbol converterType &&
-				converterType.Name == JsonStringEnumConverterName)
+			if (
+				attr.ConstructorArguments.Length > 0 && attr.ConstructorArguments[0].Value is INamedTypeSymbol converterType && converterType.Name ==
+					JsonStringEnumConverterName
+			)
 				return true;
 		}
 
@@ -117,8 +114,7 @@ internal static class StjContextAnalyzer
 			if (attr.AttributeClass?.ToDisplayString() != JsonSerializableAttribute)
 				continue;
 
-			if (attr.ConstructorArguments.Length > 0 &&
-				attr.ConstructorArguments[0].Value is INamedTypeSymbol typeSymbol)
+			if (attr.ConstructorArguments.Length > 0 && attr.ConstructorArguments[0].Value is INamedTypeSymbol typeSymbol)
 				result.Add(typeSymbol.ToDisplayString());
 		}
 
@@ -132,9 +128,10 @@ internal static class StjContextAnalyzer
 			if (attr.AttributeClass?.ToDisplayString() != JsonConverterAttribute)
 				continue;
 
-			if (attr.ConstructorArguments.Length > 0 &&
-				attr.ConstructorArguments[0].Value is INamedTypeSymbol converterType &&
-				converterType.Name == JsonStringEnumConverterName)
+			if (
+				attr.ConstructorArguments.Length > 0 && attr.ConstructorArguments[0].Value is INamedTypeSymbol converterType && converterType.Name ==
+					JsonStringEnumConverterName
+			)
 				return true;
 		}
 

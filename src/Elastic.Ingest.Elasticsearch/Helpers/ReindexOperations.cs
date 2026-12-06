@@ -41,15 +41,10 @@ public sealed class ReindexOperations
 	public async Task<JsonResponse> ListAsync(bool detailed = false, CancellationToken ctx = default)
 	{
 		var url = detailed ? "/_reindex?detailed=true" : "/_reindex";
-		var response = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.GET, url, cancellationToken: ctx
-		).ConfigureAwait(false);
+		var response = await _transport.RequestAsync<JsonResponse>(HttpMethod.GET, url, cancellationToken: ctx).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
-			throw new Exception(
-				$"Failed to list reindex operations: {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			throw new Exception($"Failed to list reindex operations: {response}", response.ApiCallDetails.OriginalException);
 
 		return response;
 	}
@@ -79,8 +74,7 @@ public sealed class ReindexOperations
 	/// The final <see cref="ReindexProgress"/> when <paramref name="waitForCompletion"/> is <c>true</c>;
 	/// <c>null</c> when <c>false</c> (only acknowledgement is returned).
 	/// </returns>
-	public async Task<ReindexProgress?> CancelAsync(
-		string taskId, bool waitForCompletion = true, CancellationToken ctx = default)
+	public async Task<ReindexProgress?> CancelAsync(string taskId, bool waitForCompletion = true, CancellationToken ctx = default)
 	{
 		var result = await TryCancelReindexApiAsync(taskId, waitForCompletion, ctx).ConfigureAwait(false);
 		if (result.HasValue)
@@ -93,9 +87,7 @@ public sealed class ReindexOperations
 
 		// Fallback to legacy task cancel
 		var fallback = await CancelViaTaskApiAsync(taskId, ctx).ConfigureAwait(false);
-		return waitForCompletion
-			? ServerReindex.ParseProgress(taskId, fallback, ReindexTaskMonitor.ApiShape.TaskApi)
-			: null;
+		return waitForCompletion ? ServerReindex.ParseProgress(taskId, fallback, ReindexTaskMonitor.ApiShape.TaskApi) : null;
 	}
 
 	/// <summary>
@@ -107,8 +99,7 @@ public sealed class ReindexOperations
 	/// The new throttle value. Use <c>-1</c> to disable throttling.
 	/// </param>
 	/// <param name="ctx">Cancellation token.</param>
-	public async Task<JsonResponse> RethrottleAsync(
-		string taskId, float requestsPerSecond, CancellationToken ctx = default)
+	public async Task<JsonResponse> RethrottleAsync(string taskId, float requestsPerSecond, CancellationToken ctx = default)
 	{
 		var response = await _transport.RequestAsync<JsonResponse>(
 			HttpMethod.POST,
@@ -117,16 +108,16 @@ public sealed class ReindexOperations
 		).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
-			throw new Exception(
-				$"Failed to rethrottle reindex task '{taskId}': {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			throw new Exception($"Failed to rethrottle reindex task '{taskId}': {response}", response.ApiCallDetails.OriginalException);
 
 		return response;
 	}
 
 	private async Task<(JsonResponse Response, ReindexTaskMonitor.ApiShape Shape)?> TryCancelReindexApiAsync(
-		string taskId, bool waitForCompletion, CancellationToken ctx)
+		string taskId,
+		bool waitForCompletion,
+		CancellationToken ctx
+	)
 	{
 		var wfc = waitForCompletion ? "true" : "false";
 		var response = await _transport.RequestAsync<JsonResponse>(
@@ -157,17 +148,10 @@ public sealed class ReindexOperations
 
 	private async Task<JsonResponse> CancelViaTaskApiAsync(string taskId, CancellationToken ctx)
 	{
-		var response = await _transport.RequestAsync<JsonResponse>(
-			HttpMethod.POST,
-			$"/_tasks/{taskId}/_cancel",
-			cancellationToken: ctx
-		).ConfigureAwait(false);
+		var response = await _transport.RequestAsync<JsonResponse>(HttpMethod.POST, $"/_tasks/{taskId}/_cancel", cancellationToken: ctx).ConfigureAwait(false);
 
 		if (response.ApiCallDetails.HttpStatusCode is not 200)
-			throw new Exception(
-				$"Failed to cancel task '{taskId}': {response}",
-				response.ApiCallDetails.OriginalException
-			);
+			throw new Exception($"Failed to cancel task '{taskId}': {response}", response.ApiCallDetails.OriginalException);
 
 		return response;
 	}

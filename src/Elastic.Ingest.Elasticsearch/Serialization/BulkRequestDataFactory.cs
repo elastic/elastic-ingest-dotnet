@@ -46,7 +46,7 @@ public static class BulkRequestDataFactory
 		Func<TItem, BulkOperationHeader> headerFactory,
 		Func<TItem, TBody> bodySelector)
 	{
-		#if NET11_0_OR_GREATER
+#if NET11_0_OR_GREATER
 		var typeInfo = serializerOptions.GetTypeInfo<TBody>();
 #else
 		var typeInfo = (JsonTypeInfo<TBody>)serializerOptions.GetTypeInfo(typeof(TBody));
@@ -123,10 +123,13 @@ public static class BulkRequestDataFactory
 	/// <param name="createHeaderFactory">A function which takes an instance of <typeparamref name="TEvent"/> and produces the operation header containing the action and optional meta data.</param>
 	/// <param name="ctx">The cancellation token to cancel operation.</param>
 	/// <returns></returns>
-	public static Task WriteBufferToStreamAsync<TEvent>(ArraySegment<TEvent> page, Stream stream,
-		IngestChannelOptionsBase<TEvent> options, Func<TEvent, BulkOperationHeader> createHeaderFactory,
-		CancellationToken ctx = default) =>
-		WriteBufferToStreamAsync(page, stream, options, e => BulkAction.From(createHeaderFactory(e)), ctx);
+	public static Task WriteBufferToStreamAsync<TEvent>(
+		ArraySegment<TEvent> page,
+		Stream stream,
+		IngestChannelOptionsBase<TEvent> options,
+		Func<TEvent, BulkOperationHeader> createHeaderFactory,
+		CancellationToken ctx = default
+	) => WriteBufferToStreamAsync(page, stream, options, e => BulkAction.From(createHeaderFactory(e)), ctx);
 
 	/// <summary>
 	/// Asynchronously write the NDJSON request body for a page of <typeparamref name="TEvent"/> events to <see cref="Stream"/>.
@@ -138,9 +141,13 @@ public static class BulkRequestDataFactory
 	/// <param name="createActionFactory">A function which takes an instance of <typeparamref name="TEvent"/> and produces its <see cref="BulkAction"/>.</param>
 	/// <param name="ctx">The cancellation token to cancel operation.</param>
 	/// <returns></returns>
-	public static async Task WriteBufferToStreamAsync<TEvent>(ArraySegment<TEvent> page, Stream stream,
-		IngestChannelOptionsBase<TEvent> options, Func<TEvent, BulkAction> createActionFactory,
-		CancellationToken ctx = default)
+	public static async Task WriteBufferToStreamAsync<TEvent>(
+		ArraySegment<TEvent> page,
+		Stream stream,
+		IngestChannelOptionsBase<TEvent> options,
+		Func<TEvent, BulkAction> createActionFactory,
+		CancellationToken ctx = default
+	)
 	{
 #if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
 		var items = page;
@@ -155,7 +162,8 @@ public static class BulkRequestDataFactory
 		for (var i = 0; i < items.Count; i++)
 		{
 			var @event = items[i];
-			if (@event == null) continue;
+			if (@event == null)
+				continue;
 			await WriteEventToStreamAsync(stream, @event, createActionFactory(@event), options, actionWriter, ctx).ConfigureAwait(false);
 		}
 	}
@@ -167,10 +175,17 @@ public static class BulkRequestDataFactory
 	/// </summary>
 	[UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026:RequiresUnreferencedCode", Justification = "We always provide a static JsonTypeInfoResolver")]
 	[UnconditionalSuppressMessage("AotAnalysis", "IL3050:RequiresDynamicCode", Justification = "We always provide a static JsonTypeInfoResolver")]
-	internal static async Task WriteEventToStreamAsync<TEvent>(Stream stream, TEvent @event,
-		BulkAction action, IngestChannelOptionsBase<TEvent> options, StreamActionWriter actionWriter, CancellationToken ctx)
+	internal static async Task WriteEventToStreamAsync<TEvent>(
+		Stream stream,
+		TEvent @event,
+		BulkAction action,
+		IngestChannelOptionsBase<TEvent> options,
+		StreamActionWriter actionWriter,
+		CancellationToken ctx
+	)
 	{
-		if (!await actionWriter.WritePrefixAsync(stream, action, ctx).ConfigureAwait(false)) return;
+		if (!await actionWriter.WritePrefixAsync(stream, action, ctx).ConfigureAwait(false))
+			return;
 
 		if (options.EventWriter?.WriteToStreamAsync != null)
 			await options.EventWriter.WriteToStreamAsync(stream, @event, ctx).ConfigureAwait(false);
@@ -188,10 +203,16 @@ public static class BulkRequestDataFactory
 	/// <param name="channelHash">Hash of channel for scripted hash updates</param>
 	/// <param name="options">The <see cref="IndexChannelOptions{TEvent}"/> for the channel.</param>
 	/// <param name="skipIndexName">Control whether the index name is included in the meta data for the operation.</param>
-	public static BulkAction CreateBulkActionForIndex<TEvent>(TEvent @event, string channelHash, IndexChannelOptions<TEvent> options, bool skipIndexName = false)
+	public static BulkAction CreateBulkActionForIndex<TEvent>(
+		TEvent @event,
+		string channelHash,
+		IndexChannelOptions<TEvent> options,
+		bool skipIndexName = false
+	)
 	{
 		var indexTime = options.TimestampLookup?.Invoke(@event) ?? DateTimeOffset.Now;
-		if (options.IndexOffset.HasValue) indexTime = indexTime.ToOffset(options.IndexOffset.Value);
+		if (options.IndexOffset.HasValue)
+			indexTime = indexTime.ToOffset(options.IndexOffset.Value);
 
 		var index = skipIndexName ? null : string.Format(InvariantCulture, options.IndexFormat, indexTime);
 		var id = options.BulkOperationIdLookup?.Invoke(@event);
@@ -221,10 +242,16 @@ public static class BulkRequestDataFactory
 	/// <param name="options">The <see cref="IndexChannelOptions{TEvent}"/> for the channel.</param>
 	/// <param name="skipIndexName">Control whether the index name is included in the meta data for the operation.</param>
 	/// <returns>A <see cref="BulkOperationHeader"/> instance.</returns>
-	public static BulkOperationHeader CreateBulkOperationHeaderForIndex<TEvent>(TEvent @event, string channelHash, IndexChannelOptions<TEvent> options, bool skipIndexName = false)
+	public static BulkOperationHeader CreateBulkOperationHeaderForIndex<TEvent>(
+		TEvent @event,
+		string channelHash,
+		IndexChannelOptions<TEvent> options,
+		bool skipIndexName = false
+	)
 	{
 		var indexTime = options.TimestampLookup?.Invoke(@event) ?? DateTimeOffset.Now;
-		if (options.IndexOffset.HasValue) indexTime = indexTime.ToOffset(options.IndexOffset.Value);
+		if (options.IndexOffset.HasValue)
+			indexTime = indexTime.ToOffset(options.IndexOffset.Value);
 
 		var index = skipIndexName ? string.Empty : string.Format(InvariantCulture, options.IndexFormat, indexTime);
 
@@ -232,30 +259,88 @@ public static class BulkRequestDataFactory
 
 		if (options.OperationMode == OperationMode.Index)
 			return skipIndexName
-				? !string.IsNullOrWhiteSpace(id) ? new IndexOperation { Id = id } : new IndexOperation()
-				: !string.IsNullOrWhiteSpace(id) ? new IndexOperation { Index = index, Id = id } : new IndexOperation { Index = index };
+				? !string.IsNullOrWhiteSpace(id)
+					? new IndexOperation
+					{
+						Id = id
+					}
+					: new IndexOperation()
+				: !string.IsNullOrWhiteSpace(id)
+					? new IndexOperation
+					{
+						Index = index,
+						Id = id
+					}
+					: new IndexOperation
+					{
+						Index = index
+					};
 
 		if (options.OperationMode == OperationMode.Create)
 			return skipIndexName
-				? !string.IsNullOrWhiteSpace(id) ? new CreateOperation { Id = id } : new CreateOperation()
-				: !string.IsNullOrWhiteSpace(id) ? new CreateOperation { Index = index, Id = id } : new CreateOperation { Index = index };
+				? !string.IsNullOrWhiteSpace(id)
+					? new CreateOperation
+					{
+						Id = id
+					}
+					: new CreateOperation()
+				: !string.IsNullOrWhiteSpace(id)
+					? new CreateOperation
+					{
+						Index = index,
+						Id = id
+					}
+					: new CreateOperation
+					{
+						Index = index
+					};
 
 		if (!string.IsNullOrWhiteSpace(id) && id != null && (options.BulkUpsertLookup?.Invoke(@event, id) ?? false))
-			return skipIndexName ? new UpdateOperation { Id = id } : new UpdateOperation { Id = id, Index = index };
+			return skipIndexName
+				? new UpdateOperation
+				{
+					Id = id
+				}
+				: new UpdateOperation
+				{
+					Id = id,
+					Index = index
+				};
 
 		if (!string.IsNullOrWhiteSpace(channelHash) && id != null && options.ScriptedHashBulkUpsertLookup is not null)
 		{
 			var hashInfo = options.ScriptedHashBulkUpsertLookup.Invoke(@event, channelHash);
 			return skipIndexName
-				? new ScriptedHashUpdateOperation { Id = id, UpdateInformation = hashInfo}
-				: new ScriptedHashUpdateOperation { Id = id, Index = index, UpdateInformation  = hashInfo };
+				? new ScriptedHashUpdateOperation
+				{
+					Id = id,
+					UpdateInformation = hashInfo
+				}
+				: new ScriptedHashUpdateOperation
+				{
+					Id = id,
+					Index = index,
+					UpdateInformation = hashInfo
+				};
 		}
 
 
-		return
-			!string.IsNullOrWhiteSpace(id)
-				? skipIndexName ? new IndexOperation { Id = id } : new IndexOperation { Index = index, Id = id }
-				: skipIndexName ? new CreateOperation() : new CreateOperation { Index = index };
+		return !string.IsNullOrWhiteSpace(id)
+			? skipIndexName
+				? new IndexOperation
+				{
+					Id = id
+				}
+				: new IndexOperation
+				{
+					Index = index,
+					Id = id
+				}
+			: skipIndexName
+				? new CreateOperation()
+				: new CreateOperation
+				{
+					Index = index
+				};
 	}
 }
-
