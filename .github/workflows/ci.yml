@@ -122,7 +122,10 @@ jobs:
       env:
         MISE_JOBS: "1"
 
-    - run: dotnet test --project tests/Elastic.Ingest.Elasticsearch.IntegrationTests -c Release --report-github
+    - run: mise run build -s
+      name: Build
+
+    - run: dotnet test --project tests/Elastic.Ingest.Elasticsearch.IntegrationTests -c Release --no-build --report-github
       name: Integration tests
 
   # The only job with a write token and the publishing secrets. It runs for a push to main and for a published release,
