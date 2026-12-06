@@ -8,7 +8,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Elastic.Clients.AgentBuilder.Conversations;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Elastic.Clients.AgentBuilder.IntegrationTests;
 

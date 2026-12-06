@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Elastic.Channels;
 using Elastic.Ingest.Elasticsearch.Indices;
 using Elastic.Transport;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 
 namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Legacy;

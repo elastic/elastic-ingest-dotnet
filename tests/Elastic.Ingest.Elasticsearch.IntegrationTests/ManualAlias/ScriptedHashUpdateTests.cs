@@ -10,7 +10,7 @@ using Elastic.Clients.Elasticsearch.IndexManagement;
 using Elastic.Ingest.Elasticsearch.Catalog;
 using Elastic.Ingest.Elasticsearch.Indices;
 using Elastic.Ingest.Elasticsearch.Strategies;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Elastic.Ingest.Elasticsearch.IntegrationTests.ManualAlias;
 

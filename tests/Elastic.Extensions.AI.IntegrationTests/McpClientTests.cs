@@ -6,7 +6,7 @@ using System;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using FluentAssertions;
+using AwesomeAssertions;
 using ModelContextProtocol.Client;
 
 namespace Elastic.Extensions.AI.IntegrationTests;

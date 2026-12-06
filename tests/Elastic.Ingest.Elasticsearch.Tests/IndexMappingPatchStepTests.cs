@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 using Elastic.Ingest.Elasticsearch.Strategies;
 using Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps;
 using Elastic.Transport;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Elastic.Ingest.Elasticsearch.Tests;
 

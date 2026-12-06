@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using Elastic.Ingest.Elasticsearch.Enrichment;
 using Elastic.Mapping;
 using Elastic.Transport;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Enrichment;
 
@@ -119,7 +119,7 @@ public class AiEnrichmentIntegrationTests(IngestionCluster cluster) : Integratio
 			}
 		}
 
-		(result.Enriched + result.Failed).Should().BeGreaterOrEqualTo(0);
+		(result.Enriched + result.Failed).Should().BeGreaterThanOrEqualTo(0);
 	}
 
 	// ── Per-field staleness / partial re-enrichment ──

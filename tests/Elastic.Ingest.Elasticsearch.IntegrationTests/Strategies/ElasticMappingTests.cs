@@ -8,7 +8,7 @@ using System.Text.Json;
 using Elastic.Ingest.Elasticsearch.Strategies;
 using Elastic.Mapping;
 using Elastic.Mapping.Analysis;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Strategies;
 

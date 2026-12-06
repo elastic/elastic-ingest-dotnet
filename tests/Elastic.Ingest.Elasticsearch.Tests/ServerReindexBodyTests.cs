@@ -5,7 +5,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 using Elastic.Ingest.Elasticsearch.Helpers;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 
 namespace Elastic.Ingest.Elasticsearch.Tests;

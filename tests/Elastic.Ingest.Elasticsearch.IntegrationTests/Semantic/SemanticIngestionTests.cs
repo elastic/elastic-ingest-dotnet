@@ -10,7 +10,7 @@ using Elastic.Clients.Elasticsearch.IndexManagement;
 using Elastic.Ingest.Elasticsearch.Indices;
 using Elastic.Ingest.Elasticsearch.Semantic;
 using Elastic.Ingest.Elasticsearch.Strategies;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 using static System.Globalization.CultureInfo;
 

@@ -9,7 +9,7 @@ using Elastic.Channels;
 using Elastic.Ingest.Elasticsearch.Helpers;
 using Elastic.Ingest.Elasticsearch.Indices;
 using Elastic.Transport;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 
 namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Helpers;

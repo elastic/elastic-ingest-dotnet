@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 using CsCheck;
 using Elastic.Channels;
 using Elastic.Ingest.Elasticsearch.Indices;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 
 namespace Elastic.Ingest.Elasticsearch.Tests.Bulk;

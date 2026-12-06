@@ -4,7 +4,7 @@
 
 using System.Buffers;
 using System.Collections.Generic;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Elastic.Ingest.Elasticsearch.Tests.Bulk;
 

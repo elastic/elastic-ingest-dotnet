@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Elastic.Channels;
 using Elastic.Transport;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 
 namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Strategies;

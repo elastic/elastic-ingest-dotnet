@@ -5,7 +5,7 @@
 #nullable enable
 
 using System;
-using FluentAssertions;
+using AwesomeAssertions;
 using TUnit.Core;
 
 namespace Elastic.Ingest.Elasticsearch.Tests;

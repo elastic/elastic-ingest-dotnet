@@ -102,6 +102,37 @@ jobs:
         if-no-files-found: error
         retention-days: 1
 
+  # The Elasticsearch integration tests start a real Elasticsearch (Elastic.Elasticsearch.Ephemeral) and run the channels,
+  # strategies and orchestrators against it over HTTP.
+  #
+  # Reports and does not block, for now: 11 of its 141 tests fail the same way on Elastic.Transport 0.17.3 and 2.0 (the
+  # security cluster does not start within two minutes on the runner, creating an inference endpoint answers 403 without the
+  # licence, and some template and enrichment assertions do not hold). Take continue-on-error away when they pass.
+  integration:
+    permissions:
+      contents: read # runs pull request code: no write token
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      with:
+        install_args: dotnet
+        cache: false
+      env:
+        MISE_JOBS: "1"
+
+    - run: mise run build -s
+      name: Build
+
+    - run: dotnet test --project tests/Elastic.Ingest.Elasticsearch.IntegrationTests -c Release --no-build --report-github
+      name: Integration tests
+
   # The only job with a write token and the publishing secrets. It runs for a push to main and for a published release,
   # never for a pull request, and only publishes what the build job built and tested.
   publish:
