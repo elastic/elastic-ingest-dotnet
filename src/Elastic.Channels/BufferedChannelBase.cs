@@ -127,6 +127,9 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// </summary>
 	public int MaxConcurrency { get; }
 
+	/// <summary>The ceiling of the default <see cref="MaxConcurrency"/>, which <see cref="Channels.BufferOptions.ExportMaxConcurrency"/> overrides.</summary>
+	public const int DefaultMaxExportConcurrency = 128;
+
 	/// <summary>
 	/// The number of exports that may run at the same time now: <see cref="MaxConcurrency"/>, or less while
 	/// <see cref="Channels.BufferOptions.AdaptiveConcurrency"/> is holding the channel back.
@@ -193,7 +196,9 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		var maxIn = Math.Max(Math.Max(1, BufferOptions.InboundBufferMaxSize), BufferOptions.OutboundBufferMaxSize);
 		var defaultMaxOut = Math.Max(1, BufferOptions.OutboundBufferMaxSize);
 		var calculatedConcurrency = (int)Math.Ceiling(maxIn / (double)defaultMaxOut);
-		var defaultConcurrency = Environment.ProcessorCount * 2;
+		// Exporting is waiting for the server, not computing, so the cores of this machine say nothing about how many exports are useful.
+		// The buffer sizes limit what is in flight; the ceiling only keeps a huge inbound buffer from asking for thousands of exports.
+		var defaultConcurrency = DefaultMaxExportConcurrency;
 		MaxConcurrency = BufferOptions.ExportMaxConcurrency ?? Math.Min(calculatedConcurrency, defaultConcurrency);
 
 		// The minimum out buffer the max of (1 or OutboundBufferMaxSize) as long as it does not exceed InboundBufferMaxSize / (MaxConcurrency * 2)

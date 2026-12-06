@@ -27,7 +27,7 @@ public class CalculatedPropertyTests
 		var channel = new NoopBufferedChannel(bufferOptions);
 
 		var expectedConcurrency =
-			Math.Max(1, Math.Min(maxInFlight / bufferSize, Environment.ProcessorCount * 2));
+			Math.Max(1, Math.Min(maxInFlight / bufferSize, NoopBufferedChannel.DefaultMaxExportConcurrency));
 		channel.MaxConcurrency.Should().Be(expectedConcurrency);
 		if (maxInFlight >= bufferSize)
 			channel.BatchExportSize.Should().Be(bufferSize);

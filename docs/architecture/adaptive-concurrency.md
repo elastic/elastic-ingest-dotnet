@@ -4,7 +4,7 @@ navigation_title: Adaptive concurrency
 
 # Adaptive concurrency
 
-The number of exports a channel runs at once is fixed by `ExportMaxConcurrency`. Against a server that is busy, a fixed number is either too low for an idle cluster or too high for a loaded one, and [the measurements](complexity-findings.md#export-concurrency) show no number is right for both. `AdaptiveConcurrency` lets the channel back off while the server pushes back and recover when it stops. It is off by default.
+The number of exports a channel runs at once is fixed by `ExportMaxConcurrency`. Against a server that is busy, a fixed number is either too low for an idle cluster or too high for a loaded one, and [the measurements](complexity-findings.md#export-concurrency) show no number is right for both. `AdaptiveConcurrency` lets the channel back off while the server pushes back and recover when it stops. It is on by default; set `BufferOptions.AdaptiveConcurrency` to `null` to keep the number fixed.
 
 ```csharp
 var options = new IngestChannelOptions<Doc>(transport, ctx)
@@ -17,7 +17,7 @@ var options = new IngestChannelOptions<Doc>(transport, ctx)
 };
 ```
 
-The channel starts at its ceiling, so with no push back it behaves exactly as it does without the option. `channel.ExportConcurrencyTarget` reads the limit now.
+The channel starts at its ceiling, so with no push back it runs exactly as many exports as it would without it. `channel.ExportConcurrencyTarget` reads the limit now.
 
 ## What pushes back
 

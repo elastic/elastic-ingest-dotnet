@@ -49,8 +49,13 @@ What it says:
 - The knee that matters is on the server: the write thread pool, its queue and the 429 answers. This server has none, so the table is an upper bound.
   It was **not measured against a real Elasticsearch**.
 
-Decision: no better fixed default exists, so neither the default nor its meaning changes. Two additions follow from the measurement, both opt in: a
-limit shared by several channels (`ExportConcurrencyLimiter`) and a limit that follows the server (`AdaptiveConcurrency`). Both come in their own pull requests.
+Decision: no better fixed number exists, and the cores of the client are the wrong variable. The default no longer includes them: it is the
+buffer sizes (`InboundBufferMaxSize / OutboundBufferMaxSize`) up to a ceiling of 128. Two additions follow from the measurement: a limit
+shared by several channels ([`ExportConcurrencyLimiter`](export-concurrency.md), opt in) and a limit that follows the server
+([`AdaptiveConcurrency`](adaptive-concurrency.md), on by default), which is what keeps the higher default from overloading a cluster.
+
+With the same server, 36 slots (the old default on this 18 core machine) against 100 and 200, events per second: 1,979,645, 2,974,460 and
+2,947,822 at 5 ms; 538,876, 991,151 and 1,314,934 at 50 ms.
 
 ## What was left alone, and why
 

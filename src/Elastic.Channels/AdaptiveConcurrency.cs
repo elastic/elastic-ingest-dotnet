@@ -11,7 +11,7 @@ namespace Elastic.Channels;
 /// <see cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}.MaxConcurrency"/>; set <see cref="BufferOptions.ExportMaxConcurrency"/> to raise it.
 /// <para>An export <em>pushes back</em> when it throws, or when the channel's <c>RetryBuffer</c> selects items to try again, which for Elasticsearch is a
 /// 429 or a 5xx. The rule is additive increase, multiplicative decrease, and is specified in the documentation
-/// (<c>architecture/adaptive-concurrency</c>). Off unless <see cref="BufferOptions.AdaptiveConcurrency"/> is set.</para>
+/// (<c>architecture/adaptive-concurrency</c>). On by default; set <see cref="BufferOptions.AdaptiveConcurrency"/> to <c>null</c> to keep the concurrency fixed.</para>
 /// </summary>
 public sealed class AdaptiveConcurrency
 {
