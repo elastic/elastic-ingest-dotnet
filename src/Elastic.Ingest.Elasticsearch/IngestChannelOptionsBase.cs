@@ -57,11 +57,33 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 		get => _returnItemIdentity;
 		set
 		{
-			if ((value & ~(Track.Id | Track.Index)) != 0)
+			if ((value & ~(Track.Id | Track.Index | Track.FailureStore)) != 0)
 				throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown Track flags.");
 			_returnItemIdentity = value;
 		}
 	}
+
+	private string? _pipeline;
+
+	/// <summary>
+	/// The ingest pipeline every document of a <c>_bulk</c> request goes through, sent as the <c>pipeline</c> parameter.
+	/// <c>"_none"</c> turns the index's default pipeline off. Defaults to <c>null</c>: nothing is sent.
+	/// </summary>
+	/// <exception cref="ArgumentException">The value is empty or whitespace.</exception>
+	public string? Pipeline { get => _pipeline; set => _pipeline = IngestChannelStatics.ValidatePipeline(value, nameof(value)); }
+
+	/// <summary>
+	/// When <c>true</c> sends <c>require_data_stream=true</c>: an action that would create a plain index because no data stream
+	/// template matches fails instead. Defaults to <c>false</c>: nothing is sent. Only meaningful for channels that write to a data stream.
+	/// </summary>
+	public bool RequireDataStream { get; set; }
+
+	/// <summary>
+	/// Sends <c>include_source_on_error</c>: whether Elasticsearch puts a part of the document in the error of an item it could not parse.
+	/// Defaults to <c>null</c>: nothing is sent and Elasticsearch decides (it includes the source).
+	/// <para>The source can hold sensitive data, and the error reaches the response callbacks and your logs.</para>
+	/// </summary>
+	public bool? IncludeSourceOnError { get; set; }
 
 	private IJsonTypeInfoResolver? _serializerContext;
 

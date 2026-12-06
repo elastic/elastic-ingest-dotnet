@@ -97,6 +97,18 @@ var sender = BulkSender.Create(transport, MyContext.Default.Order,
 
 Both are fixed for the lifetime of a sender. To vary them per call, keep one sender per setting. A sender is cheap, immutable and thread safe. There is deliberately no free form query string, so these options cannot collide with the built in `filter_path`.
 
+### Request parameters
+
+Three more options set a query parameter of every `_bulk` request. All three are off by default: when none is set the URL is exactly the one shown above, and the same properties exist on the channel options.
+
+| Option | Parameter sent | Effect |
+|--------|----------------|--------|
+| `Pipeline` | `pipeline=<id>` | Runs every document through that ingest pipeline. `"_none"` turns the index's default pipeline off for the request. `null` (the default) sends nothing. An empty or whitespace id throws `ArgumentException`. |
+| `RequireDataStream` | `require_data_stream=true` | Fails an action that would create a plain index because no data stream template matches, instead of creating it. `false` (the default) sends nothing. |
+| `IncludeSourceOnError` | `include_source_on_error=true` or `false` | Whether Elasticsearch puts a part of the document in the error of an item it could not parse. `null` (the default) sends nothing and the server decides (it includes the source by default). **The source can hold sensitive data**: the error reaches `BulkResponseItem.Error`, your callbacks and your logs. |
+
+The parameters follow `filter_path` in this order: `pipeline`, `require_data_stream`, `include_source_on_error`. The pipeline id is escaped, so any text is sent as that text. `RequireDataStream` makes no sense for a channel that writes to a plain index, and Elasticsearch rejects every document of such a request.
+
 ### Generated ids and resolved indices
 
 `BulkResponseItem.Id` and `BulkResponseItem.Index` report the `_id` and `_index` Elasticsearch used for each item. They are the only way to learn an id the server generated (`BulkAction.Index()` or `Create()` without an id) or the concrete index behind an alias (`WithRequireAlias()`) or a data stream. Neither is reported by default; ask for the fields you use with `ReturnItemIdentity`:
@@ -118,6 +130,9 @@ var generatedId = response.Items.First().Id;              // "AXx9kQ3pTzGm..." a
 |------|---------|-----------|
 | `Track.Id` | `Id`: the generated id, or the explicit id echoed back | learning ids Elasticsearch assigned |
 | `Track.Index` | `Index`: the concrete index that received the item | learning the backing index behind an alias or data stream |
+| `Track.FailureStore` | `FailureStore`: what happened to the item with respect to the data stream's failure store | telling a document that was kept in the failure store from one that was lost |
+
+`FailureStore` is a `BulkFailureStoreStatus`. Elasticsearch only reports it when it has something to say, so `NotReported` means the server said nothing: `Track.FailureStore` was not requested, or the item has no failure store status. `Used` means the document was rejected from the data stream and stored in its failure store. `Failed` means it was rejected from the failure store too, and is lost. `NotEnabled` means it was rejected and the data stream has no failure store. `Unknown` is a value this library does not know.
 
 Each field costs something, so request only what you use. A response item that only carries an action and a status is a shared, immutable instance and allocates nothing. An item that carries an `_id` is its own object (about 56 bytes) plus the id string (about 64 bytes), and the response is larger because every item repeats the field. The index string is reused across the items of a response, so `Track.Index` costs about half of `Track.Id`. Measured for 1,000 items: 18 KB without either field, 74 KB with `Track.Index`, 138 KB with `Track.Id` or both. Many workloads, for example logs written to a data stream, need neither and pay nothing.
 
