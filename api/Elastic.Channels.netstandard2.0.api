@@ -3,6 +3,7 @@ using System: Action, Action<,>, Action<>, Exception, Func<,>, TimeProvider
 using struct System: ArraySegment<>, TimeSpan
 using interface System: IDisposable
 using System.Collections.Generic: IAsyncEnumerable<>, ICollection<>, IEnumerable<>, IReadOnlyCollection<>, List<>
+using struct System.Collections.Generic: KeyValuePair<,>
 using System.Threading: CancellationTokenSource, CountdownEvent
 using struct System.Threading: CancellationToken
 using System.Threading.Channels: ChannelWriter<>
@@ -58,6 +59,7 @@ namespace Elastic.Channels
     BufferOptions BufferOptions { get; set; }
     CancellationToken? CancellationToken { get; set; }
     bool DisableDiagnostics { get; set; }
+    bool EnableMetrics { get; set; }
     Action? ExportBufferCallback { get; set; }
     Action<Exception>? ExportExceptionCallback { get; set; }
     Action<int, int>? ExportItemsAttemptCallback { get; set; }
@@ -66,6 +68,8 @@ namespace Elastic.Channels
     Action<IReadOnlyCollection<TEvent>>? ExportRetryCallback { get; set; }
     Action<int>? ExportRetryableCountCallback { get; set; }
     Action? InboundChannelStartedCallback { get; set; }
+    string? MetricsName { get; set; }
+    ICollection<KeyValuePair<string, object?>> MetricsTags { get; }
     Action? OutboundChannelExitedCallback { get; set; }
     Action? OutboundChannelStartedCallback { get; set; }
     Action? PublishToInboundChannelCallback { get; set; }

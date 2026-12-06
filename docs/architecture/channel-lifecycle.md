@@ -36,8 +36,42 @@ An item is counted when it is accepted, and stops being counted at exactly one o
 | Exhausted | The retry budget ran out, or the export threw and was not retried. The item is reported through `ExportMaxRetriesCallback`. |
 | Dropped by the inbound channel | `BufferItemDropped`, when the full mode drops items. |
 | Rejected by the server | `ServerRejectionCallback`. The item was exported, with a status that is not retryable. |
+| Abandoned | The export stopped before the item's next attempt: the channel's cancellation token was cancelled, the `BufferOptions.WaitHandle` count was reached, or an exception that did not come from `ExportAsync` cut the export short (a cancelled wait before a retry, a callback or `RetryBuffer` that throws). Only the items still waiting for an attempt are abandoned. No callback reports it. |
 
 The channel is drained when the count reaches zero after completion. Nothing estimates how many exports are left, and nothing polls.
+
+An item that is still in the inbound buffer, the inbound channel or the outbound channel when the channel is cancelled is not held by an export, so it never reaches an end: it stays counted and `WaitForDrainAsync` returns `false`.
+
+## Metrics
+
+Metrics are opt in: set `EnableMetrics` on the channel options. The channel then owns a `System.Diagnostics.Metrics.Meter` named `Elastic.Channels` and disposes it with the channel, so a measurement taken after `Dispose` is dropped. Every measurement carries the tag `channel`, which is `MetricsName` or the channel's type name, and the tags of `MetricsTags`. Two channels are told apart by that tag.
+
+The instruments have no state of their own. The counters add up at the places this page already marks, and the two gauges read counters the channel keeps for the lifecycle anyway.
+
+| Instrument | Kind | Counts |
+|---|---|---|
+| `elastic.channels.items.published` | counter | items accepted into the inbound channel |
+| `elastic.channels.items.publish.failed` | counter | writes that were not accepted |
+| `elastic.channels.items.ended` | counter | items that reached an end, tagged `end` with `exported`, `exhausted`, `dropped` or `abandoned` |
+| `elastic.channels.items.retried` | counter | items sent again, counted when the next attempt is scheduled |
+| `elastic.channels.items.pending` | gauge | items accepted that have not reached an end (the count of the lifecycle above) |
+| `elastic.channels.exports` | counter | calls of `ExportAsync`, tagged `outcome` with `response` or `exception` |
+| `elastic.channels.exports.inflight` | gauge | exports running |
+| `elastic.channels.export.items` | histogram | items per call of `ExportAsync` |
+| `elastic.channels.export.duration` | histogram | seconds per call of `ExportAsync`, on the channel's `TimeProvider` |
+| `elastic.channels.buffer.duration` | histogram | seconds a buffer waited between its first write and its flush |
+| `elastic.channels.writes.blocked` | counter | writes that had to wait for room in the inbound channel |
+
+`exported` is every item of a buffer the export gave a response for in which the item did not ask to be retried, whether or not the server accepted it. A document the server rejected for good is counted as exported, and is separately reported through `ServerRejectionCallback`.
+
+Invariants, and the properties in `tests/Elastic.Channels.Tests/ChannelMetricsProperties.cs` that check them:
+
+1. While the channel is quiet, `items.published` minus the sum of `items.ended` over its tags equals `items.pending`. Items are counted as pending before the write that accepts them, so during a write `pending` can be ahead.
+2. After a drain, `items.pending` and `exports.inflight` are 0.
+3. `exports.inflight` is never below 0 and never above `MaxConcurrency`.
+4. `exports` over both outcomes equals the calls of `ExportAsync`, and the sum of `export.items` equals the items passed to them.
+5. With a given retry plan, `items.retried` is the sum over items of the number of times the item asked for a retry within the budget.
+6. `items.ended` is recorded before the item stops being counted as pending, so a caller woken by the drain reads it.
 
 ## The flush timer
 

@@ -31,6 +31,21 @@ public abstract class ChannelOptionsBase<TEvent, TResponse> : IChannelCallbacks<
 	/// </summary>
 	public bool DisableDiagnostics { get; set; }
 
+	/// <summary>
+	/// Publishes metrics through a <c>System.Diagnostics.Metrics.Meter</c> named <c>Elastic.Channels</c>: the backlog, exports, retries and how items end.
+	/// Defaults to <c>false</c>: the channel does no extra work. See "Metrics" in the documentation for the instruments.
+	/// </summary>
+	public bool EnableMetrics { get; set; }
+
+	/// <summary>
+	/// The value of the <c>channel</c> tag of every measurement, to tell channels apart. Defaults to <c>null</c>: the channel's type name.
+	/// Only used with <see cref="EnableMetrics"/>.
+	/// </summary>
+	public string? MetricsName { get; set; }
+
+	/// <summary>Extra tags on every measurement, for example the deployment. Only used with <see cref="EnableMetrics"/>.</summary>
+	public ICollection<KeyValuePair<string, object?>> MetricsTags { get; } = new List<KeyValuePair<string, object?>>();
+
 	/// <summary> Provide an external cancellation token </summary>
 	public CancellationToken? CancellationToken { get; set; }
 
