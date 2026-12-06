@@ -63,7 +63,7 @@ public class PoolBalanceTests
 	[Test]
 	public async Task SendAsyncReturnsEverythingItRentedWhateverHappens()
 	{
-		var statuses = Gen.OneOfConst(201, 201, 400, 429, 503);
+		var statuses = Gen.OneOf(201, 201, 400, 429, 503);
 		var gen = Gen.Select(Gen.Int[0, 40], Gen.Int[0, 3], Gen.Int[-1, 40], Gen.Int[-1, 3])
 			.SelectMany(x => Gen.Select(Gen.Int[0, 3].Array[4], statuses.Array[200], (kinds, flat) => (x.Item1, x.Item2, throwAt: x.Item3, cancelAt: x.Item4, kinds, flat)));
 
@@ -132,7 +132,7 @@ public class PoolBalanceTests
 	[Test]
 	public async Task IngestAllReturnsEverythingItRentedAndLeavesNothingRunning()
 	{
-		var statuses = Gen.OneOfConst(201, 201, 400, 429, 503);
+		var statuses = Gen.OneOf(201, 201, 400, 429, 503);
 		var gen = Gen.Select(Gen.Int[0, 60], Gen.Int[1, 10], Gen.Int[1, 4], Gen.Int[0, 2])
 			.SelectMany(x => Gen.Select(Gen.Int[-1, 60], Gen.Int[-1, 60], Gen.Int[-1, 4], statuses.Array[300], (failAt, cancelAt, throwAttempt, flat) => (x.Item1, x.Item2, x.Item3, x.Item4, failAt, cancelAt, throwAttempt, flat)));
 

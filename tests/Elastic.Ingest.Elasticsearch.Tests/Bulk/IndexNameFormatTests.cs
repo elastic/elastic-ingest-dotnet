@@ -27,7 +27,7 @@ public class IndexNameFormatTests
 	private static readonly string[] Texts = ["", "docs-", "-latest", "my index", "é日本", "a{{b", "x}}y", "{{", "0"];
 
 	private static readonly Gen<string> Formats =
-		Gen.Select(Gen.OneOfConst(Texts), Gen.OneOfConst(Placeholders), Gen.OneOfConst(Texts), (a, p, b) => a + p + b);
+		Gen.Select(Gen.OneOf(Texts), Gen.OneOf(Placeholders), Gen.OneOf(Texts), (a, p, b) => a + p + b);
 
 	private static readonly Gen<DateTimeOffset> Times =
 		Gen.Select(Gen.Long[DateTimeOffset.MinValue.UtcTicks + TimeSpan.TicksPerDay * 2, DateTimeOffset.MaxValue.UtcTicks - TimeSpan.TicksPerDay * 2],

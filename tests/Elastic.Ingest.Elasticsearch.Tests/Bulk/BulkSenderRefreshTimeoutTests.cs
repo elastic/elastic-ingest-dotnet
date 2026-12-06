@@ -143,8 +143,8 @@ public class BulkSenderRefreshTimeoutTests
 
 	// ---- properties ----
 
-	private static readonly Gen<string> Targets = Gen.OneOfConst<string>(null, "", "  ", "a", "/a/", "a/b", "logs-*", "//x//", "my-index-000001");
-	private static readonly Gen<BulkRefresh?> Refreshes = Gen.OneOfConst<BulkRefresh?>(null, BulkRefresh.False, BulkRefresh.True, BulkRefresh.WaitFor);
+	private static readonly Gen<string> Targets = Gen.OneOf<string>(null, "", "  ", "a", "/a/", "a/b", "logs-*", "//x//", "my-index-000001");
+	private static readonly Gen<BulkRefresh?> Refreshes = Gen.OneOf<BulkRefresh?>(null, BulkRefresh.False, BulkRefresh.True, BulkRefresh.WaitFor);
 
 	[Test]
 	public async Task TheUrlIsWellFormedForEveryCombinationOfTargetAndRefresh()

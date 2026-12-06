@@ -363,13 +363,13 @@ public class BulkItemIdentityTests
 	// ---- properties ----
 
 	private static readonly string[] Actions = ["index", "create", "update", "delete"];
-	private static readonly Gen<string> Text = Gen.OneOfConst("a", "id-1", "é", "日本語", "😀", "with \"quote\"", "back\\slash", "line\nbreak", "", "gen-0-0");
+	private static readonly Gen<string> Text = Gen.OneOf("a", "id-1", "é", "日本語", "😀", "with \"quote\"", "back\\slash", "line\nbreak", "", "gen-0-0");
 
 	[Test]
 	public async Task ResponsesParseToExactlyTheirIdentityInAnyPropertyOrder()
 	{
-		var indexNames = Gen.OneOfConst("idx-a", "idx-b", ".ds-logs-2026.10.06-000001", "é");
-		var item = Gen.Select(Gen.Int[0, 3], Gen.OneOfConst(200, 201, 204, 400, 404, 409, 429, 503), Gen.Bool, Gen.Int[0, 2], Text, Gen.Int[0, 2], indexNames, Gen.Int);
+		var indexNames = Gen.OneOf("idx-a", "idx-b", ".ds-logs-2026.10.06-000001", "é");
+		var item = Gen.Select(Gen.Int[0, 3], Gen.OneOf(200, 201, 204, 400, 404, 409, 429, 503), Gen.Bool, Gen.Int[0, 2], Text, Gen.Int[0, 2], indexNames, Gen.Int);
 		await item.List[0, 40].SampleAsync(items =>
 		{
 			var ms = new System.IO.MemoryStream();
@@ -425,13 +425,13 @@ public class BulkItemIdentityTests
 		}, iter: 300);
 	}
 
-	private static readonly Gen<Track> AnyTrack = Gen.OneOfConst(Track.None, Track.Id, Track.Index, Track.Id | Track.Index);
+	private static readonly Gen<Track> AnyTrack = Gen.OneOf(Track.None, Track.Id, Track.Index, Track.Id | Track.Index);
 
 	[Test]
 	public async Task TheUrlRequestsExactlyTheTrackedFieldsForEveryCombination()
 	{
-		var targets = Gen.OneOfConst<string>(null, "", "a", "/a/", "logs-*");
-		var refreshes = Gen.OneOfConst<BulkRefresh?>(null, BulkRefresh.True, BulkRefresh.WaitFor);
+		var targets = Gen.OneOf<string>(null, "", "a", "/a/", "logs-*");
+		var refreshes = Gen.OneOf<BulkRefresh?>(null, BulkRefresh.True, BulkRefresh.WaitFor);
 		await Gen.Select(AnyTrack, targets, refreshes).SampleAsync(async x =>
 		{
 			var (track, target, refresh) = x;
@@ -449,7 +449,7 @@ public class BulkItemIdentityTests
 		}, iter: 200);
 	}
 
-	private static readonly Gen<BulkAction> AnyAction = Gen.Select(Gen.Int[0, 4], Gen.OneOfConst<string>(null, "", "  ", "id1"), Gen.Bool, Gen.OneOfConst<string>(null, "idx", "alias"), (kind, id, alias, index) =>
+	private static readonly Gen<BulkAction> AnyAction = Gen.Select(Gen.Int[0, 4], Gen.OneOf<string>(null, "", "  ", "id1"), Gen.Bool, Gen.OneOf<string>(null, "idx", "alias"), (kind, id, alias, index) =>
 	{
 		var explicitId = string.IsNullOrWhiteSpace(id) ? "needed" : id;
 		BulkAction a = kind switch
@@ -488,7 +488,7 @@ public class BulkItemIdentityTests
 	[Test]
 	public async Task IdentityIsCorrectPerPositionThroughRetriesOfAnyShape()
 	{
-		var statuses = Gen.OneOfConst(201, 201, 400, 503);
+		var statuses = Gen.OneOf(201, 201, 400, 503);
 		await Gen.Select(Gen.Int[1, 20], Gen.Int[0, 3], AnyTrack).SelectMany(x => statuses.Array[(x.Item2 + 1) * x.Item1].Select(flat => (n: x.Item1, retries: x.Item2, track: x.Item3, flat))).SampleAsync(async x =>
 		{
 			var (n, retries, track, flat) = x;
