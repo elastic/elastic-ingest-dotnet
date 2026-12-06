@@ -20,6 +20,38 @@ Two things account for it. Every inbound read allocated a `Task.Delay`, a `Task.
 
 The end to end `BulkIngestionBenchmarks` could not resolve changes of this size: their allocation varies by tens of MB between runs of the same code. Micro-benchmarks that call the step directly did.
 
+## Export concurrency
+
+`ExportMaxConcurrency` defaults to `min(InboundBufferMaxSize / OutboundBufferMaxSize, ProcessorCount * 2)`. An export holds its slot for the
+whole request, so the slots a channel needs depend on how long the server takes, not on the cores of the client: by Little's law,
+throughput is about `slots x batch / latency`.
+
+Measured with `benchmarks/Elastic.Ingest.Elasticsearch.HttpBenchmarks` (1,000 documents per batch, four producers, a server that answers after a
+fixed delay and does no work, 18 cores, 100,000 documents). Events per second:
+
+| slots | 5 ms | 50 ms | 200 ms |
+|---:|---:|---:|---:|
+| 1 | 121,792 | 18,940 | 4,938 |
+| 2 | 218,936 | 37,659 | 9,886 |
+| 4 | 424,781 | 74,889 | 19,651 |
+| 8 | 832,237 | 145,933 | 37,528 |
+| 16 | 1,405,576 | 267,671 | 69,721 |
+| 32 | 2,202,541 | 482,689 | 123,468 |
+| 64 | 2,440,554 | 827,933 | 236,868 |
+
+Reproduce with `--events 100000 --producers 4 --server-delay <ms> --concurrency 1,2,4,8,16,32,64 --batch 1000 --compression off --readonly false`.
+
+What it says:
+- Up to at least 64 slots throughput grows with the slots at 50 ms and 200 ms, and the client uses 0 to 6 percent of its CPU. Only at 5 ms does the
+  client itself become the limit, between 32 and 64 slots.
+- The default is therefore the wrong variable. A 2 core machine gets 4 slots: about 75,000 documents per second at 50 ms and 20,000 at 200 ms, with
+  the CPU idle. A 64 core machine gets 100 slots whatever the cluster behind it can take.
+- The knee that matters is on the server: the write thread pool, its queue and the 429 answers. This server has none, so the table is an upper bound.
+  It was **not measured against a real Elasticsearch**.
+
+Decision: no better fixed default exists, so neither the default nor its meaning changes. Two additions follow from the measurement, both opt in: a
+limit shared by several channels (`ExportConcurrencyLimiter`) and a limit that follows the server (`AdaptiveConcurrency`). Both come in their own pull requests.
+
 ## What was left alone, and why
 
 - **Sub-batching streams.** `ExportWithSubBatchingAsync` uses two `MemoryStream`s per page, and only when `OutboundBufferMaxBytes` is set. No benchmark shows it among the costs, so it is unchanged.
