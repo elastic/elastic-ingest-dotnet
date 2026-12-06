@@ -61,7 +61,7 @@ public class BufferOptions
 	/// <para>Defaults to the lesser of:</para>
 	/// <list type="bullet">
 	///		<item><see cref="InboundBufferMaxSize"/>/<see cref="OutboundBufferMaxSize"/></item>
-	///		<item>OR twice <see cref="Environment.ProcessorCount"/></item>
+	///		<item>OR <see cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}.DefaultMaxExportConcurrency"/> (128)</item>
 	/// </list>
 	/// <para>An export holds its slot for the whole request, including the wait for the server, so a slow or distant cluster may take more than this to be kept busy. Increase it to export more at once.</para>
 	/// </summary>
@@ -82,9 +82,9 @@ public class BufferOptions
 
 	/// <summary>
 	/// Lowers the number of concurrent exports while the server pushes back and raises it again when it stops, between
-	/// <see cref="AdaptiveConcurrency.Min"/> and the concurrency of the channel. <c>null</c>, the default, keeps the concurrency fixed.
+	/// <see cref="AdaptiveConcurrency.Min"/> and the concurrency of the channel. Set it to <c>null</c> to keep the concurrency fixed. On by default: the concurrency only goes down while exports push back.
 	/// </summary>
-	public AdaptiveConcurrency? AdaptiveConcurrency { get; set; }
+	public AdaptiveConcurrency? AdaptiveConcurrency { get; set; } = new();
 
 	/// <summary>
 	/// The times to retry an export if <see cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}.RetryBuffer"/> yields items to retry.

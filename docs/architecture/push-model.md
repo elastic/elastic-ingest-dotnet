@@ -72,10 +72,10 @@ When the number of inflight events approaches `InboundBufferMaxSize - DrainSize`
 Export concurrency is calculated automatically:
 
 ```
-MaxConcurrency = Min(Ceil(InboundBufferMaxSize / OutboundBufferMaxSize), ProcessorCount * 2)
+MaxConcurrency = Min(Ceil(InboundBufferMaxSize / OutboundBufferMaxSize), 128)
 ```
 
-A semaphore limits the number of concurrent `ExportAsync` calls to `MaxConcurrency`. You can override this with `BufferOptions.ExportMaxConcurrency`.
+The number of concurrent `ExportAsync` calls is limited to `MaxConcurrency` (see [the export gate](channel-lifecycle.md#the-export-gate)). The processor count is not part of it: an export waits for the server, so the cores of the client do not say how many are useful. You can override the value with `BufferOptions.ExportMaxConcurrency`. While exports push back, [adaptive concurrency](adaptive-concurrency.md), on by default, runs fewer.
 
 ## Retry with backoff
 

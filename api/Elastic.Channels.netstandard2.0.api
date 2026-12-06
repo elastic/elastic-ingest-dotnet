@@ -38,6 +38,7 @@ namespace Elastic.Channels
   abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : ChannelWriter<TEvent>, IBufferedChannel<TEvent>, IDisposable where TChannelOptions : ChannelOptionsBase<TEvent, TResponse> where TEvent : class where TResponse : class, new()
     protected BufferedChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, TResponse>>? callbackListeners)
     protected BufferedChannelBase(TChannelOptions options)
+    const int DefaultMaxExportConcurrency = 128
     int BatchExportSize { get; }
     IChannelDiagnosticsListener? DiagnosticsListener { get; }
     protected virtual TimeSpan DrainRequestTimeout { get; }
