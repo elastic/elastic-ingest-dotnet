@@ -74,7 +74,7 @@ Retry = BulkRetryPolicy.Default with
 }
 ```
 
-Only the failed items are re-sent, without serializing them again. **`response.Items` always lines up position by position with the items you passed in**, also after retries: each position holds the last result for that item, so `response.Items[i]` belongs to `items[i]`. A top level HTTP 429 re-sends the whole request (`RetryAllOnHttp429`).
+Only the failed items are re-sent, without serializing them again. **`response.Items` always lines up position by position with the items you passed in**, also after retries: each position holds the last result for that item, so `response.Items[i]` belongs to `items[i]`. A top level HTTP 429 or 503 re-sends the whole request (`RetryAllOnHttp429`); any other top level error ends the sending.
 
 ### Refresh and timeout
 

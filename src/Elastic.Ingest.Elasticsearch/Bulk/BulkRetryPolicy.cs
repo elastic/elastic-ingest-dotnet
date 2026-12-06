@@ -34,6 +34,6 @@ public sealed record BulkRetryPolicy
 	/// <summary>Decides if a failed item should be re-sent. Defaults to the 429, 502, 503 and 504 status codes.</summary>
 	public Func<BulkResponseItem, bool> IsRetryable { get; init; } = static item => IngestChannelStatics.RetryStatusCodes.Contains(item.Status);
 
-	/// <summary>Re-send the whole request when the HTTP response itself is a 429. Defaults to <c>true</c>.</summary>
+	/// <summary>Re-send the whole request when the HTTP response itself is a 429 or a 503, which both say the request was not processed. Defaults to <c>true</c>.</summary>
 	public bool RetryAllOnHttp429 { get; init; } = true;
 }

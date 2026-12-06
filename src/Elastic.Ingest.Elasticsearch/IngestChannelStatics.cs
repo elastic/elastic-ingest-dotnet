@@ -111,6 +111,14 @@ internal static class IngestChannelStatics
 		429
 	];
 
+	/// <summary>
+	/// Whether a whole <c>_bulk</c> request that was answered with this status is sent again: a 429 (rejected for load) and a 503 (the
+	/// node or the cluster could not take it). Both say the request was not processed, so sending it again indexes nothing twice. A 502 or a 504
+	/// does not say that, a gateway may have forwarded the request, so it is reported, not sent again. The same statuses on a single item are
+	/// in <see cref="RetryStatusCodes"/>: an item that failed says which of the documents did not make it.
+	/// </summary>
+	internal static bool RetriesWholeRequest(int? status) => status is 429 or 503;
+
 	public static readonly JsonSerializerOptions SerializerOptions = new(IngestSerializationContext.Default.Options)
 	{
 		Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,

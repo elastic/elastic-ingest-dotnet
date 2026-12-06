@@ -86,7 +86,7 @@ When an export fails or returns retryable items:
 3. Each retry waits according to `ExportBackoffPeriod` (default: `2 * (attempt + 1)` seconds)
 
 For Elasticsearch specifically:
-- HTTP 429 (Too Many Requests) retries the entire batch
+- HTTP 429 (Too Many Requests) and 503 (Service Unavailable) retry the entire batch
 - HTTP 500-599 retries individual failed items
 - Items with non-2xx status codes that aren't retryable are rejected
 

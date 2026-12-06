@@ -131,10 +131,10 @@ public class BulkSenderModelTests
 	[Test]
 	public async Task RetryStateMachineMatchesTheModelIncludingHttpLevelOutcomes()
 	{
-		// per attempt the HTTP outcome: 0 = normal response, 1 = HTTP 429 for the whole request, 2 = HTTP 500
+		// per attempt the HTTP outcome: 0 = normal response, 1 = HTTP 429 for the whole request, 2 = HTTP 500, 3 = HTTP 503 for the whole request
 		var itemStatus = Gen.OneOf(201, 201, 400, 409, 429, 503);
 		var gen = Gen.Select(Gen.Int[1, 20], Gen.Int[0, 4], Gen.Bool)
-			.SelectMany(x => Gen.Select(itemStatus.Array[(x.Item2 + 1) * x.Item1], Gen.Frequency((8, Gen.Const(0)), (2, Gen.Const(1)), (1, Gen.Const(2))).Array[x.Item2 + 1],
+			.SelectMany(x => Gen.Select(itemStatus.Array[(x.Item2 + 1) * x.Item1], Gen.Frequency((8, Gen.Const(0)), (2, Gen.Const(1)), (1, Gen.Const(2)), (2, Gen.Const(3))).Array[x.Item2 + 1],
 				(flat, http) => (n: x.Item1, retries: x.Item2, errorsFlag: x.Item3, flat, http)));
 
 		await gen.SampleAsync(async x =>
@@ -146,6 +146,7 @@ public class BulkSenderModelTests
 			{
 				1 => ScriptedResponse.Http(429),
 				2 => ScriptedResponse.Http(500),
+				3 => ScriptedResponse.Http(503),
 				_ => errorsFlag
 					? ScriptedResponse.Items(ScriptedTransport.IdsOf(r).Select(id => StatusFor(attempt, IndexOfId(id))).ToArray())
 					: ScriptedResponse.WithoutErrorsFlag(ScriptedTransport.IdsOf(r).Select(id => StatusFor(attempt, IndexOfId(id))).ToArray())
@@ -162,7 +163,8 @@ public class BulkSenderModelTests
 			{
 				expectedRequests.Add(remaining.ToArray());
 				if (http[attempt] == 2) { lastHttpOk = false; break; }
-				if (http[attempt] == 1) { lastHttpOk = false; continue; }
+				// a 429 or a 503 for the whole request is sent again, any other status ends the sending
+				if (http[attempt] is 1 or 3) { lastHttpOk = false; continue; }
 				lastHttpOk = true;
 				foreach (var i in remaining) final[i] = StatusFor(attempt, i);
 				remaining = remaining.Where(i => StatusFor(attempt, i) is 429 or 503).ToList();
