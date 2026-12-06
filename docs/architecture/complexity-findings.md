@@ -34,8 +34,8 @@ The end to end `BulkIngestionBenchmarks` could not resolve changes of this size:
 
 ## Decisions for the owners
 
-1. **`Elastic.Transport` 1.1.0.** The repository is on 0.17.3, while 1.0.0 and 1.1.0 are on nuget.org. Moving is a separate change.
-2. **CI runs two of eight test projects.** `Elastic.Mapping.Tests` and `Elastic.Clients.AgentBuilder.Tests` are unit tests and are not run in CI.
+1. **`Elastic.Transport` 2.0.** The repository builds on a 2.0 canary from the elastic feed. A release waits for 2.0 on nuget.org.
+2. **CI runs the unit tests only.** The four unit test projects run; the integration tests, which need an Elasticsearch or a Kibana, do not.
 3. **Merging the two orchestrators' shared code** into one base, now that their lifecycle is the same.
-4. **The open items of `AI_ENRICHMENT_REVIEW.md`**, an orphan-cleanup ID mismatch and fragile JSON splicing, are a separate feature area and are untouched.
+4. **AI enrichment** is a separate feature area and is untouched. Its earlier review is gone from the repository: the orphan-cleanup ID mismatch it described is fixed.
 5. **`netstandard2.0` and `netstandard2.1`** are still targeted. Dropping them would let the polyfills and the `#if` branches go.
