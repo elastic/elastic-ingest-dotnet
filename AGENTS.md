@@ -8,10 +8,12 @@ then `mise run <task>`. `mise tasks ls` lists them. Each task runs one target of
 |---|---|
 | `mise run build` | Clean, then build the solution (Release) |
 | `mise run test` | Build, then run the unit tests (Channels, Ingest.Elasticsearch, Mapping, AgentBuilder). The integration tests are not part of it |
+| `mise run api` | Regenerate `api/*.api`, the committed public API per target framework |
+| `mise run verify-api` | Fail when `api/` does not match the build |
 | `mise run format` | Format the C# code with curb. CI fails a pull request that `mise run format-check` would change |
 | `mise run pack` | Pack the NuGet packages and validate them |
 | `mise run release` | Test, then pack and validate the packages. Does not publish |
-| `mise run ci` | What CI runs on a push: formatting check, build, tests, packages |
+| `mise run ci` | What CI runs on a push: formatting check, build, API check, tests, packages |
 | `mise run clean` | Delete build output |
 
 Add `-s` to run a target without the targets it depends on (`mise run test -s`). After changing a target of the build project, run
@@ -27,6 +29,10 @@ Add `-s` to run a target without the targets it depends on (`mise run test -s`).
 
 ## Rules that bite
 
+- **Public API changes** need `mise run api` and the PublicApi snapshot accepted
+  (`SNAPSHOT_ACCEPT=1 dotnet test --project tests/Elastic.Ingest.PublicApi.Tests -c Release`). CI compares each pull request with its base
+  and with the latest release on nuget.org (the `assembly-differ` check) and fails on a breaking change unless the
+  `breaking-allowed` label is on the pull request.
 - **Warnings are errors** (`TreatWarningsAsErrors`).
 - **Target frameworks**: the libraries target `netstandard2.0`, `netstandard2.1`, `net8.0`, `net10.0` and `net11.0` (Mapping: `netstandard2.0`, `net8.0`, `net10.0`).
   Code in a library must compile on every one of them.

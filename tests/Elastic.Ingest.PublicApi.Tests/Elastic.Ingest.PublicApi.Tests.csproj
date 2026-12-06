@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <NoWarn>CS8002</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Nullean.Snapshots.PublicApi" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Elastic.Channels\Elastic.Channels.csproj" />
+    <ProjectReference Include="..\..\src\Elastic.Ingest.Transport\Elastic.Ingest.Transport.csproj" />
+    <ProjectReference Include="..\..\src\Elastic.Ingest.Elasticsearch\Elastic.Ingest.Elasticsearch.csproj" />
+    <ProjectReference Include="..\..\src\Elastic.Mapping\Elastic.Mapping.csproj" />
+  </ItemGroup>
+
+</Project>

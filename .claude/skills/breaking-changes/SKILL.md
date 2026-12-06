@@ -20,9 +20,10 @@ Label it `breaking` when a consumer who upgrades must change something or gets d
 These are not breaking: adding API, internal changes, fixing behaviour that contradicted the documentation (label
 that `bug` and say so in the PR body).
 
-A maintainer decides what is breaking and sets the label. Do not add `breaking-allowed` without the user's go-ahead. (The
-`assembly-differ` check, which sets `breaking` or `feature` itself from the public API and fails a break until
-`breaking-allowed` is on the pull request, comes with the `api/` baseline.)
+The `assembly-differ` check compares the public API with the latest release on nuget.org and sets `breaking` or
+`feature` itself. A breaking change fails it until a maintainer adds `breaking-allowed`, which says the break is
+intended. Do not add `breaking-allowed` without the user's go-ahead. The committed `api/*.api` files and the PublicApi
+snapshot change with it (`mise run api`, then accept the snapshot).
 
 ## In the PR body
 

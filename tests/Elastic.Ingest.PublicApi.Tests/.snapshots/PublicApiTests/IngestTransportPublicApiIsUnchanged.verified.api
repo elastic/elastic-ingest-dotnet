@@ -1,0 +1,22 @@
+assembly Elastic.Ingest.Transport
+using Elastic.Channels: ResponseItemsBufferedChannelBase<,,,>, ResponseItemsChannelOptionsBase<,,>
+using Elastic.Channels.Diagnostics: IChannelCallbacks<,>
+using Elastic.Transport: ITransport, ReflectionVersionInfo, TransportResponse
+using struct System: ArraySegment<>
+using System.Collections.Generic: ICollection<>
+using struct System.Threading: CancellationToken
+using System.Threading.Tasks: Task<>
+
+namespace Elastic.Ingest.Transport
+  static class LibraryVersion
+    static readonly ReflectionVersionInfo Current
+
+  abstract class TransportChannelBase<TChannelOptions, TEvent, TResponse, TBulkResponseItem> : ResponseItemsBufferedChannelBase<TChannelOptions, TEvent, TResponse, TBulkResponseItem> where TChannelOptions : TransportChannelOptionsBase<TEvent, TResponse, TBulkResponseItem> where TEvent : class where TResponse : TransportResponse, new()
+    protected TransportChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, TResponse>>? callbackListeners)
+    protected TransportChannelBase(TChannelOptions options)
+    protected abstract Task<TResponse> ExportAsync(ITransport transport, ArraySegment<TEvent> page, CancellationToken ctx = default)
+    protected override Task<TResponse> ExportAsync(ArraySegment<TEvent> buffer, CancellationToken ctx = default)
+
+  abstract class TransportChannelOptionsBase<TEvent, TResponse, TResponseItem> : ResponseItemsChannelOptionsBase<TEvent, TResponse, TResponseItem>
+    protected TransportChannelOptionsBase(ITransport transport)
+    ITransport Transport { get; }

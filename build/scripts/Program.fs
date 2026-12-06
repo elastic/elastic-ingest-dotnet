@@ -16,6 +16,10 @@ type Target =
     | Build
     /// Run build then tests
     | Test
+    /// Build Release and write the public API to api/, run it after an intended API change
+    | Api
+    /// Build Release and fail when api/ does not match the public API
+    | VerifyApi
     /// Run build, tests, and create and validate the packages shy of publishing them
     | Release
     /// Run the full release
@@ -27,9 +31,17 @@ type Target =
     /// Undocumented, dependent target
     | ValidatePackages
 
+let private apiProjects =
+    [ "src/Elastic.Channels/Elastic.Channels.csproj"
+      "src/Elastic.Ingest.Transport/Elastic.Ingest.Transport.csproj"
+      "src/Elastic.Ingest.Elasticsearch/Elastic.Ingest.Elasticsearch.csproj"
+      "src/Elastic.Mapping/Elastic.Mapping.csproj" ]
+    |> List.collect (fun p -> ["--project"; p])
+
 let private testProjects =
     [ "tests/Elastic.Channels.Tests"
       "tests/Elastic.Ingest.Elasticsearch.Tests"
+      "tests/Elastic.Ingest.PublicApi.Tests"
       // unit tests that did not run in CI: the mapping source generator and the Agent Builder client
       "tests/Elastic.Mapping.Tests"
       "tests/Elastic.Clients.AgentBuilder.Tests" ]
@@ -72,6 +84,20 @@ let main argv =
                     let projectFile = Path.GetFullPath(Path.Combine(project, Path.GetFileName project + ".csproj"))
                     sh $"dotnet test --project {projectFile} -c Release --report-github" }
 
+        | Api ->
+            target [] {
+                let! restored = succeeds $"dotnet tool restore"
+                if not restored then sh $"dotnet tool restore"
+                sh $"dotnet build -c Release"
+                sh $"dotnet assembly-differ api -o api {apiProjects}" }
+
+        | VerifyApi ->
+            target [] {
+                let! restored = succeeds $"dotnet tool restore"
+                if not restored then sh $"dotnet tool restore"
+                sh $"dotnet build -c Release"
+                sh $"dotnet assembly-differ api --verify api {apiProjects}" }
+
         | PristineCheck ->
             step [] {
                 let! status = text $"git status --porcelain"
@@ -113,7 +139,7 @@ let main argv =
         | Release ->
             command {
                 requires [PristineCheck; Test]
-                composes [GeneratePackages; ValidatePackages] }
+                composes [GeneratePackages; ValidatePackages; VerifyApi] }
 
         | Publish ->
             command {

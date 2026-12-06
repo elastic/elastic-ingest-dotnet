@@ -1,0 +1,175 @@
+assembly Elastic.Channels
+using System: Action, Action<,>, Action<>, Exception, Func<,>, TimeProvider
+using struct System: ArraySegment<>, TimeSpan
+using interface System: IDisposable
+using System.Collections.Generic: IAsyncEnumerable<>, ICollection<>, IEnumerable<>, IReadOnlyCollection<>, List<>
+using System.Threading: CancellationTokenSource, CountdownEvent
+using struct System.Threading: CancellationToken
+using System.Threading.Channels: ChannelWriter<>
+using struct System.Threading.Channels: BoundedChannelFullMode
+using System.Threading.Tasks: Task<>
+using struct System.Threading.Tasks: ValueTask<>
+
+namespace Elastic.Channels
+  class BufferOptions
+    BufferOptions()
+    BoundedChannelFullMode BoundedChannelFullMode { get; set; }
+    Func<int, TimeSpan> ExportBackoffPeriod { get; set; }
+    int? ExportMaxConcurrency { get; set; }
+    int ExportMaxRetries { get; set; }
+    Func<Exception, bool> ExportRetryOnException { get; set; }
+    int InboundBufferMaxSize { get; set; }
+    TimeSpan OutboundBufferMaxLifetime { get; set; }
+    int OutboundBufferMaxSize { get; set; }
+    TimeProvider TimeProvider { get; set; }
+    CountdownEvent? WaitHandle { get; set; }
+
+  abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : ChannelWriter<TEvent>, IBufferedChannel<TEvent>, IDisposable where TChannelOptions : ChannelOptionsBase<TEvent, TResponse> where TEvent : class where TResponse : class, new()
+    protected BufferedChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, TResponse>>? callbackListeners)
+    protected BufferedChannelBase(TChannelOptions options)
+    int BatchExportSize { get; }
+    IChannelDiagnosticsListener? DiagnosticsListener { get; }
+    protected virtual TimeSpan DrainRequestTimeout { get; }
+    int DrainSize { get; }
+    int ExportTasks { get; }
+    long InflightEvents { get; }
+    int InflightExportOperations { get; }
+    int MaxConcurrency { get; }
+    TChannelOptions Options { get; }
+    bool OutboundStarted { get; }
+    protected CancellationTokenSource TokenSource { get; }
+    virtual void Dispose()
+    protected abstract Task<TResponse> ExportAsync(ArraySegment<TEvent> buffer, CancellationToken ctx = default)
+    Task<IngestAllResult> IngestAllAsync(IAsyncEnumerable<TEvent> source, int? maxConcurrency = default, CancellationToken ctx = default)
+    Task<IngestAllResult> IngestAllAsync(IEnumerable<TEvent> source, int? maxConcurrency = default, CancellationToken ctx = default)
+    protected virtual ArraySegment<TEvent> RetryBuffer(TResponse response, ArraySegment<TEvent> currentBuffer, IWriteTrackingBuffer statistics)
+    override string ToString()
+    override bool TryComplete(Exception? error = null)
+    override bool TryWrite(TEvent item)
+    bool TryWriteMany(IEnumerable<TEvent> events)
+    ValueTask<bool> WaitForDrainAsync(TimeSpan? maxWait = default, CancellationToken ctx = default)
+    virtual Task<bool> WaitToWriteAsync(TEvent item, CancellationToken ctx = default)
+    override ValueTask<bool> WaitToWriteAsync(CancellationToken cancellationToken = default)
+    Task<bool> WaitToWriteManyAsync(IEnumerable<TEvent> events, CancellationToken ctx = default)
+
+  abstract class ChannelOptionsBase<TEvent, TResponse> : IChannelCallbacks<TEvent, TResponse>
+    protected ChannelOptionsBase()
+    Action<TEvent>? BufferItemDropped { get; set; }
+    BufferOptions BufferOptions { get; set; }
+    CancellationToken? CancellationToken { get; set; }
+    bool DisableDiagnostics { get; set; }
+    Action? ExportBufferCallback { get; set; }
+    Action<Exception>? ExportExceptionCallback { get; set; }
+    Action<int, int>? ExportItemsAttemptCallback { get; set; }
+    Action<IReadOnlyCollection<TEvent>>? ExportMaxRetriesCallback { get; set; }
+    Action<TResponse, IWriteTrackingBuffer>? ExportResponseCallback { get; set; }
+    Action<IReadOnlyCollection<TEvent>>? ExportRetryCallback { get; set; }
+    Action<int>? ExportRetryableCountCallback { get; set; }
+    Action? InboundChannelStartedCallback { get; set; }
+    Action? OutboundChannelExitedCallback { get; set; }
+    Action? OutboundChannelStartedCallback { get; set; }
+    Action? PublishToInboundChannelCallback { get; set; }
+    Action? PublishToInboundChannelFailureCallback { get; set; }
+    Action? PublishToOutboundChannelCallback { get; set; }
+    Action? PublishToOutboundChannelFailureCallback { get; set; }
+
+  interface IBufferedChannel<in TEvent> : IDisposable
+    IChannelDiagnosticsListener? DiagnosticsListener { get; }
+    bool TryWrite(TEvent item)
+    bool TryWriteMany(IEnumerable<TEvent> events)
+    Task<bool> WaitToWriteAsync(TEvent item, CancellationToken ctx = default)
+    Task<bool> WaitToWriteManyAsync(IEnumerable<TEvent> events, CancellationToken ctx = default)
+
+  class IngestAllResult
+    IngestAllResult(long read, long batches, long retriesExhausted)
+    long Batches { get; }
+    long Read { get; }
+    long RetriesExhausted { get; }
+
+  abstract class ResponseItemsBufferedChannelBase<TChannelOptions, TEvent, TResponse, TBulkResponseItem> : BufferedChannelBase<TChannelOptions, TEvent, TResponse> where TChannelOptions : ResponseItemsChannelOptionsBase<TEvent, TResponse, TBulkResponseItem> where TEvent : class where TResponse : class, new()
+    protected ResponseItemsBufferedChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, TResponse>>? callbackListeners)
+    protected ResponseItemsBufferedChannelBase(TChannelOptions options)
+    protected virtual bool AllItemsSucceeded(TResponse response)
+    protected abstract bool RejectEvent((TEvent, TBulkResponseItem) item)
+    protected abstract bool Retry(TResponse response)
+    protected abstract bool RetryAllItems(TResponse response)
+    protected override ArraySegment<TEvent> RetryBuffer(TResponse response, ArraySegment<TEvent> currentBuffer, IWriteTrackingBuffer statistics)
+    protected abstract bool RetryEvent((TEvent, TBulkResponseItem) item)
+    protected abstract List<(TEvent, TBulkResponseItem)> Zip(TResponse response, IReadOnlyCollection<TEvent> page)
+
+  abstract class ResponseItemsChannelOptionsBase<TEvent, TResponse, TBulkResponseItem> : ChannelOptionsBase<TEvent, TResponse>
+    protected ResponseItemsChannelOptionsBase()
+    Action<List<(TEvent, TBulkResponseItem)>>? ServerRejectionCallback { get; set; }
+
+namespace Elastic.Channels.Buffers
+  interface IOutboundBuffer<TEvent> : IWriteTrackingBuffer, IDisposable
+    ArraySegment<TEvent> GetArraySegment()
+
+  interface IWriteTrackingBuffer
+    int Count { get; }
+    TimeSpan? DurationSinceFirstWrite { get; }
+    long EstimatedBytes { get; }
+
+namespace Elastic.Channels.Diagnostics
+  class ChannelDiagnosticsListener<TEvent, TResponse> : IChannelCallbacks<TEvent, TResponse>, IChannelDiagnosticsListener
+    ChannelDiagnosticsListener(string? name = null)
+    Action? ExportBufferCallback { get; }
+    Action<Exception>? ExportExceptionCallback { get; }
+    Action<int, int>? ExportItemsAttemptCallback { get; }
+    Action<IReadOnlyCollection<TEvent>>? ExportMaxRetriesCallback { get; }
+    Action<TResponse, IWriteTrackingBuffer>? ExportResponseCallback { get; }
+    Action<IReadOnlyCollection<TEvent>>? ExportRetryCallback { get; }
+    Action<int>? ExportRetryableCountCallback { get; set; }
+    Action? InboundChannelStartedCallback { get; }
+    Exception? ObservedException { get; }
+    Action? OutboundChannelExitedCallback { get; }
+    Action? OutboundChannelStartedCallback { get; }
+    bool PublishSuccess { get; }
+    Action? PublishToInboundChannelCallback { get; }
+    Action? PublishToInboundChannelFailureCallback { get; }
+    Action? PublishToOutboundChannelCallback { get; }
+    Action? PublishToOutboundChannelFailureCallback { get; }
+    override string ToString()
+
+  class DiagnosticsBufferedChannel : NoopBufferedChannel
+    DiagnosticsBufferedChannel(BufferOptions options, bool observeConcurrency = false, string? name = null)
+    DiagnosticsBufferedChannel(NoopBufferedChannel.NoopChannelOptions options, string? name = null)
+    long BufferMismatches { get; }
+    protected override Task<NoopBufferedChannel.NoopResponse> ExportAsync(ArraySegment<NoopBufferedChannel.NoopEvent> buffer, CancellationToken ctx = default)
+    override string ToString()
+
+  interface IChannelCallbacks<in TEvent, in TResponse>
+    Action? ExportBufferCallback { get; }
+    Action<Exception>? ExportExceptionCallback { get; }
+    Action<int, int>? ExportItemsAttemptCallback { get; }
+    Action<IReadOnlyCollection<TEvent>>? ExportMaxRetriesCallback { get; }
+    Action<TResponse, IWriteTrackingBuffer>? ExportResponseCallback { get; }
+    Action<IReadOnlyCollection<TEvent>>? ExportRetryCallback { get; }
+    Action<int>? ExportRetryableCountCallback { get; }
+    Action? InboundChannelStartedCallback { get; }
+    Action? OutboundChannelExitedCallback { get; }
+    Action? OutboundChannelStartedCallback { get; }
+    Action? PublishToInboundChannelCallback { get; }
+    Action? PublishToInboundChannelFailureCallback { get; }
+    Action? PublishToOutboundChannelCallback { get; }
+    Action? PublishToOutboundChannelFailureCallback { get; }
+
+  interface IChannelDiagnosticsListener
+    Exception? ObservedException { get; }
+    bool PublishSuccess { get; }
+
+  class NoopBufferedChannel : BufferedChannelBase<NoopBufferedChannel.NoopChannelOptions, NoopBufferedChannel.NoopEvent, NoopBufferedChannel.NoopResponse>
+    NoopBufferedChannel(BufferOptions options, ICollection<IChannelCallbacks<NoopBufferedChannel.NoopEvent, NoopBufferedChannel.NoopResponse>>? channelListeners = null, bool observeConcurrency = false)
+    NoopBufferedChannel(NoopBufferedChannel.NoopChannelOptions options, ICollection<IChannelCallbacks<NoopBufferedChannel.NoopEvent, NoopBufferedChannel.NoopResponse>>? channelListeners = null)
+    long ExportedBuffers { get; }
+    int ObservedConcurrency { get; }
+    protected override Task<NoopBufferedChannel.NoopResponse> ExportAsync(ArraySegment<NoopBufferedChannel.NoopEvent> buffer, CancellationToken ctx = default)
+    override string ToString()
+    class NoopChannelOptions : ChannelOptionsBase<NoopBufferedChannel.NoopEvent, NoopBufferedChannel.NoopResponse>
+      NoopChannelOptions()
+      bool TrackConcurrency { get; set; }
+    class NoopEvent
+      NoopEvent()
+      long? Id { get; set; }
+    class NoopResponse
+      NoopResponse()

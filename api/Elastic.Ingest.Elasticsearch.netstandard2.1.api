@@ -1,0 +1,1025 @@
+assembly Elastic.Ingest.Elasticsearch
+using Elastic.Channels: IngestAllResult
+using interface Elastic.Channels: IBufferedChannel<>
+using Elastic.Channels.Diagnostics: IChannelCallbacks<,>, IChannelDiagnosticsListener
+using Elastic.Ingest.Transport: TransportChannelBase<,,,>, TransportChannelOptionsBase<,,>
+using Elastic.Mapping: AiIndexActor, AiInfrastructure, ElasticsearchTypeContext, IAiEnrichmentProvider, IStaticMappingResolver<>
+using struct Elastic.Mapping: WiredStreamIngestEndpoint
+using Elastic.Transport: ITransport, JsonResponse
+using Elastic.Transport.Products.Elasticsearch: ElasticsearchResponse, ErrorCause
+using System: Action<,>, Action<>, FlagsAttribute, Func<,,,>, Func<,,>, Func<,>, Func<>, ObsoleteAttribute, Type
+using struct System: ArraySegment<>, DateTimeOffset, ReadOnlyMemory<>, ReadOnlySpan<>, TimeSpan
+using interface System: IAsyncDisposable, IDisposable, IEquatable<>
+using System.Buffers: ArrayBufferWriter<>
+using System.Collections.Generic: Dictionary<,>, IAsyncEnumerable<>, ICollection<>, IDictionary<,>, IEnumerable<>, IReadOnlyCollection<>, IReadOnlyDictionary<,>, IReadOnlyList<>, List<>
+using System.IO: Stream
+using System.Runtime.CompilerServices: EnumeratorCancellationAttribute
+using System.Text: StringBuilder
+using System.Text.Json: JsonSerializerOptions
+using System.Text.Json.Serialization: JsonConverterAttribute, JsonPropertyNameAttribute, JsonSerializerContext
+using System.Text.Json.Serialization.Metadata: JsonTypeInfo<>
+using struct System.Threading: CancellationToken
+using System.Threading.Tasks: Task, Task<>
+using struct System.Threading.Tasks: ValueTask
+
+namespace Elastic.Ingest.Elasticsearch
+  enum BootstrapMethod
+    None = 0
+    Silent = 1
+    Failure = 2
+
+  class DeltaOrchestratorContext<TEvent> : ISyncOrchestratorContext where TEvent : class
+    DeltaOrchestratorContext()
+    DateTimeOffset BatchTimestamp { get; init; }
+    IReadOnlyList<RolloverBackfillTask> PendingRolloverBackfills { get; init; }
+    string PrimaryReadAlias { get; init; }
+    IndexRolloverInfo? PrimaryRollover { get; init; }
+    string PrimaryWriteAlias { get; init; }
+    string SecondaryReadAlias { get; init; }
+    IndexRolloverInfo? SecondaryRollover { get; init; }
+    string SecondaryWriteAlias { get; init; }
+    IngestSyncStrategy Strategy { get; init; }
+
+  class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent>, IBufferedChannel<TEvent>, IDisposable where TEvent : class
+    DeltaSyncOrchestrator(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary)
+    DeltaSyncOrchestrator(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary)
+    string BatchIndexDateField { get; init; }
+    DateTimeOffset BatchTimestamp { get; }
+    Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; init; }
+    Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; init; }
+    IChannelDiagnosticsListener? DiagnosticsListener { get; }
+    string LastUpdatedField { get; init; }
+    Func<DeltaOrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; init; }
+    Action<string, ReindexProgress>? OnReindexProgress { get; init; }
+    Action<IndexRolloverInfo>? OnRolloverDecision { get; init; }
+    AiIndexActor? Provenance { get; init; }
+    IngestSyncStrategy Strategy { get; }
+    ISyncOrchestrator<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
+    IAsyncEnumerable<RolloverBackfillProgress> BackfillRolledOverIndicesAsync([EnumeratorCancellation] CancellationToken ct = default)
+    Task<bool> CompleteAsync(TimeSpan? drainMaxWait = default, CancellationToken ctx = default)
+    void Dispose()
+    Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
+    bool TryWrite(TEvent item)
+    bool TryWriteMany(IEnumerable<TEvent> events)
+    Task<bool> WaitToWriteAsync(TEvent item, CancellationToken ctx = default)
+    Task<bool> WaitToWriteManyAsync(IEnumerable<TEvent> events, CancellationToken ctx = default)
+
+  interface IElasticsearchEventWriter<TEvent>
+    Action<ArrayBufferWriter<byte>, TEvent>? WriteToArrayBuffer { get; set; }
+    Func<Stream, TEvent, CancellationToken, Task>? WriteToStreamAsync { get; set; }
+
+  interface ISyncOrchestratorContext
+    DateTimeOffset BatchTimestamp { get; }
+    string PrimaryReadAlias { get; }
+    IndexRolloverInfo? PrimaryRollover { get; }
+    string PrimaryWriteAlias { get; }
+    string SecondaryReadAlias { get; }
+    IndexRolloverInfo? SecondaryRollover { get; }
+    string SecondaryWriteAlias { get; }
+    IngestSyncStrategy Strategy { get; }
+
+  interface ISyncOrchestrator<TEvent> : IBufferedChannel<TEvent>, IDisposable where TEvent : class
+    DateTimeOffset BatchTimestamp { get; }
+    IngestSyncStrategy Strategy { get; }
+    ISyncOrchestrator<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
+    Task<bool> CompleteAsync(TimeSpan? drainMaxWait = default, CancellationToken ctx = default)
+    Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
+
+  class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent>, IBufferedChannel<TEvent>, IDisposable where TEvent : class
+    IncrementalSyncOrchestrator(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary)
+    IncrementalSyncOrchestrator(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary)
+    string BatchIndexDateField { get; init; }
+    DateTimeOffset BatchTimestamp { get; }
+    Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; init; }
+    Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; init; }
+    IChannelDiagnosticsListener? DiagnosticsListener { get; }
+    bool ForceReindex { get; init; }
+    string LastUpdatedField { get; init; }
+    Action<string, DeleteByQueryProgress>? OnDeleteByQueryProgress { get; init; }
+    Func<OrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; init; }
+    Action<string, ReindexProgress>? OnReindexProgress { get; init; }
+    Action<IndexRolloverInfo>? OnRolloverDecision { get; init; }
+    AiIndexActor? Provenance { get; init; }
+    IngestSyncStrategy Strategy { get; }
+    ISyncOrchestrator<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
+    Task<bool> ApplyAllAliasesAsync(CancellationToken ctx = default)
+    Task<bool> CompleteAsync(TimeSpan? drainMaxWait = default, CancellationToken ctx = default)
+    void Dispose()
+    Task<bool> DrainAllAsync(TimeSpan? maxWait = default, CancellationToken ctx = default)
+    Task<bool> RefreshAllAsync(CancellationToken ctx = default)
+    Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
+    bool TryWrite(TEvent item)
+    bool TryWriteMany(IEnumerable<TEvent> events)
+    Task<bool> WaitToWriteAsync(TEvent item, CancellationToken ctx = default)
+    Task<bool> WaitToWriteManyAsync(IEnumerable<TEvent> events, CancellationToken ctx = default)
+
+  record IndexRolloverInfo : IEquatable<IndexRolloverInfo>
+    protected IndexRolloverInfo(IndexRolloverInfo original)
+    IndexRolloverInfo(string Label, string LocalHash, string RemoteHash, bool RolledOver)
+    protected virtual Type EqualityContract { get; }
+    string Label { get; init; }
+    string LocalHash { get; init; }
+    string RemoteHash { get; init; }
+    bool RolledOver { get; init; }
+    virtual IndexRolloverInfo <Clone>$()
+    void Deconstruct(out string Label, out string LocalHash, out string RemoteHash, out bool RolledOver)
+    virtual bool Equals(IndexRolloverInfo? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    protected virtual bool PrintMembers(StringBuilder builder)
+    override string ToString()
+    static bool operator ==(IndexRolloverInfo? left, IndexRolloverInfo? right)
+    static bool operator !=(IndexRolloverInfo? left, IndexRolloverInfo? right)
+
+  abstract class IngestChannelBase<TDocument, TChannelOptions> : TransportChannelBase<TChannelOptions, TDocument, BulkResponse, BulkResponseItem> where TDocument : class where TChannelOptions : IngestChannelOptionsBase<TDocument>
+    protected IngestChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners)
+    protected IngestChannelBase(TChannelOptions options)
+    protected virtual bool AlwaysBootstrapComponentTemplates { get; }
+    protected virtual string BulkPathAndQuery { get; }
+    string ChannelHash { get; protected set; }
+    protected override TimeSpan DrainRequestTimeout { get; }
+    protected virtual string? MappingVersion { get; }
+    protected abstract string RefreshTargets { get; }
+    protected abstract string TemplateName { get; }
+    protected abstract string TemplateWildcard { get; }
+    protected override bool AllItemsSucceeded(BulkResponse response)
+    virtual bool BootstrapElasticsearch(BootstrapMethod bootstrapMethod)
+    virtual Task<bool> BootstrapElasticsearchAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
+    protected abstract BulkAction CreateBulkOperationHeader(TDocument document)
+    Task<BulkResponse> DirectWriteAsync(params TDocument[] documents)
+    Task<BulkResponse> DirectWriteAsync(IReadOnlyList<TDocument> documents, int retries, TimeSpan? backoffPeriod = default, CancellationToken ctx = default)
+    Task<BulkResponse> DirectWriteAsync(IReadOnlyList<TDocument> documents, CancellationToken ctx = default)
+    protected override Task<BulkResponse> ExportAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx = default)
+    protected void GenerateChannelHash(BootstrapMethod bootstrapMethod, out string settingsName, out string settingsBody, out string mappingsName, out string mappingsBody)
+    protected virtual IReadOnlyDictionary<string, string> GetDefaultComponentIndexSettings()
+    protected (string, string) GetDefaultComponentSettings(BootstrapMethod bootstrapMethod, string indexTemplateName)
+    protected abstract (string, string) GetDefaultIndexTemplate(string name, string match, string mappingsName, string settingsName, string hash)
+    TemplateMetadata GetIndexTemplateMeta()
+    Task<TemplateMetadata> GetIndexTemplateMetaAsync(CancellationToken ctx = default)
+    protected virtual string? GetMappingSettings()
+    protected virtual string? GetMappings()
+    protected bool IndexTemplateExists(string name)
+    protected Task<bool> IndexTemplateExistsAsync(string name, CancellationToken ctx = default)
+    protected bool IsServerless(BootstrapMethod bootstrapMethod)
+    protected bool PutComponentTemplate(BootstrapMethod bootstrapMethod, string name, string body)
+    protected Task<bool> PutComponentTemplateAsync(BootstrapMethod bootstrapMethod, string name, string body, CancellationToken ctx = default)
+    protected bool PutIndexTemplate(BootstrapMethod bootstrapMethod, string name, string body)
+    protected Task<bool> PutIndexTemplateAsync(BootstrapMethod bootstrapMethod, string name, string body, CancellationToken ctx = default)
+    bool Refresh()
+    Task<bool> RefreshAsync(CancellationToken ctx = default)
+    protected override bool RejectEvent((TDocument, BulkResponseItem) item)
+    protected override bool Retry(BulkResponse response)
+    protected override bool RetryAllItems(BulkResponse response)
+    protected override bool RetryEvent((TDocument, BulkResponseItem) item)
+    bool ShouldSkipBootstrap(string hash)
+    Task<bool> ShouldSkipBootstrapAsync(string hash, CancellationToken ctx = default)
+    protected override List<(TDocument, BulkResponseItem)> Zip(BulkResponse response, IReadOnlyCollection<TDocument> page)
+    protected class HeadIndexTemplateResponse : ElasticsearchResponse
+      HeadIndexTemplateResponse()
+    protected class PutComponentTemplateResponse : ElasticsearchResponse
+      PutComponentTemplateResponse()
+    protected class PutIndexTemplateResponse : ElasticsearchResponse
+      PutIndexTemplateResponse()
+    protected class RefreshResponse : ElasticsearchResponse
+      RefreshResponse()
+
+  abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptionsBase<TEvent, BulkResponse, BulkResponseItem>
+    protected IngestChannelOptionsBase(ITransport transport)
+    IElasticsearchEventWriter<TEvent>? EventWriter { get; set; }
+    Track ReturnItemIdentity { get; set; }
+    JsonSerializerContext SerializerContext { set; }
+    JsonSerializerContext[] SerializerContexts { set; }
+    [Obsolete("Temporary exposed expert option, used to evaluate two different approaches to serialization")]
+    bool UseReadOnlyMemory { get; set; }
+
+  class IngestChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent> where TEvent : class
+    IngestChannelOptions(ITransport transport, IIngestStrategy<TEvent> strategy, ElasticsearchTypeContext? typeContext = null)
+    IngestChannelOptions(ITransport transport, ElasticsearchTypeContext typeContext, DateTimeOffset? batchTimestamp = default, string? indexNameOverride = null)
+    IIngestStrategy<TEvent> Strategy { get; }
+    ElasticsearchTypeContext? TypeContext { get; }
+
+  class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOptions<TEvent>> where TEvent : class
+    IngestChannel(IngestChannelOptions<TEvent> options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners)
+    IngestChannel(IngestChannelOptions<TEvent> options)
+    protected override string BulkPathAndQuery { get; }
+    string IndexName { get; }
+    IIndexProvisioningStrategy ProvisioningStrategy { get; }
+    protected override string RefreshTargets { get; }
+    protected override string TemplateName { get; }
+    protected override string TemplateWildcard { get; }
+    bool ApplyAliases(string indexName)
+    Task<bool> ApplyAliasesAsync(string indexName, CancellationToken ctx = default)
+    override bool BootstrapElasticsearch(BootstrapMethod bootstrapMethod)
+    override Task<bool> BootstrapElasticsearchAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
+    protected override BulkAction CreateBulkOperationHeader(TEvent document)
+    protected override (string, string) GetDefaultIndexTemplate(string name, string match, string mappingsName, string settingsName, string hash)
+    bool Rollover(string? maxAge = null, string? maxSize = null, long? maxDocs = default)
+    Task<bool> RolloverAsync(string? maxAge = null, string? maxSize = null, long? maxDocs = default, CancellationToken ctx = default)
+
+  enum IngestSyncStrategy
+    Reindex = 0
+    Multiplex = 1
+
+  class OrchestratorContext<TEvent> : ISyncOrchestratorContext where TEvent : class
+    OrchestratorContext()
+    DateTimeOffset BatchTimestamp { get; init; }
+    string PrimaryReadAlias { get; init; }
+    IndexRolloverInfo? PrimaryRollover { get; init; }
+    string PrimaryWriteAlias { get; init; }
+    string SecondaryReadAlias { get; init; }
+    IndexRolloverInfo? SecondaryRollover { get; init; }
+    string SecondaryWriteAlias { get; init; }
+    IngestSyncStrategy Strategy { get; init; }
+
+  class RolloverBackfillProgress
+    RolloverBackfillProgress()
+    bool Completed { get; init; }
+    string DestinationIndex { get; init; }
+    long Failed { get; init; }
+    string Label { get; init; }
+    long Processed { get; init; }
+    string SourceIndex { get; init; }
+    long Total { get; init; }
+
+  record RolloverBackfillTask : IEquatable<RolloverBackfillTask>
+    protected RolloverBackfillTask(RolloverBackfillTask original)
+    RolloverBackfillTask(string Label, string SourceIndex, string DestinationIndex)
+    string DestinationIndex { get; init; }
+    protected virtual Type EqualityContract { get; }
+    string Label { get; init; }
+    string SourceIndex { get; init; }
+    virtual RolloverBackfillTask <Clone>$()
+    void Deconstruct(out string Label, out string SourceIndex, out string DestinationIndex)
+    virtual bool Equals(RolloverBackfillTask? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    protected virtual bool PrintMembers(StringBuilder builder)
+    override string ToString()
+    static bool operator ==(RolloverBackfillTask? left, RolloverBackfillTask? right)
+    static bool operator !=(RolloverBackfillTask? left, RolloverBackfillTask? right)
+
+namespace Elastic.Ingest.Elasticsearch.Bulk
+  readonly struct BulkAction
+    IReadOnlyDictionary<string, string>? DynamicTemplates { get; }
+    bool HasBody { get; }
+    HashedBulkUpdate? HashUpdate { get; }
+    string? Id { get; }
+    string? IndexName { get; }
+    BulkActionKind Kind { get; }
+    bool RequireAlias { get; }
+    static BulkAction Create(string? id = null, string? index = null)
+    static BulkAction Delete(string id, string? index = null)
+    static BulkAction From(BulkOperationHeader header)
+    static BulkAction Index(string? id = null, string? index = null)
+    static BulkAction ScriptedHashUpsert(string id, HashedBulkUpdate update, string? index = null)
+    static BulkAction Update(string id, string? index = null)
+    BulkAction WithDynamicTemplates(IReadOnlyDictionary<string, string> templates)
+    BulkAction WithRequireAlias()
+    static implicit operator BulkAction(BulkOperationHeader header)
+
+  enum BulkActionKind : byte
+    Index = 0
+    Create = 1
+    Update = 2
+    Delete = 3
+    ScriptedHashUpsert = 4
+
+  sealed class BulkIngestAllResult : IngestAllResult
+    IReadOnlyList<BulkIngestFailure> Failures { get; }
+    long Succeeded { get; }
+
+  readonly struct BulkIngestFailure : IEquatable<BulkIngestFailure>
+    BulkIngestFailure(long Position, BulkResponseItem Item)
+    BulkResponseItem Item { get; init; }
+    long Position { get; init; }
+    void Deconstruct(out long Position, out BulkResponseItem Item)
+    bool Equals(BulkIngestFailure other)
+    override bool Equals(object obj)
+    override int GetHashCode()
+    override string ToString()
+    static bool operator ==(BulkIngestFailure left, BulkIngestFailure right)
+    static bool operator !=(BulkIngestFailure left, BulkIngestFailure right)
+
+  enum BulkRefresh
+    False = 0
+    True = 1
+    WaitFor = 2
+
+  sealed record BulkRetryPolicy : IEquatable<BulkRetryPolicy>
+    BulkRetryPolicy()
+    Func<int, TimeSpan> Backoff { get; init; }
+    static BulkRetryPolicy Default { get; }
+    Func<BulkResponseItem, bool> IsRetryable { get; init; }
+    int MaxRetries { get; init; }
+    static BulkRetryPolicy None { get; }
+    bool RetryAllOnHttp429 { get; init; }
+    BulkRetryPolicy <Clone>$()
+    bool Equals(BulkRetryPolicy? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    override string ToString()
+    static bool operator ==(BulkRetryPolicy? left, BulkRetryPolicy? right)
+    static bool operator !=(BulkRetryPolicy? left, BulkRetryPolicy? right)
+
+  static class BulkSender
+    static BulkSender<T, T> Create<T>(ITransport transport, JsonTypeInfo<T> typeInfo, Func<T, BulkAction> action, string? target = null, BulkRetryPolicy? retry = null, BulkRefresh? refresh = default, TimeSpan? requestTimeout = default, Track itemIdentity = Track.None)
+    static Task<BulkIngestAllResult> IngestAllAsync<T>(ITransport transport, JsonTypeInfo<T> typeInfo, IAsyncEnumerable<T> items, string? target = null, Func<T, BulkAction>? action = null, IngestAllOptions? options = null, CancellationToken ct = default)
+    static Task<BulkIngestAllResult> IngestAllAsync<T>(ITransport transport, JsonTypeInfo<T> typeInfo, IEnumerable<T> items, string? target = null, Func<T, BulkAction>? action = null, IngestAllOptions? options = null, CancellationToken ct = default)
+
+  sealed class BulkSenderOptions<TItem, TBody>
+    BulkSenderOptions()
+    required Func<TItem, BulkAction> Action { get; init; }
+    bool ApplyLibrarySerializerDefaults { get; init; }
+    required Func<TItem, TBody> Body { get; init; }
+    required JsonTypeInfo<TBody> BodyTypeInfo { get; init; }
+    BulkRefresh? Refresh { get; init; }
+    TimeSpan? RequestTimeout { get; init; }
+    BulkRetryPolicy Retry { get; init; }
+    Track ReturnItemIdentity { get; init; }
+    string? Target { get; init; }
+    required ITransport Transport { get; init; }
+
+  sealed class BulkSender<TItem, TBody>
+    BulkSender(BulkSenderOptions<TItem, TBody> options)
+    Task<BulkIngestAllResult> IngestAllAsync(IAsyncEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
+    Task<BulkIngestAllResult> IngestAllAsync(IEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
+    Task<BulkResponse> SendAsync(IEnumerable<TItem> items, CancellationToken ct = default)
+    Task<BulkResponse> SendAsync(ReadOnlySpan<TItem> items, CancellationToken ct = default)
+
+  sealed record IngestAllOptions : IEquatable<IngestAllOptions>
+    IngestAllOptions()
+    int BatchSize { get; init; }
+    int MaxConcurrency { get; init; }
+    BulkRetryPolicy? Retry { get; init; }
+    IngestAllOptions <Clone>$()
+    bool Equals(IngestAllOptions? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    override string ToString()
+    static bool operator ==(IngestAllOptions? left, IngestAllOptions? right)
+    static bool operator !=(IngestAllOptions? left, IngestAllOptions? right)
+
+  [Flags]
+  enum Track
+    None = 0
+    Id = 1
+    Index = 2
+
+namespace Elastic.Ingest.Elasticsearch.Catalog
+  class CatalogIndexChannelOptionsBase<TDocument> : IndexChannelOptions<TDocument>
+    CatalogIndexChannelOptionsBase(ITransport transport)
+    string ActiveSearchAlias { get; set; }
+    override string IndexFormat { get; set; }
+
+  class CatalogIndexChannelOptions<TDocument> : CatalogIndexChannelOptionsBase<TDocument>
+    CatalogIndexChannelOptions(ITransport transport)
+    Func<string>? GetMapping { get; init; }
+    Func<string>? GetMappingSettings { get; init; }
+
+  class CatalogIndexChannel<TDocument> : CatalogIndexChannel<TDocument, CatalogIndexChannelOptions<TDocument>> where TDocument : class
+    CatalogIndexChannel(CatalogIndexChannelOptions<TDocument> options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners = null)
+    protected override string? GetMappingSettings()
+    protected override string? GetMappings()
+
+  abstract class CatalogIndexChannel<TDocument, TChannelOptions> : IndexChannel<TDocument, TChannelOptions> where TDocument : class where TChannelOptions : CatalogIndexChannelOptionsBase<TDocument>
+    CatalogIndexChannel(TChannelOptions options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners = null)
+    protected override bool AlwaysBootstrapComponentTemplates { get; }
+    protected override string BulkPathAndQuery { get; }
+    string IndexName { get; }
+    protected override string RefreshTargets { get; }
+    virtual bool TryReuseIndex { get; }
+    Task<bool> ApplyActiveSearchAliasAsync(string? indexPointingToLatestAlias = null, CancellationToken ctx = default)
+    Task<bool> ApplyAliasesAsync(CancellationToken ctx = default)
+    Task<bool> ApplyLatestAliasAsync(CancellationToken ctx = default)
+    override bool BootstrapElasticsearch(BootstrapMethod bootstrapMethod)
+    override Task<bool> BootstrapElasticsearchAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
+    protected override BulkAction CreateBulkOperationHeader(TDocument document)
+
+namespace Elastic.Ingest.Elasticsearch.DataStreams
+  class DataStreamChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent>
+    DataStreamChannelOptions(ITransport transport)
+    DataStreamName DataStream { get; set; }
+
+  class DataStreamChannel<TEvent> : IngestChannelBase<TEvent, DataStreamChannelOptions<TEvent>> where TEvent : class
+    DataStreamChannel(DataStreamChannelOptions<TEvent> options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners)
+    DataStreamChannel(DataStreamChannelOptions<TEvent> options)
+    protected override string BulkPathAndQuery { get; }
+    protected override string RefreshTargets { get; }
+    protected override string TemplateName { get; }
+    protected override string TemplateWildcard { get; }
+    protected override BulkAction CreateBulkOperationHeader(TEvent document)
+    protected override (string, string) GetDefaultIndexTemplate(string name, string match, string mappingsName, string settingsName, string hash)
+    protected List<string> GetInferredComponentTemplates()
+
+  record DataStreamName : IEquatable<DataStreamName>
+    protected DataStreamName(DataStreamName original)
+    DataStreamName(string type, string dataSet = "generic", string namespace = "default")
+    string DataSet { get; init; }
+    protected virtual Type EqualityContract { get; }
+    string Namespace { get; init; }
+    string Type { get; init; }
+    virtual DataStreamName <Clone>$()
+    virtual bool Equals(DataStreamName? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    string GetNamespaceWildcard()
+    string GetTemplateName()
+    protected virtual bool PrintMembers(StringBuilder builder)
+    override string ToString()
+    static bool operator ==(DataStreamName? left, DataStreamName? right)
+    static bool operator !=(DataStreamName? left, DataStreamName? right)
+
+namespace Elastic.Ingest.Elasticsearch.Enrichment
+  sealed class AiEnrichmentOptions
+    AiEnrichmentOptions()
+    int CompletionMaxRetries { get; set; }
+    TimeSpan CompletionTimeout { get; set; }
+    TimeSpan? DrainTimeout { get; set; }
+    int EsqlBatchSize { get; set; }
+    int EsqlConcurrency { get; set; }
+    string InferenceEndpointId { get; set; }
+    int MaxEnrichmentsPerRun { get; set; }
+    int MinCompletionBatchSize { get; set; }
+    int QueryBatchSize { get; set; }
+    bool SkipBackfill { get; set; }
+    TimeSpan? Timeout { get; set; }
+
+  class AiEnrichmentOrchestrator : IDisposable
+    AiEnrichmentOrchestrator(ITransport transport, ElasticsearchTypeContext context)
+    AiEnrichmentOrchestrator(ITransport transport, IAiEnrichmentProvider provider, AiInfrastructure? infrastructure)
+    AiEnrichmentOrchestrator(ITransport transport, IAiEnrichmentProvider provider)
+    IAsyncEnumerable<AiEnrichmentProgress> BackfillAllAsync(string targetIndex, TimeSpan? pollInterval = default, [EnumeratorCancellation] CancellationToken ct = default)
+    Task CleanupOlderThanAsync(TimeSpan maxAge, CancellationToken ct = default)
+    Task CleanupOrphanedAsync(string targetIndex, CancellationToken ct = default)
+    void Dispose()
+    IAsyncEnumerable<AiEnrichmentProgress> EnrichAsync(string targetIndex, AiEnrichmentOptions? options = null, [EnumeratorCancellation] CancellationToken ct = default)
+    Task InitializeAsync(CancellationToken ct = default)
+    Task PurgeAsync(CancellationToken ct = default)
+
+  enum AiEnrichmentPhase
+    Querying = 0
+    Enriching = 1
+    Draining = 2
+    Refreshing = 3
+    ExecutingPolicy = 4
+    Backfilling = 5
+    Complete = 6
+
+  sealed class AiEnrichmentProgress
+    AiEnrichmentProgress()
+    int Enriched { get; init; }
+    int Failed { get; init; }
+    string? Message { get; init; }
+    required AiEnrichmentPhase Phase { get; init; }
+    int TotalCandidates { get; init; }
+
+namespace Elastic.Ingest.Elasticsearch.Helpers
+  class ClientReindexOptions<TDocument> where TDocument : class
+    ClientReindexOptions()
+    required IngestChannel<TDocument> Destination { get; init; }
+    required PointInTimeSearchOptions Source { get; init; }
+    Func<TDocument, TDocument>? Transform { get; init; }
+
+  class ClientReindexProgress
+    ClientReindexProgress()
+    long DocumentsRead { get; init; }
+    long DocumentsWritten { get; init; }
+    TimeSpan Elapsed { get; init; }
+    bool IsCompleted { get; init; }
+
+  sealed class ClientReindex<TDocument> where TDocument : class
+    ClientReindex(ClientReindexOptions<TDocument> options)
+    IAsyncEnumerable<ClientReindexProgress> RunAsync([EnumeratorCancellation] CancellationToken ctx = default)
+
+  sealed class DeleteByQuery
+    DeleteByQuery(ITransport transport, DeleteByQueryOptions options)
+    IAsyncEnumerable<DeleteByQueryProgress> MonitorAsync([EnumeratorCancellation] CancellationToken ctx = default)
+    Task<DeleteByQueryProgress> RunAsync(CancellationToken ctx = default)
+
+  class DeleteByQueryOptions
+    DeleteByQueryOptions()
+    string? Index { get; init; }
+    TimeSpan PollInterval { get; init; }
+    required string QueryBody { get; init; }
+    float? RequestsPerSecond { get; init; }
+    string? Slices { get; init; }
+    ElasticsearchTypeContext? TypeContext { get; init; }
+
+  class DeleteByQueryProgress
+    DeleteByQueryProgress()
+    long Deleted { get; init; }
+    TimeSpan Elapsed { get; init; }
+    string? Error { get; init; }
+    double? FractionComplete { get; }
+    bool IsCompleted { get; init; }
+    string TaskId { get; init; }
+    long Total { get; init; }
+    long VersionConflicts { get; init; }
+
+  class PointInTimeSearchOptions
+    PointInTimeSearchOptions()
+    string? Index { get; init; }
+    string KeepAlive { get; init; }
+    string? QueryBody { get; init; }
+    int Size { get; init; }
+    int? Slices { get; init; }
+    string? Sort { get; init; }
+    IReadOnlyList<string>? SourceExcludes { get; init; }
+    IReadOnlyList<string>? SourceIncludes { get; init; }
+    ElasticsearchTypeContext? TypeContext { get; init; }
+
+  static class PointInTimeSearchRequestBuilder
+    static string BuildSearchBody(string pitId, PointInTimeSearchOptions options, string? searchAfter, int? sliceId, int? sliceMax)
+
+  sealed class PointInTimeSearch<TDocument> : IAsyncDisposable
+    PointInTimeSearch(ITransport transport, PointInTimeSearchOptions options, JsonSerializerOptions? serializerOptions = null)
+    ValueTask DisposeAsync()
+    IAsyncEnumerable<TDocument> SearchDocumentsAsync([EnumeratorCancellation] CancellationToken ctx = default)
+    IAsyncEnumerable<SearchPage<TDocument>> SearchPagesAsync([EnumeratorCancellation] CancellationToken ctx = default)
+
+  sealed record ReindexFailure : IEquatable<ReindexFailure>
+    ReindexFailure(string? Index, string? Id, int? Status, string? CauseType, string? CauseReason)
+    string? CauseReason { get; init; }
+    string? CauseType { get; init; }
+    string? Id { get; init; }
+    string? Index { get; init; }
+    int? Status { get; init; }
+    ReindexFailure <Clone>$()
+    void Deconstruct(out string? Index, out string? Id, out int? Status, out string? CauseType, out string? CauseReason)
+    bool Equals(ReindexFailure? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    override string ToString()
+    static bool operator ==(ReindexFailure? left, ReindexFailure? right)
+    static bool operator !=(ReindexFailure? left, ReindexFailure? right)
+
+  sealed class ReindexOperations
+    ReindexOperations(ITransport transport)
+    Task<ReindexProgress?> CancelAsync(string taskId, bool waitForCompletion = true, CancellationToken ctx = default)
+    Task<ReindexProgress> GetStatusAsync(string taskId, CancellationToken ctx = default)
+    Task<JsonResponse> ListAsync(bool detailed = false, CancellationToken ctx = default)
+    Task<JsonResponse> RethrottleAsync(string taskId, float requestsPerSecond, CancellationToken ctx = default)
+
+  class ReindexProgress
+    ReindexProgress()
+    bool Cancelled { get; init; }
+    long Created { get; init; }
+    long Deleted { get; init; }
+    string? Description { get; init; }
+    TimeSpan Elapsed { get; init; }
+    string? Error { get; init; }
+    IReadOnlyList<ReindexFailure> Failures { get; init; }
+    double? FractionComplete { get; }
+    bool IsCompleted { get; init; }
+    long Noops { get; init; }
+    DateTimeOffset? StartTime { get; init; }
+    string TaskId { get; init; }
+    long Total { get; init; }
+    long Updated { get; init; }
+    long VersionConflicts { get; init; }
+
+  class RemoteSource
+    RemoteSource()
+    string? ApiKey { get; init; }
+    string? ConnectTimeout { get; init; }
+    Dictionary<string, string>? Headers { get; init; }
+    string Host { get; init; }
+    string? Password { get; init; }
+    string? SocketTimeout { get; init; }
+    string? Username { get; init; }
+
+  class SearchPage<TDocument>
+    SearchPage()
+    IReadOnlyList<TDocument> Documents { get; init; }
+    bool HasMore { get; init; }
+    long TotalDocuments { get; init; }
+
+  sealed class ServerReindex
+    ServerReindex(ITransport transport, ServerReindexOptions options)
+    string BuildBody()
+    IAsyncEnumerable<ReindexProgress> MonitorAsync([EnumeratorCancellation] CancellationToken ctx = default)
+    static ReindexProgress ParseProgress(string taskId, JsonResponse response, bool isReindexApi)
+    Task<ReindexProgress> RunAsync(CancellationToken ctx = default)
+
+  class ServerReindexOptions
+    ServerReindexOptions()
+    string? Body { get; init; }
+    string? Conflicts { get; init; }
+    string? Destination { get; init; }
+    ElasticsearchTypeContext? DestinationContext { get; init; }
+    bool ExcludeInferenceFields { get; init; }
+    long? MaxDocs { get; init; }
+    string? Pipeline { get; init; }
+    TimeSpan PollInterval { get; init; }
+    string? Query { get; init; }
+    RemoteSource? Remote { get; init; }
+    float? RequestsPerSecond { get; init; }
+    string? Script { get; init; }
+    string? Slices { get; init; }
+    string? Source { get; init; }
+    ElasticsearchTypeContext? SourceContext { get; init; }
+    int? SourceSize { get; init; }
+
+namespace Elastic.Ingest.Elasticsearch.Indices
+  record HashedBulkUpdate : IEquatable<HashedBulkUpdate>
+    protected HashedBulkUpdate(HashedBulkUpdate original)
+    HashedBulkUpdate(string field, string hash, string? updateScript, IDictionary<string, string>? parameters)
+    HashedBulkUpdate(string field, string hash)
+    protected virtual Type EqualityContract { get; }
+    string Field { get; init; }
+    string Hash { get; init; }
+    IDictionary<string, string>? Parameters { get; init; }
+    string? UpdateScript { get; init; }
+    virtual HashedBulkUpdate <Clone>$()
+    static string CreateHash(params string[] components)
+    virtual bool Equals(HashedBulkUpdate? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    protected virtual bool PrintMembers(StringBuilder builder)
+    override string ToString()
+    static bool operator ==(HashedBulkUpdate? left, HashedBulkUpdate? right)
+    static bool operator !=(HashedBulkUpdate? left, HashedBulkUpdate? right)
+
+  class IndexChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent>
+    IndexChannelOptions(ITransport transport)
+    Func<TEvent, string>? BulkOperationIdLookup { get; set; }
+    Func<TEvent, string, bool>? BulkUpsertLookup { get; set; }
+    virtual string IndexFormat { get; set; }
+    TimeSpan? IndexOffset { get; set; }
+    OperationMode OperationMode { get; set; }
+    Func<TEvent, string, HashedBulkUpdate>? ScriptedHashBulkUpsertLookup { get; set; }
+    Func<TEvent, DateTimeOffset?>? TimestampLookup { get; set; }
+
+  class IndexChannel<TEvent> : IndexChannel<TEvent, IndexChannelOptions<TEvent>> where TEvent : class
+    IndexChannel(IndexChannelOptions<TEvent> options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners)
+    IndexChannel(IndexChannelOptions<TEvent> options)
+
+  class IndexChannel<TEvent, TChannelOptions> : IngestChannelBase<TEvent, TChannelOptions> where TEvent : class where TChannelOptions : IndexChannelOptions<TEvent>
+    IndexChannel(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners)
+    IndexChannel(TChannelOptions options)
+    protected override string BulkPathAndQuery { get; }
+    protected override string RefreshTargets { get; }
+    protected override string TemplateName { get; }
+    protected override string TemplateWildcard { get; }
+    protected override BulkAction CreateBulkOperationHeader(TEvent document)
+    protected override (string, string) GetDefaultIndexTemplate(string name, string match, string mappingsName, string settingsName, string hash)
+
+  enum OperationMode
+    Auto = 0
+    Index = 1
+    Create = 2
+
+namespace Elastic.Ingest.Elasticsearch.Semantic
+  class SemanticIndexChannelOptions<TDocument> : CatalogIndexChannelOptionsBase<TDocument>
+    SemanticIndexChannelOptions(ITransport transport)
+    Func<string, string, string>? GetMapping { get; init; }
+    Func<string, string, string>? GetMappingSettings { get; init; }
+    override string IndexFormat { get; set; }
+    int IndexNumThreads { get; init; }
+    TimeSpan? InferenceCreateTimeout { get; init; }
+    string? InferenceId { get; init; }
+    string? SearchInferenceId { get; init; }
+    int SearchNumThreads { get; init; }
+    bool TryReuseIndex { get; set; }
+    bool UsePreexistingInferenceIds { get; init; }
+
+  class SemanticIndexChannel<TDocument> : CatalogIndexChannel<TDocument, SemanticIndexChannelOptions<TDocument>> where TDocument : class
+    SemanticIndexChannel(SemanticIndexChannelOptions<TDocument> options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners)
+    SemanticIndexChannel(SemanticIndexChannelOptions<TDocument> options)
+    protected override bool AlwaysBootstrapComponentTemplates { get; }
+    string InferenceId { get; }
+    string SearchInferenceId { get; }
+    override bool TryReuseIndex { get; }
+    override bool BootstrapElasticsearch(BootstrapMethod bootstrapMethod)
+    override Task<bool> BootstrapElasticsearchAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
+    protected override string? GetMappingSettings()
+    protected override string? GetMappings()
+
+namespace Elastic.Ingest.Elasticsearch.Serialization
+  abstract class BulkOperationHeader
+    protected BulkOperationHeader()
+    [JsonPropertyName("_id")]
+    string? Id { get; init; }
+    [JsonPropertyName("_index")]
+    string? Index { get; init; }
+    [JsonPropertyName("require_alias")]
+    bool? RequireAlias { get; init; }
+
+  static class BulkRequestDataFactory
+    static BulkAction CreateBulkActionForIndex<TEvent>(TEvent event, string channelHash, IndexChannelOptions<TEvent> options, bool skipIndexName = false)
+    static BulkOperationHeader CreateBulkOperationHeaderForIndex<TEvent>(TEvent event, string channelHash, IndexChannelOptions<TEvent> options, bool skipIndexName = false)
+    static ReadOnlyMemory<byte> GetBytes<TEvent>(ArraySegment<TEvent> page, IngestChannelOptionsBase<TEvent> options, Func<TEvent, BulkAction> createActionFactory)
+    static ReadOnlyMemory<byte> GetBytes<TEvent>(ArraySegment<TEvent> page, IngestChannelOptionsBase<TEvent> options, Func<TEvent, BulkOperationHeader> createHeaderFactory)
+    static ReadOnlyMemory<byte> GetBytes<TItem, TBody>(ReadOnlySpan<TItem> items, JsonSerializerOptions serializerOptions, Func<TItem, BulkOperationHeader> headerFactory, Func<TItem, TBody> bodySelector)
+    static Task WriteBufferToStreamAsync<TEvent>(ArraySegment<TEvent> page, Stream stream, IngestChannelOptionsBase<TEvent> options, Func<TEvent, BulkAction> createActionFactory, CancellationToken ctx = default)
+    static Task WriteBufferToStreamAsync<TEvent>(ArraySegment<TEvent> page, Stream stream, IngestChannelOptionsBase<TEvent> options, Func<TEvent, BulkOperationHeader> createHeaderFactory, CancellationToken ctx = default)
+
+  class BulkResponse : ElasticsearchResponse
+    BulkResponse()
+    [JsonPropertyName("error")]
+    ErrorCause? Error { get; set; }
+    [JsonPropertyName("errors")]
+    bool? Errors { get; set; }
+    [JsonConverter(typeof(Elastic.Ingest.Elasticsearch.Serialization.ResponseItemsConverter))]
+    [JsonPropertyName("items")]
+    IReadOnlyCollection<BulkResponseItem> Items { get; set; }
+    bool TryGetServerErrorReason(out string? reason)
+
+  static class BulkResponseExtensions
+    static bool AllItemsPersisted(this BulkResponse response)
+
+  [JsonConverter(typeof(Elastic.Ingest.Elasticsearch.Serialization.ItemConverter))]
+  class BulkResponseItem
+    BulkResponseItem()
+    string Action { get; }
+    ErrorCause? Error { get; }
+    string? Id { get; }
+    string? Index { get; }
+    int Status { get; }
+
+  [JsonConverter(typeof(Elastic.Ingest.Elasticsearch.Serialization.BulkOperationHeaderConverter`1[Elastic.Ingest.Elasticsearch.Serialization.CreateOperation]))]
+  class CreateOperation : BulkOperationHeader
+    CreateOperation()
+    [JsonPropertyName("dynamic_templates")]
+    Dictionary<string, string>? DynamicTemplates { get; init; }
+
+  [JsonConverter(typeof(Elastic.Ingest.Elasticsearch.Serialization.BulkOperationHeaderConverter`1[Elastic.Ingest.Elasticsearch.Serialization.DeleteOperation]))]
+  class DeleteOperation : BulkOperationHeader
+    DeleteOperation()
+
+  [JsonConverter(typeof(Elastic.Ingest.Elasticsearch.Serialization.BulkOperationHeaderConverter`1[Elastic.Ingest.Elasticsearch.Serialization.IndexOperation]))]
+  class IndexOperation : BulkOperationHeader
+    IndexOperation()
+    [JsonPropertyName("dynamic_templates")]
+    Dictionary<string, string>? DynamicTemplates { get; init; }
+
+  [JsonConverter(typeof(Elastic.Ingest.Elasticsearch.Serialization.BulkOperationHeaderConverter`1[Elastic.Ingest.Elasticsearch.Serialization.ScriptedHashUpdateOperation]))]
+  class ScriptedHashUpdateOperation : BulkOperationHeader
+    ScriptedHashUpdateOperation()
+    required HashedBulkUpdate UpdateInformation { get; init; }
+
+  [JsonConverter(typeof(Elastic.Ingest.Elasticsearch.Serialization.BulkOperationHeaderConverter`1[Elastic.Ingest.Elasticsearch.Serialization.UpdateOperation]))]
+  class UpdateOperation : BulkOperationHeader
+    UpdateOperation()
+
+namespace Elastic.Ingest.Elasticsearch.Strategies
+  class AliasContext
+    AliasContext()
+    string? ActiveSearchAlias { get; init; }
+    required string IndexName { get; init; }
+    required string IndexPattern { get; init; }
+    required ITransport Transport { get; init; }
+
+  class AlwaysCreateProvisioning : IIndexProvisioningStrategy
+    AlwaysCreateProvisioning()
+    ProvisioningDecision Decide(BootstrapContext context)
+    Task<ProvisioningDecision> DecideAsync(BootstrapContext context, CancellationToken ctx = default)
+    string? ResolveExistingIndex(string indexPattern, string latestAlias, ITransport transport)
+    Task<string?> ResolveExistingIndexAsync(string indexPattern, string latestAlias, ITransport transport, CancellationToken ctx = default)
+
+  class BootstrapContext
+    BootstrapContext()
+    bool AiIndex { get; init; }
+    BootstrapMethod BootstrapMethod { get; init; }
+    string ChannelHash { get; }
+    string? DataStreamLifecycleRetention { get; }
+    string? DataStreamType { get; init; }
+    Func<string>? GetMappingSettings { get; init; }
+    Func<string>? GetMappingsJson { get; init; }
+    string? IndexName { get; init; }
+    IReadOnlyDictionary<string, string>? IndexSettings { get; init; }
+    bool IsServerless { get; }
+    IReadOnlyList<string> MappingConflicts { get; }
+    string? MappingVersion { get; init; }
+    required string TemplateName { get; init; }
+    required string TemplateWildcard { get; init; }
+    required ITransport Transport { get; init; }
+
+  static class BootstrapStrategies
+    static IBootstrapStrategy DataStream()
+    static IBootstrapStrategy DataStream(string retention)
+    static IBootstrapStrategy DataStreamWithIlm(string ilmPolicyName, string? hotMaxAge = null, string? deleteMinAge = null)
+    static IBootstrapStrategy Index(bool patchExistingMappings = true)
+    static IBootstrapStrategy IndexWithIlm(string ilmPolicyName, string? hotMaxAge = null, string? deleteMinAge = null, bool patchExistingMappings = true)
+    static IBootstrapStrategy None()
+
+  class CatalogIngestStrategy<TDocument> : IDocumentIngestStrategy<TDocument>
+    CatalogIngestStrategy(string indexName, string baseBulkPathAndQuery, IndexChannelOptions<TDocument> options)
+    string IndexName { get; }
+    string RefreshTargets { get; }
+    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
+    string GetBulkUrl(string baseBulkPathAndQuery)
+    void UpdateIndexName(string indexName, string baseBulkPathAndQuery)
+
+  class DataStreamIngestStrategy<TDocument> : IDocumentIngestStrategy<TDocument>
+    DataStreamIngestStrategy(string dataStreamName, string baseBulkPathAndQuery)
+    string RefreshTargets { get; }
+    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
+    string GetBulkUrl(string baseBulkPathAndQuery)
+
+  class DefaultBootstrapStrategy : IBootstrapStrategy
+    DefaultBootstrapStrategy(params IBootstrapStep[] steps)
+    DefaultBootstrapStrategy(IReadOnlyList<IBootstrapStep> steps)
+    IReadOnlyList<IBootstrapStep> Steps { get; }
+    bool Bootstrap(BootstrapContext context)
+    Task<bool> BootstrapAsync(BootstrapContext context, CancellationToken ctx = default)
+
+  class HashBasedReuseProvisioning : IIndexProvisioningStrategy
+    HashBasedReuseProvisioning()
+    ProvisioningDecision Decide(BootstrapContext context)
+    Task<ProvisioningDecision> DecideAsync(BootstrapContext context, CancellationToken ctx = default)
+    string? ResolveExistingIndex(string indexPattern, string latestAlias, ITransport transport)
+    Task<string?> ResolveExistingIndexAsync(string indexPattern, string latestAlias, ITransport transport, CancellationToken ctx = default)
+
+  interface IAliasStrategy
+    bool ApplyAliases(AliasContext context)
+    Task<bool> ApplyAliasesAsync(AliasContext context, CancellationToken ctx = default)
+
+  interface IBootstrapStep
+    string Name { get; }
+    bool Execute(BootstrapContext context)
+    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
+
+  interface IBootstrapStrategy
+    IReadOnlyList<IBootstrapStep> Steps { get; }
+    bool Bootstrap(BootstrapContext context)
+    Task<bool> BootstrapAsync(BootstrapContext context, CancellationToken ctx = default)
+
+  interface IDocumentIngestStrategy<in TDocument>
+    string RefreshTargets { get; }
+    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
+    string GetBulkUrl(string baseBulkPathAndQuery)
+
+  interface IIndexProvisioningStrategy
+    ProvisioningDecision Decide(BootstrapContext context)
+    Task<ProvisioningDecision> DecideAsync(BootstrapContext context, CancellationToken ctx = default)
+    string? ResolveExistingIndex(string indexPattern, string latestAlias, ITransport transport)
+    Task<string?> ResolveExistingIndexAsync(string indexPattern, string latestAlias, ITransport transport, CancellationToken ctx = default)
+
+  interface IIngestStrategy<TEvent> where TEvent : class
+    IAliasStrategy AliasStrategy { get; }
+    IBootstrapStrategy Bootstrap { get; }
+    string? DataStreamType { get; }
+    IDocumentIngestStrategy<TEvent> DocumentIngest { get; }
+    Func<string>? GetMappingSettings { get; }
+    Func<string>? GetMappingsJson { get; }
+    IIndexProvisioningStrategy Provisioning { get; }
+    IRolloverStrategy? Rollover { get; }
+    string TemplateName { get; }
+    string TemplateWildcard { get; }
+
+  interface IRolloverStrategy
+    bool Rollover(RolloverContext context)
+    Task<bool> RolloverAsync(RolloverContext context, CancellationToken ctx = default)
+
+  class IndexIngestStrategy<TDocument> : IDocumentIngestStrategy<TDocument>
+    IndexIngestStrategy(IndexChannelOptions<TDocument> options, string baseBulkPathAndQuery)
+    string RefreshTargets { get; }
+    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
+    string GetBulkUrl(string baseBulkPathAndQuery)
+
+  static class IngestStrategies
+    static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, IBootstrapStrategy? bootstrap = null) where TEvent : class
+    static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, string retention) where TEvent : class
+    static IIngestStrategy<TEvent> ForContext<TEvent>(ElasticsearchTypeContext tc, DateTimeOffset? batchTimestamp = default, string? indexNameOverride = null) where TEvent : class
+    static IIngestStrategy<TEvent> Index<TEvent>(ElasticsearchTypeContext tc, IBootstrapStrategy? bootstrap = null, DateTimeOffset? batchTimestamp = default, string? indexNameOverride = null) where TEvent : class
+    static IIngestStrategy<TEvent> WiredStream<TEvent>(ElasticsearchTypeContext tc) where TEvent : class
+
+  class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : class
+    IngestStrategy(ElasticsearchTypeContext typeContext, IBootstrapStrategy bootstrap, IDocumentIngestStrategy<TEvent> documentIngest, IIndexProvisioningStrategy provisioning, IAliasStrategy alias, IRolloverStrategy? rollover = null)
+    IngestStrategy(string templateName, string templateWildcard, IBootstrapStrategy bootstrap, IDocumentIngestStrategy<TEvent> documentIngest, IIndexProvisioningStrategy provisioning, IAliasStrategy alias, Func<string>? getMappingsJson = null, Func<string>? getMappingSettings = null, string? dataStreamType = null, IRolloverStrategy? rollover = null)
+    IAliasStrategy AliasStrategy { get; }
+    IBootstrapStrategy Bootstrap { get; }
+    string? DataStreamType { get; }
+    IDocumentIngestStrategy<TEvent> DocumentIngest { get; }
+    Func<string>? GetMappingSettings { get; }
+    Func<string>? GetMappingsJson { get; }
+    IIndexProvisioningStrategy Provisioning { get; }
+    IRolloverStrategy? Rollover { get; }
+    string TemplateName { get; }
+    string TemplateWildcard { get; }
+
+  class LatestAndSearchAliasStrategy : IAliasStrategy
+    LatestAndSearchAliasStrategy(string indexFormat)
+    Task<bool> ApplyActiveSearchAliasAsync(AliasContext context, string? indexPointingToLatestAlias, CancellationToken ctx = default)
+    bool ApplyAliases(AliasContext context)
+    Task<bool> ApplyAliasesAsync(AliasContext context, CancellationToken ctx = default)
+    Task<bool> ApplyLatestAliasAsync(AliasContext context, CancellationToken ctx = default)
+
+  class ManualRolloverStrategy : IRolloverStrategy
+    ManualRolloverStrategy()
+    bool Rollover(RolloverContext context)
+    Task<bool> RolloverAsync(RolloverContext context, CancellationToken ctx = default)
+
+  class NoAliasStrategy : IAliasStrategy
+    NoAliasStrategy()
+    bool ApplyAliases(AliasContext context)
+    Task<bool> ApplyAliasesAsync(AliasContext context, CancellationToken ctx = default)
+
+  class NoRolloverStrategy : IRolloverStrategy
+    NoRolloverStrategy()
+    bool Rollover(RolloverContext context)
+    Task<bool> RolloverAsync(RolloverContext context, CancellationToken ctx = default)
+
+  enum ProvisioningDecision
+    CreateNew = 0
+    ReuseExisting = 1
+
+  class RolloverContext
+    RolloverContext()
+    string? MaxAge { get; init; }
+    long? MaxDocs { get; init; }
+    string? MaxSize { get; init; }
+    required string Target { get; init; }
+    required ITransport Transport { get; init; }
+
+  record TemplateMetadata : IEquatable<TemplateMetadata>
+    protected TemplateMetadata(TemplateMetadata original)
+    TemplateMetadata(string? Hash, string? MappingVersion)
+    static readonly TemplateMetadata Empty
+    protected virtual Type EqualityContract { get; }
+    string? Hash { get; init; }
+    string? MappingVersion { get; init; }
+    virtual TemplateMetadata <Clone>$()
+    void Deconstruct(out string? Hash, out string? MappingVersion)
+    virtual bool Equals(TemplateMetadata? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    protected virtual bool PrintMembers(StringBuilder builder)
+    override string ToString()
+    static bool operator ==(TemplateMetadata? left, TemplateMetadata? right)
+    static bool operator !=(TemplateMetadata? left, TemplateMetadata? right)
+
+  static class TemplateMetadataHelper
+    static string BuildMappingVersionFragment(string? mappingVersion)
+    static TemplateMetadata FetchMeta(ITransport transport, string templateName)
+    static Task<TemplateMetadata> FetchMetaAsync(ITransport transport, string templateName, CancellationToken ctx = default)
+    static TemplateMetadata ReadMeta(string responseBody)
+    static bool ShouldSkipBootstrap(TemplateMetadata remote, string localHash, string? localMappingVersion)
+
+  class TypeContextIndexIngestStrategy<TDocument> : IDocumentIngestStrategy<TDocument>
+    TypeContextIndexIngestStrategy(ElasticsearchTypeContext typeContext, string indexFormat, string baseBulkPathAndQuery)
+    Func<object, string, string, HashedBulkUpdate>? HashInfoFactory { get; set; }
+    string RefreshTargets { get; }
+    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
+    string GetBulkUrl(string baseBulkPathAndQuery)
+
+  class WiredStreamIngestStrategy<TDocument> : IDocumentIngestStrategy<TDocument>
+    WiredStreamIngestStrategy(string baseBulkPathAndQuery, WiredStreamIngestEndpoint endpoint)
+    WiredStreamIngestStrategy(string baseBulkPathAndQuery, string bulkPathPrefix)
+    WiredStreamIngestStrategy(string baseBulkPathAndQuery)
+    string RefreshTargets { get; }
+    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
+    string GetBulkUrl(string baseBulkPathAndQuery)
+
+namespace Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps
+  class ComponentTemplateStep : IBootstrapStep
+    ComponentTemplateStep()
+    ComponentTemplateStep(string ilmPolicy)
+    string Name { get; }
+    bool Execute(BootstrapContext context)
+    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
+
+  class DataStreamLifecycleStep : IBootstrapStep
+    DataStreamLifecycleStep(string dataRetention)
+    string Name { get; }
+    bool Execute(BootstrapContext context)
+    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
+
+  class DataStreamTemplateStep : IndexTemplateStep
+    DataStreamTemplateStep()
+    string Name { get; }
+    protected override string BuildIndexTemplateBody(BootstrapContext context)
+    protected static List<string> GetInferredComponentTemplates(BootstrapContext context)
+
+  class IlmPolicyStep : IBootstrapStep
+    IlmPolicyStep(string policyName, string? hotMaxAge, string? deleteMinAge)
+    IlmPolicyStep(string policyName, string policyJson)
+    string Name { get; }
+    bool Execute(BootstrapContext context)
+    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
+
+  class IndexMappingPatchStep : IBootstrapStep
+    IndexMappingPatchStep()
+    string Name { get; }
+    bool Execute(BootstrapContext context)
+    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
+
+  class IndexTemplateStep : IBootstrapStep
+    IndexTemplateStep()
+    string Name { get; }
+    protected virtual string BuildIndexTemplateBody(BootstrapContext context)
+    bool Execute(BootstrapContext context)
+    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
+
+  class InferenceEndpointStep : IBootstrapStep
+    InferenceEndpointStep(string inferenceId, int numThreads = 1, bool usePreexisting = false, TimeSpan? createTimeout = default)
+    string Name { get; }
+    bool Execute(BootstrapContext context)
+    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
+
+  class NoopBootstrapStep : IBootstrapStep
+    NoopBootstrapStep()
+    string Name { get; }
+    bool Execute(BootstrapContext context)
+    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)

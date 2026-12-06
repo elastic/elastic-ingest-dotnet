@@ -7,7 +7,7 @@
 NULLEAN_RUNNA_RUN ?= dotnet run --project build/scripts --
 _nullean_runna_default_goal := $(.DEFAULT_GOAL)
 
-.PHONY: clean build test release publish
+.PHONY: clean build test api verify-api release publish
 
 # Clean known output locations
 clean:
@@ -20,6 +20,14 @@ build:
 # Run build then tests
 test:
 	@$(NULLEAN_RUNNA_RUN) test $(ARGS)
+
+# Build Release and write the public API to api/, run it after an intended API change
+api:
+	@$(NULLEAN_RUNNA_RUN) api $(ARGS)
+
+# Build Release and fail when api/ does not match the public API
+verify-api:
+	@$(NULLEAN_RUNNA_RUN) verify-api $(ARGS)
 
 # Run build, tests, and create and validate the packages shy of publishing them
 release:
