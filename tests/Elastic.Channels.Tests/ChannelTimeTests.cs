@@ -170,6 +170,31 @@ public class ChannelTimeTests
 		release.TrySetResult();
 	}
 
+	[Test]
+	public async Task ADrainWithoutALimitWaitsForTheBackoffOfTheRetriesItHasToWaitFor()
+	{
+		var time = new RecordingTimeProvider();
+		// the default backoff is 2, 4 and 6 seconds, the default allowance for an export is one second: the drain must not give up
+		// on a batch that is only waiting for its next attempt
+		using var channel = new ScriptedChannel(
+			ScriptedChannel.Opts(inbound: 100, outbound: 3, concurrency: 1, lifetime: Lifetime, time: time, configure: o => o.BufferOptions.ExportBackoffPeriod = i => TimeSpan.FromSeconds(2 * (i + 1))),
+			(call, _, _) => Task.FromResult(call < 4 ? new Response { RetryWhole = true } : new Response()));
+		for (var i = 0; i < 3; i++) channel.TryWrite(new Item(i)).Should().BeTrue();
+		await UntilAsync(() => channel.Calls.Count == 1, "the first attempt").ConfigureAwait(false);
+
+		var drain = channel.WaitForDrainAsync().AsTask();
+		// 12 seconds of backoff in all, one second at a time so the drain's own limit gets its turn
+		for (var second = 0; second < 12 && !drain.IsCompleted; second++)
+		{
+			time.Advance(TimeSpan.FromSeconds(1));
+			await Task.Delay(30).ConfigureAwait(false);
+		}
+
+		await UntilAsync(() => drain.IsCompleted, "the drain ended").ConfigureAwait(false);
+		channel.Calls.Count.Should().Be(4, "the batch was retried until it succeeded");
+		(await drain.ConfigureAwait(false)).Should().BeTrue("the batch was delivered, it only had to wait for its backoff");
+	}
+
 	// the system clock still works: the same flush on real time, with a limit meant for a slow runner
 	[Test]
 	public async Task APartialBufferIsFlushedOnTheSystemClock()
