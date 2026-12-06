@@ -29,45 +29,45 @@ In those cases we tend to pull your code locally and write tests ourselves, but 
 
 # Building the solution
 
-The solution uses a number of awesome Open Source software tools to ease development:
+The build is a F# project in `build/scripts`. Run it from the root of the repository.
 
-## Bullseye
-
-[Bullseye](https://github.com/adamralph/bullseye) is used as the build automation system for the solution. To get started after cloning the solution, it's best to run the build script in the root directory.
-
-for Windows 
+for Windows
 
 ```
-.\build.bat
+.\build.bat build
 ```
 
 for OSX/Linux
 
 ```
-./build.sh
+./build.sh build
 ```
 
-This will
-
-- Pull down all the dependencies for the build process as well as the solution
-- Run the default build target for the solution
-
-You can also compile the solution within Visual Studio if you prefer, but the build script is going to be _much_ faster.
-
-For the full list of options available you are able to run:
-
-```
-.\build.bat help
-```
+The first run restores the tools in `dotnet-tools.json` and the packages of the build project.
+`./build.sh --help` lists the targets, and `-s` runs one target without the targets it depends on. You can also compile
+the solution in your IDE, but the build script is much faster for a full run.
 
 ## Tests
 
-The `tests` folder contains unit and integration tests.
+The `tests` folder contains unit tests and integration tests.
 
-### Compile and run unit tests
-
-```bat
-.\build.bat
+```
+./build.sh test
 ```
 
-...with no target will run the `build` target, compiling the solution and running unit tests.
+builds the solution and runs the unit tests: `Elastic.Channels.Tests`, `Elastic.Ingest.Elasticsearch.Tests`, `Elastic.Mapping.Tests` and
+`Elastic.Clients.AgentBuilder.Tests`. To run one project:
+
+```
+dotnet test --project tests/Elastic.Channels.Tests/Elastic.Channels.Tests.csproj -c Release
+```
+
+The integration tests (`Elastic.Ingest.Elasticsearch.IntegrationTests`, and the AgentBuilder and Extensions.AI ones) are not part of `./build.sh test`.
+The Elasticsearch ones start an Elasticsearch themselves (`Elastic.Elasticsearch.Ephemeral`), or use a cluster you set in user secrets. The AgentBuilder ones need a Kibana URL or
+Cloud ID and an API key in user secrets. `tests/README.md` has the secrets.
+
+Timing in the channel runs on a `TimeProvider`, so tests of delays and timeouts use a fake clock and do not wait.
+
+## Documentation
+
+The docs are a [docs-builder](https://github.com/elastic/docs-builder) site in `docs/`. A new page needs an entry in `docs/_docset.yml`.
