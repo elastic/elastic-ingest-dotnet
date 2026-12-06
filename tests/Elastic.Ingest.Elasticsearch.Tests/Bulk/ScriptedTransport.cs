@@ -52,9 +52,15 @@ public sealed class ScriptedTransport
 	private readonly List<CapturedRequest> _requests = new();
 	private int _inflight;
 	private int _maxInflight;
+	private int _delayed;
 
-	public ScriptedTransport(Func<int, CapturedRequest, ScriptedResponse> script)
+	private readonly TimeProvider _time;
+
+	/// <param name="script">What to answer for each request</param>
+	/// <param name="time">The clock a <see cref="ScriptedResponse.Delay"/> runs on, a fake one makes a slow server a matter of advancing it</param>
+	public ScriptedTransport(Func<int, CapturedRequest, ScriptedResponse> script, TimeProvider time = null)
 	{
+		_time = time ?? TimeProvider.System;
 		var invoker = new ScriptedInvoker(this, script);
 		Transport = new DistributedTransport<TransportConfiguration>(
 			new TransportConfiguration(new SingleNodePool(new Uri("http://localhost:9200")), invoker)
@@ -73,6 +79,9 @@ public sealed class ScriptedTransport
 
 	/// <summary>Requests currently being served, must be zero once the code under test returned or threw.</summary>
 	public int Inflight => _inflight;
+
+	/// <summary>Requests that are waiting for the <see cref="ScriptedResponse.Delay"/> they were given to pass.</summary>
+	public int Delayed => Volatile.Read(ref _delayed);
 
 	/// <summary>Number of bulk operations: action lines are the ones starting with an operation name.</summary>
 	public static int CountOperations(CapturedRequest request) =>
@@ -136,7 +145,12 @@ public sealed class ScriptedTransport
 				}
 
 				var response = script(attempt, captured);
-				if (response.Delay > TimeSpan.Zero) await Task.Delay(response.Delay, cancellationToken).ConfigureAwait(false);
+				if (response.Delay > TimeSpan.Zero)
+				{
+					_ = Interlocked.Increment(ref owner._delayed);
+					try { await Task.Delay(response.Delay, owner._time, cancellationToken).ConfigureAwait(false); }
+					finally { _ = Interlocked.Decrement(ref owner._delayed); }
+				}
 				if (response.Throw is not null) throw response.Throw;
 
 				// give concurrent requests a chance to overlap
