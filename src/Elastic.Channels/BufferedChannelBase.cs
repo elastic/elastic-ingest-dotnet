@@ -60,7 +60,6 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 {
 	private readonly Task _inTask;
 	private readonly Task _outTask;
-	private readonly SemaphoreSlim _throttleExportTasks;
 	private readonly CountdownEvent? _signal;
 	private readonly ExportConcurrencyLimiter.Registration? _exportSlots;
 	private readonly AdaptiveController? _adaptive;
@@ -203,7 +202,6 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 
 		_taskList = new List<Task>(MaxConcurrency * 2);
 
-		_throttleExportTasks = new SemaphoreSlim(MaxConcurrency, MaxConcurrency);
 		_signal = options.BufferOptions.WaitHandle;
 		_exportSlots = options.BufferOptions.SharedExportLimiter?.Register(options.BufferOptions.ExportGuaranteedSlots);
 		_startedAt = TimeProvider.GetTimestamp();
@@ -459,7 +457,9 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			while (OutChannel.Reader.TryRead(out var buffer))
 			{
 				var items = buffer.GetArraySegment();
-				await _throttleExportTasks.WaitAsync(TokenSource.Token).ConfigureAwait(false);
+				// A cancelled channel ends the loop here, before another export starts. The number of exports that run is limited by the
+				// waits on the task list, not by a semaphore: the single loop took one permit and gave it back in the same pass, so it never waited.
+				TokenSource.Token.ThrowIfCancellationRequested();
 				// An export starts only while fewer than the target run, so after the target went down, no export starts until enough have finished.
 				// Without adaptive concurrency the target is the maximum and the wait after the start below is what limits the exports.
 				while (_adaptive is not null && _taskList.Count >= _adaptive.Target)
@@ -476,7 +476,6 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 					var completedTask = await Task.WhenAny(_taskList).ConfigureAwait(false);
 					_taskList.Remove(completedTask);
 				}
-				_throttleExportTasks.Release();
 			}
 		}
 		await Task.WhenAll(_taskList).ConfigureAwait(false);
