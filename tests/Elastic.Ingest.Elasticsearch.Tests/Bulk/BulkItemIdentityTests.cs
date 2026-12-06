@@ -122,7 +122,7 @@ public class BulkItemIdentityTests
 		var t = ScriptedTransport.AlwaysSucceeds();
 		Action unknown = () => Options(t, (Track)8);
 		unknown.Should().Throw<ArgumentOutOfRangeException>();
-		Action mixed = () => Options(t, Track.Index | (Track)4);
+		Action mixed = () => Options(t, Track.Index | (Track)8);
 		mixed.Should().Throw<ArgumentOutOfRangeException>();
 	}
 
