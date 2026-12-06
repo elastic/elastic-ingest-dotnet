@@ -5,4 +5,5 @@ toc:
   - file: channel-lifecycle.md
   - file: export-concurrency.md
   - file: complexity-findings.md
+  - file: adaptive-concurrency.md
   - file: transport-layer.md
