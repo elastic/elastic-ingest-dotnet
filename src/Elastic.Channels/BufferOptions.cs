@@ -68,6 +68,19 @@ public class BufferOptions
 	public int? ExportMaxConcurrency { get; set; }
 
 	/// <summary>
+	/// A limit on the exports that run at the same time across several channels, shared through one <see cref="ExportConcurrencyLimiter"/>.
+	/// <para>A channel takes a slot for the whole of an export, on top of its own <see cref="ExportMaxConcurrency"/>, which still limits it alone.
+	/// <c>null</c>, the default, shares nothing.</para>
+	/// </summary>
+	public ExportConcurrencyLimiter? SharedExportLimiter { get; set; }
+
+	/// <summary>
+	/// The slots of <see cref="SharedExportLimiter"/> kept free for this channel while it holds fewer. Defaults to <c>1</c>, so a channel is never
+	/// starved by the others. The guarantees of all channels together must not be more than the limiter's total.
+	/// </summary>
+	public int ExportGuaranteedSlots { get; set; } = 1;
+
+	/// <summary>
 	/// The times to retry an export if <see cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}.RetryBuffer"/> yields items to retry.
 	/// <para>Whether or not items are selected for retrying depends on the actual channel implementation</para>
 	/// <see cref="ExportBackoffPeriod"/> to implement a backoff period of your choosing.

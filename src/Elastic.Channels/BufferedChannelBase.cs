@@ -62,6 +62,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	private readonly Task _outTask;
 	private readonly SemaphoreSlim _throttleExportTasks;
 	private readonly CountdownEvent? _signal;
+	private readonly ExportConcurrencyLimiter.Registration? _exportSlots;
 
 	private readonly ChannelCallbackInvoker<TEvent, TResponse> _callbacks;
 
@@ -196,6 +197,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 
 		_throttleExportTasks = new SemaphoreSlim(MaxConcurrency, MaxConcurrency);
 		_signal = options.BufferOptions.WaitHandle;
+		_exportSlots = options.BufferOptions.SharedExportLimiter?.Register(options.BufferOptions.ExportGuaranteedSlots);
 		_waitForOutboundRead = new CountdownEvent(1);
 		OutChannel = Channel.CreateBounded<IOutboundBuffer<TEvent>>(new BoundedChannelOptions(MaxConcurrency * 4)
 		{
@@ -487,8 +489,13 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		Interlocked.Increment(ref _inflightExportOperations);
 		using var outboundBuffer = buffer;
 		var itemsInBuffer = items.Count;
+		ExportConcurrencyLimiter.Lease? slot = null;
 		try
 		{
+			// A slot of the limiter this channel shares with others, held until the export is over, however it ends.
+			// A wait that is cancelled leaves the items unattempted, which ends them as abandoned.
+			if (_exportSlots is not null)
+				slot = await _exportSlots.AcquireAsync(TokenSource.Token).ConfigureAwait(false);
 			var maxRetries = Options.BufferOptions.ExportMaxRetries;
 			for (var i = 0; i <= maxRetries && items.Count > 0; i++)
 			{
@@ -557,6 +564,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		finally
 		{
 			// however the export ends (a cancelled backoff, a callback that throws) it stops being in flight and signals the waiters
+			slot?.Dispose();
 			Interlocked.Decrement(ref _inflightExportOperations);
 			if (_metrics is { } metrics)
 			{
@@ -937,6 +945,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			// ignored
 		}
 		_metrics?.Dispose();
+		_exportSlots?.Dispose();
 		try
 		{
 			_inTask.Dispose();
