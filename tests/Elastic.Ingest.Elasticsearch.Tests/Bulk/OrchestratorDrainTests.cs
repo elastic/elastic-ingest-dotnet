@@ -54,9 +54,9 @@ public class OrchestratorDrainTests
 
 	// Runs CompleteAsync and moves the fake clock while a slow bulk request waits to answer: nothing before that point may use up the
 	// drain budget, or the test would pass without the drain ever being asked to wait for the slow request.
-	internal static async Task<bool> CompleteWhenSlowBulkIsInFlight(Func<TimeSpan, Task<bool>> complete, ScriptedTransport t, FakeTimeProvider time)
+	internal static async Task<bool> CompleteWhenSlowBulkIsInFlight(Func<TimeSpan, Task<bool>> complete, ScriptedTransport t, FakeTimeProvider time, TimeSpan? budget = null)
 	{
-		var completion = complete(DrainBudget);
+		var completion = complete(budget ?? DrainBudget);
 		for (var i = 0; !completion.IsCompleted; i++)
 		{
 			i.Should().BeLessThan(2_000_000, "the completion neither finished nor timed out");
@@ -66,7 +66,13 @@ public class OrchestratorDrainTests
 		}
 		var completed = await completion;
 		// let the slow request answer, so that disposing the orchestrator does not wait for it
-		time.Advance(BulkAnswerTime);
+		for (var i = 0; t.Inflight > 0 || t.Delayed > 0 || i == 0; i++)
+		{
+			i.Should().BeLessThan(2_000_000, "the slow request did not answer");
+			time.Advance(BulkAnswerTime);
+			await Task.Yield();
+		}
+
 		return completed;
 	}
 
