@@ -84,6 +84,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	private Channel<TEvent?> InChannel { get; }
 	private BufferOptions BufferOptions => Options.BufferOptions;
 
+	private readonly ChannelMetrics? _metrics;
+
 	private long _inflightEvents;
 	/// <summary> The number of inflight events </summary>
 	public long InflightEvents => _inflightEvents;
@@ -207,6 +209,15 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			FullMode = BoundedChannelFullMode.Wait
 		});
 
+		_metrics = options.EnableMetrics
+			? new ChannelMetrics(
+				options.MetricsName ?? GetType().Name,
+				options.MetricsTags,
+				() => Interlocked.Read(ref _pendingItems),
+				() => Volatile.Read(ref _inflightExportOperations)
+			)
+			: null;
+
 		//we don't expose the fact TEvent is nullable to the consumer
 		Action<TEvent?> itemDropped = e =>
 		{
@@ -214,6 +225,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				return;
 			// a dropped item was counted when it was written, and it will never be read
 			Interlocked.Decrement(ref _inflightEvents);
+			_metrics?.Dropped();
 			ReleasePending(1);
 			options.BufferItemDropped?.Invoke(e);
 		};
@@ -269,8 +281,11 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	public override async ValueTask<bool> WaitToWriteAsync(CancellationToken cancellationToken = default)
 	{
 		if (BufferOptions.BoundedChannelFullMode == BoundedChannelFullMode.Wait && _inflightEvents >= BufferOptions.InboundBufferMaxSize - DrainSize)
+		{
+			_metrics?.WriteBlocked();
 			for (var i = 0; i < 10 && _inflightEvents >= BufferOptions.InboundBufferMaxSize - DrainSize; i++)
 				await TimeProvider.DelayAsync(TimeSpan.FromMilliseconds(100), cancellationToken).ConfigureAwait(false);
+		}
 		return await InChannel.Writer.WaitToWriteAsync(cancellationToken).ConfigureAwait(false);
 	}
 
@@ -286,7 +301,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// </summary>
 	/// <param name="maxWait">
 	/// The longest to wait. When not given, an estimate from <see cref="DrainRequestTimeout"/> and the number of exports still
-	/// to run, so an export that never finishes does not hold the caller forever.
+	/// to run, plus the backoff the retries of those exports wait, so an export that never finishes does not hold the caller forever.
 	/// </param>
 	/// <param name="ctx">Cancels the wait with an <see cref="OperationCanceledException"/>.</param>
 	/// <returns><c>true</c> when the channel drained, <c>false</c> when <paramref name="maxWait"/> passed, or the channel was disposed, first.</returns>
@@ -309,8 +324,15 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 
 	private TimeSpan ExpectedDrainTime()
 	{
-		var exportsToRun = (long)Math.Ceiling(Math.Max(0, Interlocked.Read(ref _pendingItems)) / (double)BatchExportSize) + MaxConcurrency;
-		return TimeSpan.FromTicks(DrainRequestTimeout.Ticks * exportsToRun);
+		var batches = (long)Math.Ceiling(Math.Max(0, Interlocked.Read(ref _pendingItems)) / (double)BatchExportSize);
+		var exportsToRun = batches + MaxConcurrency;
+		// a batch whose items are retried sleeps its backoff before every new attempt, in its export slot: the batches that run
+		// together wait together, so the waits add up per round of exports and not per batch
+		var backoff = 0L;
+		for (var i = 0; i < Options.BufferOptions.ExportMaxRetries; i++)
+			backoff += Options.BufferOptions.ExportBackoffPeriod(i).Ticks;
+		var rounds = Math.Max(1, (batches + MaxConcurrency - 1) / MaxConcurrency);
+		return TimeSpan.FromTicks(DrainRequestTimeout.Ticks * exportsToRun + backoff * rounds);
 	}
 
 #pragma warning restore VSTHRD003
@@ -335,11 +357,13 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		Interlocked.Increment(ref _pendingItems);
 		if (InChannel.Writer.TryWrite(item))
 		{
+			_metrics?.Published();
 			_callbacks.PublishToInboundChannelCallback?.Invoke();
 			return true;
 		}
 		Interlocked.Decrement(ref _inflightEvents);
 		ReleasePending(1);
+		_metrics?.PublishFailed();
 		_callbacks.PublishToInboundChannelFailureCallback?.Invoke();
 		return false;
 	}
@@ -385,6 +409,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			Interlocked.Increment(ref _pendingItems);
 			if (InChannel.Writer.TryWrite(item))
 			{
+				_metrics?.Published();
 				_callbacks.PublishToInboundChannelCallback?.Invoke();
 				return true;
 			}
@@ -392,6 +417,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			ReleasePending(1);
 		}
 
+		_metrics?.PublishFailed();
 		_callbacks.PublishToInboundChannelFailureCallback?.Invoke();
 		return false;
 	}
@@ -422,7 +448,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			{
 				var items = buffer.GetArraySegment();
 				await _throttleExportTasks.WaitAsync(TokenSource.Token).ConfigureAwait(false);
-				var t = ExportBufferAsync(items, buffer);
+				var t = ExportBufferOnThreadPoolAsync(items, buffer);
 				_taskList.Add(t);
 
 				if (_taskList.Count >= MaxConcurrency)
@@ -443,6 +469,18 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		_callbacks.OutboundChannelExitedCallback?.Invoke();
 	}
 
+	/// <summary>
+	/// Starts an export so that it does not run on the outbound loop. An async method runs on its caller until it first waits for
+	/// something that is not done yet, and an export serializes its whole batch before it does: started inline, the single outbound
+	/// loop serialized every batch itself, one after the other, whatever the export concurrency, and the workers only overlapped while
+	/// they waited for the server.
+	/// </summary>
+	private async Task<int> ExportBufferOnThreadPoolAsync(ArraySegment<TEvent> items, IOutboundBuffer<TEvent> buffer)
+	{
+		await Task.Yield();
+		return await ExportBufferAsync(items, buffer).ConfigureAwait(false);
+	}
+
 	private async Task<int> ExportBufferAsync(ArraySegment<TEvent> items, IOutboundBuffer<TEvent> buffer)
 	{
 		var exhausted = 0;
@@ -459,15 +497,19 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				if (_signal is { IsSet: true })
 					break;
 
+				if (i == 0 && outboundBuffer.DurationSinceFirstWrite is { } waited)
+					_metrics?.BufferWaited(waited);
 				_callbacks.ExportItemsAttemptCallback?.Invoke(i, items.Count);
 				TResponse? response = null;
 				var threw = false;
+				var started = _metrics is null ? 0 : TimeProvider.GetTimestamp();
 
 				// delay if we still have items, and we are not at the end of the max retry cycle
 				var atEndOfRetries = i == maxRetries;
 				try
 				{
 					response = await ExportAsync(items, TokenSource.Token).ConfigureAwait(false);
+					_metrics?.Exported(items.Count, false, TimeProvider.GetElapsedTime(started));
 					_callbacks.ExportResponseCallback?.Invoke(
 						response,
 						new WriteTrackingBufferEventData
@@ -481,6 +523,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				catch (Exception e)
 				{
 					threw = true;
+					_metrics?.Exported(items.Count, true, TimeProvider.GetElapsedTime(started));
 					_callbacks.ExportExceptionCallback?.Invoke(e);
 					// An exception is not a response to pick retryable items from. Unless the caller said this one is safe to try again,
 					// the items are given up on and reported, instead of being sent again with unknown idempotence or dropped silently.
@@ -500,6 +543,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				if (items.Count > 0 && !atEndOfRetries)
 				{
 					await TimeProvider.DelayAsync(Options.BufferOptions.ExportBackoffPeriod(i), TokenSource.Token).ConfigureAwait(false);
+					_metrics?.Retried(items.Count);
 					_callbacks.ExportRetryCallback?.Invoke(items);
 				}
 				// otherwise if retryable items still exist and the user wants to be notified
@@ -514,6 +558,14 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		{
 			// however the export ends (a cancelled backoff, a callback that throws) it stops being in flight and signals the waiters
 			Interlocked.Decrement(ref _inflightExportOperations);
+			if (_metrics is { } metrics)
+			{
+				// Whatever is left of the items when the export ends, and was not given up on, is still waiting for an attempt: the export was cut short,
+				// by cancellation or by an exception that is not the export's own. Those items are abandoned.
+				// Recorded before they stop being pending, so whoever the drain wakes reads it.
+				var abandoned = items.Count - exhausted;
+				metrics.Ended(itemsInBuffer - exhausted - abandoned, exhausted, abandoned);
+			}
 			ReleasePending(itemsInBuffer);
 			_callbacks.ExportBufferCallback?.Invoke();
 			TrySignal(_signal);
@@ -884,6 +936,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		{
 			// ignored
 		}
+		_metrics?.Dispose();
 		try
 		{
 			_inTask.Dispose();

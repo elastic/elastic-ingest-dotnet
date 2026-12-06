@@ -14,13 +14,15 @@ The channels were rebuilt around explicit states, and the defects that came out 
 options.BufferOptions.ExportRetryOnException = e => e is TimeoutException;
 ```
 
-**`WaitForDrainAsync` answers `true` only when nothing is left.** It used to return `true` while batches still waited behind a running export. It is also truly asynchronous now: it used to block the calling thread for up to the wait before returning its task. Without a `maxWait` the limit is `DrainRequestTimeout` times the exports still to run.
+**`WaitForDrainAsync` answers `true` only when nothing is left.** It used to return `true` while batches still waited behind a running export. It is also truly asynchronous now: it used to block the calling thread for up to the wait before returning its task. Without a `maxWait` the limit is `DrainRequestTimeout` times the exports still to run, plus the `ExportBackoffPeriod` of the retries they may wait for.
 
 **A whole request answered with 429 is retried.** The channel used to drop the batch. When a page is split by `OutboundBufferMaxBytes`, only the sub-batch that failed is retried or rejected, and the results of the others stay with their documents. A sub-batch that got no answer at all is reported as rejected, not retried.
 
 **`CompleteAsync` returns `false` when a channel did not drain.** Both sync orchestrators used to go on, deleting old documents or switching aliases, whatever the drain said. `DrainAllAsync` now returns whether both channels drained.
 
 **`StartAsync` runs once.** A second call throws, and a start that failed leaves an orchestrator that says so instead of a `NullReferenceException`.
+
+**`CompleteAsync` succeeds once.** A second call used to run the alias switch and the delete-by-query again, and a call on a disposed orchestrator still reached the cluster. After `CompleteAsync` returned `true`, completing again throws `InvalidOperationException`, and completing a disposed orchestrator throws `ObjectDisposedException`. A call that returned `false` can be repeated, for instance with a longer `drainMaxWait`. Both orchestrators also wait for the secondary channel to drain before the primary alias moves.
 
 **`TryComplete(error)` ends the channel.** The inbound loop used to spin at 100% CPU.
 

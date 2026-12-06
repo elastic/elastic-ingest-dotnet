@@ -180,26 +180,14 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 	/// completed (via <see cref="BackfillRolledOverIndicesAsync"/>) before calling
 	/// <see cref="TryWrite"/>.
 	/// </summary>
-	public async Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
-	{
-		_lifecycle.BeginStart();
-		try
+	public async Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default) =>
+		await _lifecycle.StartAsync(() => StartCoreAsync(method, ctx), () =>
 		{
-			var context = await StartCoreAsync(method, ctx).ConfigureAwait(false);
-			_lifecycle.MarkStarted();
-			return context;
-		}
-		catch
-		{
-			// a start that failed halfway must not leave channels behind, or a half built orchestrator that looks started
 			_primaryChannel?.Dispose();
 			_secondaryChannel?.Dispose();
 			_primaryChannel = null;
 			_secondaryChannel = null;
-			_lifecycle.MarkFailed();
-			throw;
-		}
-	}
+		}).ConfigureAwait(false);
 
 	private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod method, CancellationToken ctx = default)
 	{
@@ -461,20 +449,29 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 	/// <para>Returns <c>false</c> without changing anything when a channel did not drain within <paramref name="drainMaxWait"/>:
 	/// no alias may point at an index that is still being filled.</para>
 	/// </summary>
-	public async Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default)
-	{
-		EnsureStarted();
+	public async Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default) =>
+		await _lifecycle.CompleteAsync(GetType().Name, () => CompleteCoreAsync(drainMaxWait, ctx)).ConfigureAwait(false);
 
-		if (!await _primaryChannel!.WaitForDrainAsync(drainMaxWait, ctx).ConfigureAwait(false))
+	private async Task<bool> CompleteCoreAsync(TimeSpan? drainMaxWait, CancellationToken ctx)
+	{
+
+		// every channel that receives documents drains before anything changes: an alias switch is only right when all of them arrived
+		if (
+			!await OrchestratorSteps.DrainReceivingChannelsAsync(
+				_primaryChannel!,
+				_strategy == IngestSyncStrategy.Multiplex ? _secondaryChannel : null,
+				drainMaxWait,
+				ctx
+			).ConfigureAwait(false)
+		)
 			return false;
-		await _primaryChannel.RefreshAsync(ctx).ConfigureAwait(false);
+
+		await _primaryChannel!.RefreshAsync(ctx).ConfigureAwait(false);
 		await _primaryChannel.ApplyAliasesAsync(_primaryIndexName!, ctx).ConfigureAwait(false);
 
 		if (_strategy == IngestSyncStrategy.Multiplex)
 		{
-			if (!await _secondaryChannel!.WaitForDrainAsync(drainMaxWait, ctx).ConfigureAwait(false))
-				return false;
-			await _secondaryChannel.RefreshAsync(ctx).ConfigureAwait(false);
+			await _secondaryChannel!.RefreshAsync(ctx).ConfigureAwait(false);
 			await _secondaryChannel.ApplyAliasesAsync(_secondaryIndexName!, ctx).ConfigureAwait(false);
 		}
 		else // Reindex — propagate changes via last_updated range query
@@ -518,6 +515,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 	/// <inheritdoc />
 	public void Dispose()
 	{
+		_lifecycle.MarkDisposed();
 		_primaryChannel?.Dispose();
 		_secondaryChannel?.Dispose();
 		GC.SuppressFinalize(this);

@@ -15,6 +15,7 @@
 
   <!-- TimeProvider is part of net8.0 and later; the netstandard targets get it from a package -->
   <ItemGroup Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">
+    <PackageReference Include="System.Diagnostics.DiagnosticSource" />
     <PackageReference Include="Microsoft.Bcl.TimeProvider" />
   </ItemGroup>
 

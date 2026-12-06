@@ -31,6 +31,13 @@ public class BulkResponseItem
 	/// <c>null</c> when the response did not include it, requested with <see cref="Bulk.Track.Index"/>, see <see cref="Id"/>.
 	/// </summary>
 	public string? Index { get; internal set; }
+
+	/// <summary>
+	/// What Elasticsearch reported about the failure store of the data stream for this item.
+	/// <see cref="BulkFailureStoreStatus.NotReported"/> unless requested with <see cref="Bulk.Track.FailureStore"/>, and also when
+	/// Elasticsearch had nothing to report. See <see cref="Id"/> for how the fields are requested.
+	/// </summary>
+	public BulkFailureStoreStatus FailureStore { get; internal set; }
 }
 
 internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
@@ -101,6 +108,7 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 		var status = 0;
 		ErrorCause? error = null;
 		string? id = null, index = null;
+		var failureStore = BulkFailureStoreStatus.NotReported;
 		var action = ReadActionName(ref reader);
 		while (reader.Read() && reader.CurrentDepth >= depth)
 		{
@@ -140,6 +148,14 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 				else
 					reader.Skip();
 			}
+			else if (reader.ValueTextEquals("failure_store"u8))
+			{
+				reader.Read();
+				if (reader.TokenType == JsonTokenType.String)
+					failureStore = ReadFailureStore(ref reader);
+				else
+					reader.Skip();
+			}
 			else
 			{
 				// not interesting: step over the value, including nested objects and arrays
@@ -148,8 +164,8 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 			}
 		}
 
-		// Items without per item state (no error, no id, no index) are shared instead of allocated.
-		if (error is null && id is null && index is null && GetSuccessItem(action, status) is { } shared)
+		// Items without per item state (no error, no id, no index, no failure store status) are shared instead of allocated.
+		if (error is null && id is null && index is null && failureStore == BulkFailureStoreStatus.NotReported && GetSuccessItem(action, status) is { } shared)
 			return shared;
 
 		return new BulkResponseItem
@@ -158,8 +174,20 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 			Status = status,
 			Error = error,
 			Id = id,
-			Index = index
+			Index = index,
+			FailureStore = failureStore
 		};
+	}
+
+	private static BulkFailureStoreStatus ReadFailureStore(ref Utf8JsonReader reader)
+	{
+		if (reader.ValueTextEquals("used"u8))
+			return BulkFailureStoreStatus.Used;
+		if (reader.ValueTextEquals("failed"u8))
+			return BulkFailureStoreStatus.Failed;
+		if (reader.ValueTextEquals("not_enabled"u8))
+			return BulkFailureStoreStatus.NotEnabled;
+		return BulkFailureStoreStatus.Unknown;
 	}
 
 	private static string ReadActionName(ref Utf8JsonReader reader)

@@ -57,13 +57,13 @@ public class BufferOptions
 	}
 
 	/// <summary>
-	/// The maximum number of consumers allowed to poll for new events on the channel.
+	/// The maximum number of exports that run at the same time.
 	/// <para>Defaults to the lesser of:</para>
 	/// <list type="bullet">
 	///		<item><see cref="InboundBufferMaxSize"/>/<see cref="OutboundBufferMaxSize"/></item>
-	///		<item>OR <see cref="Environment.ProcessorCount"/></item>
+	///		<item>OR twice <see cref="Environment.ProcessorCount"/></item>
 	/// </list>
-	/// <para>, increase to introduce concurrency.</para>
+	/// <para>An export holds its slot for the whole request, including the wait for the server, so a slow or distant cluster may take more than this to be kept busy. Increase it to export more at once.</para>
 	/// </summary>
 	public int? ExportMaxConcurrency { get; set; }
 

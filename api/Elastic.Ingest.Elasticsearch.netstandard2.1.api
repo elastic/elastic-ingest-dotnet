@@ -186,6 +186,9 @@ namespace Elastic.Ingest.Elasticsearch
   abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptionsBase<TEvent, BulkResponse, BulkResponseItem>
     protected IngestChannelOptionsBase(ITransport transport)
     IElasticsearchEventWriter<TEvent>? EventWriter { get; set; }
+    bool? IncludeSourceOnError { get; set; }
+    string? Pipeline { get; set; }
+    bool RequireDataStream { get; set; }
     Track ReturnItemIdentity { get; set; }
     JsonSerializerContext SerializerContext { set; }
     JsonSerializerContext[] SerializerContexts { set; }
@@ -332,8 +335,11 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     bool ApplyLibrarySerializerDefaults { get; init; }
     required Func<TItem, TBody> Body { get; init; }
     required JsonTypeInfo<TBody> BodyTypeInfo { get; init; }
+    bool? IncludeSourceOnError { get; init; }
+    string? Pipeline { get; init; }
     BulkRefresh? Refresh { get; init; }
     TimeSpan? RequestTimeout { get; init; }
+    bool RequireDataStream { get; init; }
     BulkRetryPolicy Retry { get; init; }
     Track ReturnItemIdentity { get; init; }
     string? Target { get; init; }
@@ -364,6 +370,7 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     None = 0
     Id = 1
     Index = 2
+    FailureStore = 4
 
 namespace Elastic.Ingest.Elasticsearch.Catalog
   class CatalogIndexChannelOptionsBase<TDocument> : IndexChannelOptions<TDocument>
@@ -696,6 +703,13 @@ namespace Elastic.Ingest.Elasticsearch.Semantic
     protected override string? GetMappings()
 
 namespace Elastic.Ingest.Elasticsearch.Serialization
+  enum BulkFailureStoreStatus
+    NotReported = 0
+    Used = 1
+    Failed = 2
+    NotEnabled = 3
+    Unknown = 4
+
   abstract class BulkOperationHeader
     protected BulkOperationHeader()
     [JsonPropertyName("_id")]
@@ -733,6 +747,7 @@ namespace Elastic.Ingest.Elasticsearch.Serialization
     BulkResponseItem()
     string Action { get; }
     ErrorCause? Error { get; }
+    BulkFailureStoreStatus FailureStore { get; }
     string? Id { get; }
     string? Index { get; }
     int Status { get; }
