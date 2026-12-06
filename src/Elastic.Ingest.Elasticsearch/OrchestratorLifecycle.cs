@@ -4,6 +4,8 @@
 
 using System;
 using System.Threading;
+using System.Threading.Tasks;
+using Elastic.Channels;
 
 namespace Elastic.Ingest.Elasticsearch;
 
@@ -74,6 +76,47 @@ internal sealed class OrchestratorLifecycle
 	/// <summary>Completing to Completed when it succeeded, back to Started when it did not.</summary>
 	public void EndComplete(bool completed) => Volatile.Write(ref _state, (int)(completed ? OrchestratorState.Completed : OrchestratorState.Started));
 
+	/// <summary>
+	/// Runs the start of an orchestrator through its states: NotStarted to Starting, then Started, or Failed when it threw, in which case
+	/// <paramref name="cleanUp"/> disposes what the start had created. A start that failed halfway must not leave channels behind, or a
+	/// half built orchestrator that looks started.
+	/// </summary>
+	public async Task<T> StartAsync<T>(Func<Task<T>> start, Action cleanUp)
+	{
+		BeginStart();
+		try
+		{
+			var result = await start().ConfigureAwait(false);
+			MarkStarted();
+			return result;
+		}
+		catch
+		{
+			cleanUp();
+			MarkFailed();
+			throw;
+		}
+	}
+
+	/// <summary>
+	/// Runs a completion through its states: Started to Completing, then Completed when it returned <c>true</c>, back to Started when
+	/// it returned <c>false</c> or threw.
+	/// </summary>
+	public async Task<bool> CompleteAsync(string owner, Func<Task<bool>> complete)
+	{
+		BeginComplete(owner);
+		var completed = false;
+		try
+		{
+			completed = await complete().ConfigureAwait(false);
+			return completed;
+		}
+		finally
+		{
+			EndComplete(completed);
+		}
+	}
+
 	public void MarkStarted() => Volatile.Write(ref _state, (int)OrchestratorState.Started);
 
 	public void MarkFailed() => Volatile.Write(ref _state, (int)OrchestratorState.Failed);
@@ -91,5 +134,25 @@ internal sealed class OrchestratorLifecycle
 			default:
 				throw new InvalidOperationException("Call StartAsync before writing or completing.");
 		}
+	}
+}
+
+/// <summary>Steps both orchestrators share when they complete.</summary>
+internal static class OrchestratorSteps
+{
+	/// <summary>
+	/// Waits for every channel that receives documents to drain: the primary one, and the secondary one when documents are written to both.
+	/// Nothing may change in the cluster before this returned <c>true</c>, an alias switch or a delete is only right when all of them arrived.
+	/// </summary>
+	public static async Task<bool> DrainReceivingChannelsAsync<TEvent>(
+		IngestChannel<TEvent> primary,
+		IngestChannel<TEvent>? secondary,
+		TimeSpan? maxWait,
+		CancellationToken ctx
+	) where TEvent : class
+	{
+		if (!await primary.WaitForDrainAsync(maxWait, ctx).ConfigureAwait(false))
+			return false;
+		return secondary == null || await secondary.WaitForDrainAsync(maxWait, ctx).ConfigureAwait(false);
 	}
 }
