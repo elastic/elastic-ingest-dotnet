@@ -6,6 +6,7 @@
 
 using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Mapping;
 using AwesomeAssertions;
@@ -196,6 +197,76 @@ public class OrchestratorDrainTests
 
 		var write = () => orchestrator.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UnixEpoch });
 		write.Should().Throw<InvalidOperationException>().WithMessage("*StartAsync failed*", "not a NullReferenceException from a half built orchestrator");
+	}
+
+	// a channel runs a flush timer for as long as it lives and disposes it when it is disposed
+	private sealed class LiveTimerCounter : FakeTimeProvider
+	{
+		private int _live;
+
+		public int Live => Volatile.Read(ref _live);
+
+		public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+		{
+			_ = Interlocked.Increment(ref _live);
+			return new CountedTimer(this, base.CreateTimer(callback, state, dueTime, period));
+		}
+
+		private sealed class CountedTimer(LiveTimerCounter owner, ITimer inner) : ITimer
+		{
+			private int _disposed;
+
+			public bool Change(TimeSpan dueTime, TimeSpan period) => inner.Change(dueTime, period);
+
+			public void Dispose()
+			{
+				if (Interlocked.Exchange(ref _disposed, 1) == 0)
+					_ = Interlocked.Decrement(ref owner._live);
+				inner.Dispose();
+			}
+
+			public ValueTask DisposeAsync()
+			{
+				Dispose();
+				return default;
+			}
+		}
+	}
+
+	[Test]
+	public async Task AStartThatFailedHalfwayDisposesTheChannelsItCreated()
+	{
+		foreach (var delta in new[] { false, true })
+		{
+			var time = new LiveTimerCounter();
+			var t = new ScriptedTransport((_, r) => r.Path.Contains("secondary", StringComparison.Ordinal)
+				? new ScriptedResponse(0, null, new InvalidOperationException("network down"))
+				: ScriptedResponse.Raw("{}"));
+			var primary = Context("primary-docs", "primary-search", "primary-docs-*");
+			var secondary = Context("secondary-docs", "secondary-search", "secondary-docs-*");
+			ISyncOrchestrator<TestDocument> orchestrator = delta
+				? new DeltaSyncOrchestrator<TestDocument>(t.Transport, primary, secondary)
+				{
+					ConfigurePrimary = o => o.BufferOptions.TimeProvider = time,
+					ConfigureSecondary = o => o.BufferOptions.TimeProvider = time
+				}
+				: new IncrementalSyncOrchestrator<TestDocument>(t.Transport, primary, secondary)
+				{
+					ConfigurePrimary = o => o.BufferOptions.TimeProvider = time,
+					ConfigureSecondary = o => o.BufferOptions.TimeProvider = time
+				};
+			using var _ = orchestrator;
+
+			var start = async () => await orchestrator.StartAsync(BootstrapMethod.Silent);
+			await start.Should().ThrowAsync<Exception>();
+
+			// the primary channel was running when the start failed: its timer is gone once the start cleaned up
+			for (var i = 0; time.Live > 0; i++)
+			{
+				i.Should().BeLessThan(2_000_000, $"delta={delta}: the channels of the failed start are still running");
+				await Task.Yield();
+			}
+		}
 	}
 
 	[Test]

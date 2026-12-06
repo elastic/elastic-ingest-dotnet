@@ -211,26 +211,14 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 	/// hash changed, a new backing index is created and all data is reindexed from primary.
 	/// Multiplex (write to both) is only used when creating entirely new backing indices.
 	/// </summary>
-	public async Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
-	{
-		_lifecycle.BeginStart();
-		try
+	public async Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default) =>
+		await _lifecycle.StartAsync(() => StartCoreAsync(method, ctx), () =>
 		{
-			var context = await StartCoreAsync(method, ctx).ConfigureAwait(false);
-			_lifecycle.MarkStarted();
-			return context;
-		}
-		catch
-		{
-			// a start that failed halfway must not leave channels behind, or a half built orchestrator that looks started
 			_primaryChannel?.Dispose();
 			_secondaryChannel?.Dispose();
 			_primaryChannel = null;
 			_secondaryChannel = null;
-			_lifecycle.MarkFailed();
-			throw;
-		}
-	}
+		}).ConfigureAwait(false);
 
 	private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod method, CancellationToken ctx = default)
 	{
@@ -403,32 +391,25 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 	/// <para>Returns <c>false</c> without changing anything when a channel did not drain within <paramref name="drainMaxWait"/>:
 	/// deleting old documents or switching aliases is only right when every document of the run reached Elasticsearch.</para>
 	/// </summary>
-	public async Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default)
-	{
-		_lifecycle.BeginComplete(GetType().Name);
-		var completed = false;
-		try
-		{
-			completed = await CompleteCoreAsync(drainMaxWait, ctx).ConfigureAwait(false);
-			return completed;
-		}
-		finally
-		{
-			_lifecycle.EndComplete(completed);
-		}
-	}
+	public async Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default) =>
+		await _lifecycle.CompleteAsync(GetType().Name, () => CompleteCoreAsync(drainMaxWait, ctx)).ConfigureAwait(false);
 
 	private async Task<bool> CompleteCoreAsync(TimeSpan? drainMaxWait, CancellationToken ctx)
 	{
 
 		// 1. Drain every channel that receives documents before anything changes: an alias switch or a delete is only right when all of them arrived
-		if (!await _primaryChannel!.WaitForDrainAsync(drainMaxWait, ctx).ConfigureAwait(false))
-			return false;
-		if (_strategy == IngestSyncStrategy.Multiplex && !await _secondaryChannel!.WaitForDrainAsync(drainMaxWait, ctx).ConfigureAwait(false))
+		if (
+			!await OrchestratorSteps.DrainReceivingChannelsAsync(
+				_primaryChannel!,
+				_strategy == IngestSyncStrategy.Multiplex ? _secondaryChannel : null,
+				drainMaxWait,
+				ctx
+			).ConfigureAwait(false)
+		)
 			return false;
 
 		// 2. Refresh + alias primary
-		await _primaryChannel.RefreshAsync(ctx).ConfigureAwait(false);
+		await _primaryChannel!.RefreshAsync(ctx).ConfigureAwait(false);
 		await _primaryChannel.ApplyAliasesAsync(_primaryIndexName!, ctx).ConfigureAwait(false);
 
 		if (_strategy == IngestSyncStrategy.Multiplex)
