@@ -2,7 +2,7 @@ name: Always be deploying
 
 on:
   pull_request:
-    paths-ignore: 
+    paths-ignore:
       - 'README.md'
       - '.editorconfig'
   push:
@@ -10,18 +10,19 @@ on:
       - 'README.md'
       - '.editorconfig'
     branches:
-      - main 
-    tags:
-      - "*.*.*"
+      - main
+  # Publishing a draft from release-drafter creates the tag and starts this run: it builds the tag and pushes the packages
+  # to nuget.org.
+  release:
+    types: [published]
 
-permissions:
-  contents: read
-
-env:
-  ARTIFACTS: 'build/output/*.nupkg'
+# nothing by default: each job asks for what it needs
+permissions: {}
 
 jobs:
   aot-validate:
+    permissions:
+      contents: read # publishes and runs pull request code: no write token
     runs-on: ${{ matrix.os.runner }}
     strategy:
       fail-fast: false
@@ -38,10 +39,16 @@ jobs:
           binary: ingest-aot-smoketest.exe
     steps:
     - uses: actions/checkout@v7
-
-    - uses: actions/setup-dotnet@v6
       with:
-        global-json-file: ./global.json
+        persist-credentials: false
+
+    # mise reads the SDK from global.json; one job at a time, because parallel dotnet installs share one DOTNET_ROOT
+    - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      with:
+        install_args: dotnet
+        cache: false
+      env:
+        MISE_JOBS: "1"
 
     - name: Publish AOT
       run: dotnet publish examples/ingest-aot-smoketest
@@ -49,147 +56,107 @@ jobs:
     - name: Invoke AOT
       run: ./.artifacts/publish/ingest-aot-smoketest/release/${{ matrix.os.binary }}
 
-  test-windows:
-    runs-on: windows-latest
-    steps:
-    
-    - uses: actions/checkout@v7
-      with:
-          fetch-depth: 1
-          
-    - run: |
-          git fetch --prune --unshallow --tags
-          echo exit code $?
-          git tag --list
-    
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v6
-      with:
-        global-json-file: ./global.json
-
-    - name: Build
-      run: build.bat build -s
-      shell: cmd
-      
-    - name: Test
-      run: build.bat test -s
-      shell: cmd
-
   build:
+    permissions:
+      contents: read # builds and runs pull request code: no write token
     runs-on: ubuntu-latest
     steps:
 
     - uses: actions/checkout@v7
       with:
         fetch-depth: 1
+        persist-credentials: false
 
     - run: |
         git fetch --prune --unshallow --tags
         echo exit code $?
         git tag --list
 
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v6
+    - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
       with:
-        global-json-file: ./global.json
+        install_args: dotnet
+        cache: false # this job builds what the publish job pushes: no cache written by a pull request may reach a package
+      env:
+        MISE_JOBS: "1"
 
-    - name: Build
-      run: ./build.sh build -s
+    - run: mise run build -s
+      name: Build
 
-    - name: Test
-      run: ./build.sh test -s
+    - run: mise run test -s
+      name: Test
 
-    - name: Generate local nuget packages
-      run: ./build.sh generate-packages -s
+    - run: mise run pack
+      name: Generate and validate the nuget packages
 
-    - name: "Validate *.npkg files"
-      run: ./build.sh validate-packages -s
-
+    # The packages the publish job pushes: built and validated here, from the commit that was tested, and kept for a day.
     - uses: actions/upload-artifact@v7
+      name: Keep the packages for the publish job
+      if: github.event_name != 'pull_request'
       with:
-        name: build
-        path: build/output/
+        name: packages
+        path: build/output/*.nupkg
+        if-no-files-found: error
+        retention-days: 1
 
-  release-canary:
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && startswith(github.ref, 'refs/heads')
-    needs: [ build ]
+  # The only job with a write token and the publishing secrets. It runs for a push to main and for a published release,
+  # never for a pull request, and only publishes what the build job built and tested.
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request'
     permissions:
-      artifact-metadata: write
+      artifact-metadata: write # the attestation of the packages
       attestations: write
-      contents: write
-      id-token: write
-      packages: write
+      contents: read
+      id-token: write # the OIDC token that NuGet/login trades for a nuget.org key, and the attestation
+      packages: write # the canary packages
+    runs-on: ubuntu-latest
     steps:
+
     - uses: actions/checkout@v7
-      
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v6
       with:
-        global-json-file: ./global.json
+        fetch-depth: 1
+        persist-credentials: false
+
+    - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      with:
+        install_args: dotnet
+        cache: false
+      env:
+        MISE_JOBS: "1"
 
     - uses: actions/download-artifact@v8
+      name: Take the packages the build job kept
       with:
-        name: build
+        name: packages
         path: build/output
 
     - uses: actions/attest@v4
+      name: Attest the packages
       with:
-        subject-path: '${{ github.workspace }}/${{ env.ARTIFACTS }}'
+        subject-path: '${{ github.workspace }}/build/output/*.nupkg'
 
     - name: publish canary packages github package repository
+      if: github.event_name == 'push' && startswith(github.ref, 'refs/heads')
       shell: bash
       timeout-minutes: 2
       continue-on-error: true
       run: |
-        until dotnet nuget push '${{ env.ARTIFACTS }}' -k ${{secrets.GITHUB_TOKEN}} --skip-duplicate --no-symbols -s https://nuget.pkg.github.com/elastic/index.json; do echo "Retrying"; sleep 1; done;
+        until dotnet nuget push 'build/output/*.nupkg' -k ${{secrets.GITHUB_TOKEN}} --skip-duplicate --no-symbols -s https://nuget.pkg.github.com/elastic/index.json; do echo "Retrying"; sleep 1; done;
 
     # Github packages requires authentication, this is likely going away in the future so for now we publish to feedz.io
-    - name: Publish canary packages to feedz.io
-      run: dotnet nuget push '${{ env.ARTIFACTS }}' -k ${{secrets.FEEDZ_IO_API_KEY}} -s https://f.feedz.io/elastic/all/nuget/index.json --skip-duplicate --no-symbols
+    - run: dotnet nuget push 'build/output/*.nupkg' -k ${{secrets.FEEDZ_IO_API_KEY}} -s https://f.feedz.io/elastic/all/nuget/index.json --skip-duplicate --no-symbols
+      name: publish canary packages to feedz.io
+      if: github.event_name == 'push' && startswith(github.ref, 'refs/heads')
 
-  release:
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && startswith(github.ref, 'refs/tags')
-    needs: [ build ]
-    permissions:
-      artifact-metadata: write
-      attestations: write
-      contents: write
-      id-token: write
-      issues: write
-      packages: write
-    steps:
-    - uses: actions/checkout@v7
-      with:
-        fetch-depth: 1
-
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v6
-      with:
-          global-json-file: ./global.json
-
-    - uses: actions/download-artifact@v8
-      with:
-        name: build
-        path: build/output
-
-    - name: Generate release notes for tag
-      run: ./build.sh generate-release-notes -s --token ${{secrets.GITHUB_TOKEN}}
-
-    - name: Create or update release for tag on github
-      run: ./build.sh create-release-on-github -s --token ${{secrets.GITHUB_TOKEN}}
-
-    - uses: actions/attest@v4
-      with:
-        subject-path: '${{ github.workspace }}/${{ env.ARTIFACTS }}'
-
-    # Get a short-lived NuGet API key
-    - name: NuGet login (OIDC → temp API key)
-      uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
-      id: login
+    # Trusted publishing: nuget.org matches the token against the policy of the user in NUGET_USER (this repository and
+    # ci.yml) and returns a key that expires after an hour, so the login runs right before the push.
+    - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+      name: nuget.org login
+      id: nuget-login
+      if: github.event_name == 'release'
       with:
         user: ${{ secrets.NUGET_USER }}
 
-    - name: Release to nuget.org
-      run: dotnet nuget push '${{ env.ARTIFACTS }}' -k ${{steps.login.outputs.NUGET_API_KEY}} -s https://api.nuget.org/v3/index.json --skip-duplicate --no-symbols
+    - run: dotnet nuget push 'build/output/*.nupkg' -k ${{steps.nuget-login.outputs.NUGET_API_KEY}} -s https://api.nuget.org/v3/index.json --skip-duplicate --no-symbols
+      name: release to nuget.org
+      if: github.event_name == 'release'

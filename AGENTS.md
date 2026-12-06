@@ -32,4 +32,8 @@ Add `-s` to run a target without the targets it depends on (`mise run test -s`).
 - **A refactor keeps behaviour identical**, diagnostics and output included. Compare test counts per target framework before and after, and
   break the code on purpose to see the tests fail.
 - **Timing in the channel** goes through the `TimeProvider` of `BufferOptions`. Tests use a fake clock; do not add `Task.Delay` or `DateTime.UtcNow` to a code path a test covers.
-- **Releases** are cut from a tag, by CI. Do not create tags or releases by hand.
+- **Every pull request carries a release label** (`pr-labels` checks it). `release-drafter` keeps a draft release from the labels of merged pull requests:
+  `breaking` is a major release, `feature` and `enhancement` a minor one, anything else a patch. `.claude/skills/breaking-changes` says what is breaking.
+  `scripts/sync-labels.sh` makes the repository's labels match `.github/labels.tsv`.
+- **Nothing is released from a pull request.** Publishing the draft releases: it creates the tag, and `ci.yml` pushes the packages to nuget.org.
+  `.claude/skills/releasing` says how: publish the latest draft with `gh`, and only when the user asks. Do not create tags or releases by hand.

@@ -26,10 +26,6 @@ type Target =
     | GeneratePackages
     /// Undocumented, dependent target
     | ValidatePackages
-    /// Undocumented, dependent target
-    | GenerateReleaseNotes
-    /// Undocumented, dependent target
-    | CreateReleaseOnGithub
 
 let private testProjects =
     [ "tests/Elastic.Channels.Tests"
@@ -46,8 +42,6 @@ let main argv =
     let app = RunnaApp<Target>("./build.sh", None)
     let cleanCheckout =
         app.Option<bool>("--clean-checkout", short = "-c", desc = "Skip the clean checkout check that guards the release/publish targets: -c false", defaultValue = true)
-    let token =
-        app.Option<string>("--token", desc = "Token to be used to authenticate with github", defaultValue = "")
 
     // https://github.com/dotnet/sdk/issues/53783: with an empty tool resolver cache, as on a fresh CI runner, the
     // restore of a manifest with a RID-specific tool fails with "The command ... is not contained in the package ...".
@@ -116,30 +110,14 @@ let main argv =
                 for package in packages do
                     sh $"dotnet nupkg-validator {package} -v {informational} -k {Paths.SignKey} -t {output} {jenkinsOnWindows}" }
 
-        | GenerateReleaseNotes ->
-            step [] {
-                let version = currentVersion.Value
-                let output = Paths.RootRelative (Path.Combine(Paths.Output.FullName, sprintf "release-notes-%s.md" version))
-                let owner, repo = (let p = Paths.Repository.Split("/") in p.[0], p.[1])
-                let tokenArgs = if String.IsNullOrEmpty token.Value then [] else ["--token"; token.Value]
-                sh $"dotnet release-notes {owner} {repo} --version {version} --label enhancement \"New Features\" --label bug \"Bug Fixes\" --label documentation \"Docs Improvements\" {tokenArgs} --output {output}" }
-
-        | CreateReleaseOnGithub ->
-            step [] {
-                let version = currentVersion.Value
-                let notes = Paths.RootRelative (Path.Combine(Paths.Output.FullName, sprintf "release-notes-%s.md" version))
-                let owner, repo = (let p = Paths.Repository.Split("/") in p.[0], p.[1])
-                let tokenArgs = if String.IsNullOrEmpty token.Value then [] else ["--token"; token.Value]
-                sh $"dotnet release-notes {owner} {repo} create-release --version {version} --body {notes} {tokenArgs}" }
-
         | Release ->
             command {
                 requires [PristineCheck; Test]
-                composes [GeneratePackages; ValidatePackages; GenerateReleaseNotes] }
+                composes [GeneratePackages; ValidatePackages] }
 
         | Publish ->
             command {
                 requires [Release]
-                composes [CreateReleaseOnGithub] }
+                composes [] }
 
     app.RunAsync(argv).GetAwaiter().GetResult()

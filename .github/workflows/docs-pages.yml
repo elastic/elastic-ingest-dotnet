@@ -1,12 +1,18 @@
-name: Build the docs
+name: docs-pages
 
+# Publishes the documentation to GitHub Pages on every push to main.
+# See https://github.com/elastic/docs-builder#github-pages
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch: ~
 
 permissions:
   contents: read
+
+concurrency:
+  group: docs-pages
+  cancel-in-progress: false
 
 jobs:
   docs:
@@ -18,13 +24,14 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
       - name: Check out the repo
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - name: Publish Github
-        uses: elastic/docs-builder/actions/publish@main
+      - name: Build, validate and publish the docs
         id: deployment
+        uses: elastic/docs-builder/actions/publish@main
         with:
           continue-on-error: "true"
