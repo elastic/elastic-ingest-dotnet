@@ -60,7 +60,7 @@ public class TypeContextIndexIngestStrategy<TDocument> : IDocumentIngestStrategy
 	{
 		var indexTime = _typeContext.GetTimestamp != null ? _typeContext.GetTimestamp(document!) ?? DateTimeOffset.Now : DateTimeOffset.Now;
 
-		var index = _skipIndexNameOnOperations ? string.Empty : string.Format(InvariantCulture, _indexFormat, indexTime);
+		var index = _skipIndexNameOnOperations ? string.Empty : IndexNameFormat.Format(_indexFormat, indexTime);
 
 		var id = _typeContext.GetId?.Invoke(document!);
 
