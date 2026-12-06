@@ -29,30 +29,24 @@ In those cases we tend to pull your code locally and write tests ourselves, but 
 
 # Building the solution
 
-The build is a F# project in `build/scripts`. Run it from the root of the repository.
-
-for Windows
-
-```
-.\build.bat build
-```
-
-for OSX/Linux
+The build is a F# project in `build/scripts`, on [Runna](https://github.com/nullean/runna). [mise](https://mise.jdx.dev) installs the toolchain
+and runs it:
 
 ```
-./build.sh build
+mise install
+mise run build
 ```
 
-The first run restores the tools in `dotnet-tools.json` and the packages of the build project.
-`./build.sh --help` lists the targets, and `-s` runs one target without the targets it depends on. You can also compile
-the solution in your IDE, but the build script is much faster for a full run.
+`mise install` reads the .NET SDK from `global.json`. `mise tasks ls` lists the tasks, and `-s` runs one task without the tasks it depends on.
+Without mise, `./build.sh build` (`.\build.bat build` on Windows) does the same thing. You can also compile the solution in your IDE, but the
+build script is much faster for a full run.
 
 ## Tests
 
 The `tests` folder contains unit tests and integration tests.
 
 ```
-./build.sh test
+mise run test
 ```
 
 builds the solution and runs the unit tests: `Elastic.Channels.Tests`, `Elastic.Ingest.Elasticsearch.Tests`, `Elastic.Mapping.Tests` and
