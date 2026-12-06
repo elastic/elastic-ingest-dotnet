@@ -64,8 +64,8 @@ try
 	var data = StockData.CreateSampleData(events);
 	Console.WriteLine($"{events:N0} documents, scenario {scenario}, {Environment.ProcessorCount} cores, server on port {serverPort}");
 	Console.WriteLine();
-	Console.WriteLine("| producers | concurrency | batch | gzip | readonly | events/s | MB/s | cpu % | cpu ms/1k | B/event | gen0 | gen2 | blocked % | drain ms | slot util % | server cpu ms/1k | server ops | accepted - written |");
-	Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+	Console.WriteLine("| producers | concurrency | batch | gzip | readonly | events/s | MB/s | cpu % | cpu ms/1k | B/event | gen0 | gen2 | blocked % | drain ms | slot util % | server cpu ms/1k | server ops | accepted - written | reported | lost |");
+	Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
 
 	// one run to warm the JIT and the connections, not reported
 	await RunAsync(data.AsSpan(0, Math.Min(data.Length, 50_000)).ToArray(), 4, 4, 1000, false, false, report: false);
@@ -91,8 +91,12 @@ async Task RunAsync(StockData[] data, int producers, int concurrency, int batch,
 	var transport = new DistributedTransport(settings);
 
 #pragma warning disable CS0618 // UseReadOnlyMemory is obsolete, the benchmark compares it
+	long reported = 0;
 	var options = new IndexChannelOptions<StockData>(transport)
 	{
+		// the documents the channel gave up on and told the caller about: a document is written, or reported, or lost
+		ExportMaxRetriesCallback = items => Interlocked.Add(ref reported, items.Count),
+		ServerRejectionCallback = items => Interlocked.Add(ref reported, items.Count),
 		BufferOptions = new BufferOptions
 		{
 			OutboundBufferMaxSize = batch,
@@ -138,6 +142,7 @@ async Task RunAsync(StockData[] data, int producers, int concurrency, int batch,
 	var stats = await StatsAsync();
 
 	if (!report) return;
+	var accepted = (stats.Operations - baseline.Operations) - (stats.FailedItems - baseline.FailedItems) - data.Length;
 	var seconds = clock.Elapsed.TotalSeconds;
 	var bytes = stats.Bytes - baseline.Bytes;
 	Console.WriteLine(string.Join(" | ", new[]
@@ -158,7 +163,10 @@ async Task RunAsync(StockData[] data, int producers, int concurrency, int batch,
 		(stats.Operations - baseline.Operations).ToString("N0") + (drained ? "" : " NOT DRAINED"),
 		// the operations the server took and did not reject, against the documents written: below zero a document was lost, above it one
 		// was delivered twice
-		((stats.Operations - baseline.Operations) - (stats.FailedItems - baseline.FailedItems) - data.Length).ToString("N0")
+		accepted.ToString("N0"),
+		Interlocked.Read(ref reported).ToString("N0"),
+		// below zero a document vanished without a word, above it one was delivered twice or both written and reported
+		(accepted + Interlocked.Read(ref reported)).ToString("N0")
 	}).Trim() + " |");
 }
 
