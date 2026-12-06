@@ -67,7 +67,14 @@ public interface ISyncOrchestrator<TEvent> : IBufferedChannel<TEvent>, IDisposab
 	/// alias updates. The exact completion steps differ per implementation:
 	/// <see cref="IncrementalSyncOrchestrator{TEvent}"/> reaps stale documents;
 	/// <see cref="DeltaSyncOrchestrator{TEvent}"/> does not.
+	/// <para>Returns <c>false</c> without changing anything when a channel did not drain within <paramref name="drainMaxWait"/>, and
+	/// the call can be repeated. After it returned <c>true</c> the run is final: completing again throws
+	/// <see cref="InvalidOperationException"/>, and completing a disposed orchestrator throws <see cref="ObjectDisposedException"/>.</para>
 	/// </summary>
+	/// <param name="drainMaxWait">How long each channel gets to drain, by default the time its pending documents should need.</param>
+	/// <param name="ctx">Cancels the completion.</param>
+	/// <exception cref="InvalidOperationException">The orchestrator was not started, its start failed, or a completion already succeeded or is running.</exception>
+	/// <exception cref="ObjectDisposedException">The orchestrator was disposed.</exception>
 	Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default);
 
 	/// <summary>

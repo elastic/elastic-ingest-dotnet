@@ -82,14 +82,14 @@ public class OrchestratorSequenceTests
 
 	/// <summary>
 	/// The model of the calls: writing or completing before the start throws, a second start throws, a write is accepted until the run
-	/// completed. A second completion is left out of the sequences: what it should do is not decided by this model.
+	/// completed, completing a second time throws, and nothing completes once the orchestrator is disposed.
 	/// </summary>
 	[Test]
 	public async Task CallsFollowTheLifecycleModel()
 	{
-		await Gen.Select(Gen.Bool, Gen.OneOfConst(Op.Start, Op.Write, Op.Write, Op.Complete).List[1, 9]).SampleAsync(async x =>
+		await Gen.Select(Gen.Bool, Gen.Bool, Gen.OneOfConst(Op.Start, Op.Write, Op.Write, Op.Complete).List[1, 9]).SampleAsync(async x =>
 		{
-			var (delta, ops) = x;
+			var (delta, disposeAtEnd, ops) = x;
 			var time = new FakeTimeProvider();
 			var t = new ScriptedTransport((_, r) => OrchestratorDrainTests.Answer(r, _ => false), time);
 			using var orchestrator = Create(delta, t, time);
@@ -116,6 +116,7 @@ public class OrchestratorSequenceTests
 						await ((Func<Task>)(async () => await orchestrator.CompleteAsync())).Should().ThrowAsync<InvalidOperationException>();
 						break;
 					case Op.Complete when completed:
+						await ((Func<Task>)(async () => await orchestrator.CompleteAsync())).Should().ThrowAsync<InvalidOperationException>().WithMessage("*already succeeded*");
 						break;
 					case Op.Complete:
 						(await orchestrator.CompleteAsync()).Should().BeTrue();
@@ -123,6 +124,64 @@ public class OrchestratorSequenceTests
 						break;
 				}
 			}
-		}, iter: 40);
+
+			if (!disposeAtEnd)
+				return;
+			var requestsBefore = t.Requests.Count;
+			orchestrator.Dispose();
+			if (started)
+			{
+				await ((Func<Task>)(async () => await orchestrator.CompleteAsync())).Should().ThrowAsync<ObjectDisposedException>();
+				orchestrator.TryWrite(Doc(written)).Should().BeFalse("the channels are closed");
+			}
+			else
+			{
+				await ((Func<Task>)(async () => await orchestrator.CompleteAsync())).Should().ThrowAsync<ObjectDisposedException>();
+				((Action)(() => orchestrator.TryWrite(Doc(written)))).Should().Throw<InvalidOperationException>();
+			}
+
+			t.Requests.Skip(requestsBefore).Where(OrchestratorDrainTests.ChangesTheCluster).Should().BeEmpty("a disposed orchestrator switches no alias and deletes nothing");
+		}, iter: 60);
+	}
+
+	[Test]
+	public async Task ACompletionThatDidNotDrainCanBeRepeatedAndSucceedsOnce()
+	{
+		foreach (var delta in new[] { false, true })
+		{
+			var time = new FakeTimeProvider();
+			var t = OrchestratorDrainTests.SlowBulk(time);
+			using var orchestrator = Create(delta, t, time);
+			_ = await orchestrator.StartAsync(BootstrapMethod.Silent);
+			orchestrator.TryWrite(Doc(0)).Should().BeTrue();
+
+			(await OrchestratorDrainTests.CompleteWhenSlowBulkIsInFlight(wait => orchestrator.CompleteAsync(drainMaxWait: wait), t, time)).Should().BeFalse();
+			// the slow request answered by now, the retry finds both channels drained
+			(await OrchestratorDrainTests.CompleteWhenSlowBulkIsInFlight(wait => orchestrator.CompleteAsync(drainMaxWait: wait), t, time)).Should().BeTrue($"delta={delta}");
+
+			await ((Func<Task>)(async () => await orchestrator.CompleteAsync())).Should().ThrowAsync<InvalidOperationException>();
+			t.Requests.Count(r => r.Path.Contains("_aliases", StringComparison.Ordinal)).Should().BeGreaterThan(0);
+		}
+	}
+
+	[Test]
+	public async Task ACompletionThatRunsRefusesAnotherOne()
+	{
+		var time = new FakeTimeProvider();
+		var t = OrchestratorDrainTests.SlowBulk(time);
+		using var orchestrator = Create(false, t, time);
+		_ = await orchestrator.StartAsync(BootstrapMethod.Silent);
+		orchestrator.TryWrite(Doc(0)).Should().BeTrue();
+
+		Task<bool> second = null!;
+		var completed = await OrchestratorDrainTests.CompleteWhenSlowBulkIsInFlight(wait =>
+		{
+			var running = orchestrator.CompleteAsync(drainMaxWait: wait);
+			second = orchestrator.CompleteAsync();
+			return running;
+		}, t, time, budget: TimeSpan.FromMinutes(1));
+
+		completed.Should().BeTrue("the slow request answered before the budget ran out");
+		await ((Func<Task>)(async () => await second)).Should().ThrowAsync<InvalidOperationException>().WithMessage("*already running*");
 	}
 }

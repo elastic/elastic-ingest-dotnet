@@ -405,7 +405,21 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 	/// </summary>
 	public async Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default)
 	{
-		EnsureStarted();
+		_lifecycle.BeginComplete(GetType().Name);
+		var completed = false;
+		try
+		{
+			completed = await CompleteCoreAsync(drainMaxWait, ctx).ConfigureAwait(false);
+			return completed;
+		}
+		finally
+		{
+			_lifecycle.EndComplete(completed);
+		}
+	}
+
+	private async Task<bool> CompleteCoreAsync(TimeSpan? drainMaxWait, CancellationToken ctx)
+	{
 
 		// 1. Drain every channel that receives documents before anything changes: an alias switch or a delete is only right when all of them arrived
 		if (!await _primaryChannel!.WaitForDrainAsync(drainMaxWait, ctx).ConfigureAwait(false))
@@ -513,6 +527,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 	/// <inheritdoc />
 	public void Dispose()
 	{
+		_lifecycle.MarkDisposed();
 		_primaryChannel?.Dispose();
 		_secondaryChannel?.Dispose();
 		GC.SuppressFinalize(this);

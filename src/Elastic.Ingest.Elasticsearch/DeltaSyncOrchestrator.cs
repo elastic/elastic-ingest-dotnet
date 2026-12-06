@@ -463,7 +463,21 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 	/// </summary>
 	public async Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default)
 	{
-		EnsureStarted();
+		_lifecycle.BeginComplete(GetType().Name);
+		var completed = false;
+		try
+		{
+			completed = await CompleteCoreAsync(drainMaxWait, ctx).ConfigureAwait(false);
+			return completed;
+		}
+		finally
+		{
+			_lifecycle.EndComplete(completed);
+		}
+	}
+
+	private async Task<bool> CompleteCoreAsync(TimeSpan? drainMaxWait, CancellationToken ctx)
+	{
 
 		// every channel that receives documents drains before anything changes: an alias switch is only right when all of them arrived
 		if (!await _primaryChannel!.WaitForDrainAsync(drainMaxWait, ctx).ConfigureAwait(false))
@@ -520,6 +534,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 	/// <inheritdoc />
 	public void Dispose()
 	{
+		_lifecycle.MarkDisposed();
 		_primaryChannel?.Dispose();
 		_secondaryChannel?.Dispose();
 		GC.SuppressFinalize(this);

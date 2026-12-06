@@ -22,6 +22,8 @@ options.BufferOptions.ExportRetryOnException = e => e is TimeoutException;
 
 **`StartAsync` runs once.** A second call throws, and a start that failed leaves an orchestrator that says so instead of a `NullReferenceException`.
 
+**`CompleteAsync` succeeds once.** A second call used to run the alias switch and the delete-by-query again, and a call on a disposed orchestrator still reached the cluster. After `CompleteAsync` returned `true`, completing again throws `InvalidOperationException`, and completing a disposed orchestrator throws `ObjectDisposedException`. A call that returned `false` can be repeated, for instance with a longer `drainMaxWait`. Both orchestrators also wait for the secondary channel to drain before the primary alias moves.
+
 **`TryComplete(error)` ends the channel.** The inbound loop used to spin at 100% CPU.
 
 ## Source
