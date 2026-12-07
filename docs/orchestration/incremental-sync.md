@@ -224,6 +224,17 @@ var success = await orchestrator.CompleteAsync(drainMaxWait: TimeSpan.FromSecond
 Console.WriteLine($"Completed: {success}");
 ```
 
+## Loading a finite source
+
+When the documents are a bounded sequence, one call does the whole run: start, write every document (waiting for room, so the source is read no faster than the channels take it), then complete.
+
+```csharp
+var result = await orchestrator.IngestAllAsync(GetArticles(), BootstrapMethod.Failure, drainMaxWait: TimeSpan.FromSeconds(30));
+Console.WriteLine($"Read {result.Read}, completed: {result.Completed}");
+```
+
+It works on both orchestrators (`IEnumerable<T>` and `IAsyncEnumerable<T>`). The orchestrator must be new: the call starts it. `Completed` is what `CompleteAsync` returned, so `false` means a channel did not drain in time and nothing changed. When the source throws, the token is cancelled or the orchestrator stops accepting documents while reading, nothing is completed: the aliases stay where they were and the orchestrator is left for you to dispose (you can still call `CompleteAsync` yourself). The documents are pushed through the orchestrator's channels on purpose, so the drain and the alias swap run once and both indices get every document.
+
 ## Related
 
 - [Catalog data](../use-cases/catalog-data.md): use case guide for catalog data with orchestration

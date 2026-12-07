@@ -234,6 +234,11 @@ namespace Elastic.Ingest.Elasticsearch
     Reindex = 0
     Multiplex = 1
 
+  sealed class OrchestratedIngestResult
+    bool Completed { get; }
+    ISyncOrchestratorContext Context { get; }
+    long Read { get; }
+
   class OrchestratorContext<TEvent> : ISyncOrchestratorContext where TEvent : class
     OrchestratorContext()
     DateTimeOffset BatchTimestamp { get; init; }
@@ -271,6 +276,10 @@ namespace Elastic.Ingest.Elasticsearch
     override string ToString()
     static bool operator ==(RolloverBackfillTask? left, RolloverBackfillTask? right)
     static bool operator !=(RolloverBackfillTask? left, RolloverBackfillTask? right)
+
+  static class SyncOrchestratorExtensions
+    static Task<OrchestratedIngestResult> IngestAllAsync<TEvent>(this ISyncOrchestrator<TEvent> orchestrator, IAsyncEnumerable<TEvent> source, BootstrapMethod method, TimeSpan? drainMaxWait = default, CancellationToken ctx = default) where TEvent : class
+    static Task<OrchestratedIngestResult> IngestAllAsync<TEvent>(this ISyncOrchestrator<TEvent> orchestrator, IEnumerable<TEvent> source, BootstrapMethod method, TimeSpan? drainMaxWait = default, CancellationToken ctx = default) where TEvent : class
 
 namespace Elastic.Ingest.Elasticsearch.Bulk
   readonly struct BulkAction
