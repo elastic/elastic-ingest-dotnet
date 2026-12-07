@@ -60,6 +60,7 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 			return true;
 
 		var context = CreateBootstrapContext(bootstrapMethod);
+		context.IsServerless = await DetectServerlessAsync(bootstrapMethod, ctx).ConfigureAwait(false);
 		var result = await _strategy.Bootstrap.BootstrapAsync(context, ctx).ConfigureAwait(false);
 		ChannelHash = context.ChannelHash;
 		return result;
@@ -72,6 +73,7 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 			return true;
 
 		var context = CreateBootstrapContext(bootstrapMethod);
+		context.IsServerless = DetectServerless(bootstrapMethod);
 		var result = _strategy.Bootstrap.Bootstrap(context);
 		ChannelHash = context.ChannelHash;
 		return result;
@@ -176,6 +178,37 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
                 }}
             }}";
 		return (name, indexTemplateBody);
+	}
+
+	private bool? _serverless;
+
+	// Asked once per channel. A server that cannot be asked is taken for a regular one when the bootstrap is Silent, as it always was.
+	private async Task<bool> DetectServerlessAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx)
+	{
+		if (_serverless.HasValue)
+			return _serverless.Value;
+		try
+		{
+			return (_serverless = await ElasticsearchServerDetection.IsServerlessAsync(Options.Transport, ctx).ConfigureAwait(false)).Value;
+		}
+		catch (Exception) when (bootstrapMethod == BootstrapMethod.Silent)
+		{
+			return false;
+		}
+	}
+
+	private bool DetectServerless(BootstrapMethod bootstrapMethod)
+	{
+		if (_serverless.HasValue)
+			return _serverless.Value;
+		try
+		{
+			return (_serverless = ElasticsearchServerDetection.IsServerless(Options.Transport)).Value;
+		}
+		catch (Exception) when (bootstrapMethod == BootstrapMethod.Silent)
+		{
+			return false;
+		}
 	}
 
 	private BootstrapContext CreateBootstrapContext(BootstrapMethod bootstrapMethod) =>
