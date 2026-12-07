@@ -1,0 +1,73 @@
+// Licensed to Elasticsearch B.V under one or more agreements.
+// Elasticsearch B.V licenses this file to you under the Apache 2.0 License.
+// See the LICENSE file in the project root for more information
+
+#nullable enable
+
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using AwesomeAssertions;
+using CsCheck;
+using TUnit.Core;
+
+namespace Elastic.Ingest.Elasticsearch.Tests.Bulk;
+
+/// <summary>The gate under generated concurrency: any number of exports, with a bootstrap that fails a generated number of times.</summary>
+public class BootstrapGateProperties
+{
+	[Test]
+	public async Task NoExportPassesBeforeASuccessfulBootstrapFinishedAndItRunsOnceOnceItSucceeded() =>
+		await Gen.Select(Gen.Int[1, 12], Gen.Int[0, 3], Gen.Int[0, 3]).SampleAsync(async x =>
+		{
+			var (exports, failures, rounds) = x;
+			var gate = new BootstrapGate();
+			var attempts = 0;
+			var succeeded = 0;
+
+			Task Bootstrap(CancellationToken _) => Run();
+			async Task Run()
+			{
+				var attempt = Interlocked.Increment(ref attempts);
+				await Task.Yield();
+				await Task.Yield();
+				if (attempt <= failures)
+					throw new InvalidOperationException("bootstrap failed");
+				Interlocked.Increment(ref succeeded);
+			}
+
+			// every export either throws the bootstrap's failure or returns after a bootstrap that succeeded
+			async Task<bool> Export()
+			{
+				try
+				{
+					await gate.EnsureAsync(Bootstrap, CancellationToken.None);
+					return Volatile.Read(ref succeeded) > 0;
+				}
+				catch (InvalidOperationException)
+				{
+					return true;
+				}
+			}
+
+			for (var round = 0; round <= rounds; round++)
+			{
+				var results = await Task.WhenAll(Enumerable.Range(0, exports).Select(_ => Task.Run(Export)));
+				results.Should().OnlyContain(r => r, "an export passed the gate before a bootstrap had succeeded");
+			}
+
+			// exports that came too few times leave failures to retry: each further export retries one
+			while (gate.State != BootstrapGateState.Ready)
+			{
+				try { await gate.EnsureAsync(Bootstrap, CancellationToken.None); }
+				catch (InvalidOperationException) { }
+			}
+
+			// the gate is open for good once a bootstrap succeeded: a further export never runs it again
+			await gate.EnsureAsync(Bootstrap, CancellationToken.None);
+			succeeded.Should().Be(1, "the bootstrap ran again after it had succeeded");
+			attempts.Should().Be(failures + 1, "every failure is retried once by the next export, and nothing else runs the bootstrap");
+			gate.State.Should().Be(BootstrapGateState.Ready);
+		}, iter: 200);
+}
