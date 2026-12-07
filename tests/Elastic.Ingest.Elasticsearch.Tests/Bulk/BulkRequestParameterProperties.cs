@@ -24,7 +24,7 @@ public class BulkRequestParameterProperties
 {
 	private const string BaseFilterPath = "errors,error,items.*.status,items.*.error,items.*.result,items.*._version";
 
-	private static readonly Gen<Track> Tracks = Gen.Int[0, 7].Select(i => (Track)i);
+	private static readonly Gen<Track> Tracks = Gen.Int[0, 15].Select(i => (Track)i);
 	private static readonly Gen<BulkRefresh?> Refreshes = Gen.OneOf<BulkRefresh?>(null, BulkRefresh.False, BulkRefresh.True, BulkRefresh.WaitFor);
 	private static readonly Gen<bool?> MaybeBool = Gen.OneOf<bool?>(null, true, false);
 	private static readonly Gen<string> Targets = Gen.OneOf<string>(null, "orders", "logs-app-default", "a/b", "/x/");
@@ -39,7 +39,7 @@ public class BulkRequestParameterProperties
 	private static readonly Gen<string> Whitespace = Gen.OneOf(" ", "\t", "\n", " ", "  ").Array[0, 4].Select(p => string.Concat(p));
 
 	/// <summary>The query string the documented behaviour asks for, one entry per parameter, in order.</summary>
-	private static string[] Model(Track track, BulkRefresh? refresh, string pipeline, bool requireDataStream, bool? includeSourceOnError)
+	private static string[] Model(Track track, BulkRefresh? refresh, string pipeline, bool requireDataStream, bool? includeSourceOnError, bool listExecutedPipelines = false)
 	{
 		var query = new List<string>();
 		if (refresh is { } r)
@@ -48,15 +48,17 @@ public class BulkRequestParameterProperties
 		if ((track & Track.Id) != 0) filterPath += ",items.*._id";
 		if ((track & Track.Index) != 0) filterPath += ",items.*._index";
 		if ((track & Track.FailureStore) != 0) filterPath += ",items.*.failure_store";
+		if ((track & Track.ExecutedPipelines) != 0) filterPath += ",items.*.executed_pipelines";
 		query.Add("filter_path=" + filterPath);
 		if (pipeline is not null) query.Add("pipeline=" + Uri.EscapeDataString(pipeline));
 		if (requireDataStream) query.Add("require_data_stream=true");
 		if (includeSourceOnError is { } include) query.Add("include_source_on_error=" + (include ? "true" : "false"));
+		if (listExecutedPipelines) query.Add("list_executed_pipelines=true");
 		return query.ToArray();
 	}
 
 	private static BulkSender<(BulkAction, Doc), Doc> Sender(ScriptedTransport t, Track track = Track.None, BulkRefresh? refresh = null,
-		string pipeline = null, bool requireDataStream = false, bool? includeSourceOnError = null, string target = null) =>
+		string pipeline = null, bool requireDataStream = false, bool? includeSourceOnError = null, string target = null, bool listExecutedPipelines = false) =>
 		new(new BulkSenderOptions<(BulkAction, Doc), Doc>
 		{
 			Transport = t.Transport,
@@ -68,7 +70,8 @@ public class BulkRequestParameterProperties
 			ReturnItemIdentity = track,
 			Pipeline = pipeline,
 			RequireDataStream = requireDataStream,
-			IncludeSourceOnError = includeSourceOnError
+			IncludeSourceOnError = includeSourceOnError,
+			ListExecutedPipelines = listExecutedPipelines
 		});
 
 	private static readonly (BulkAction, Doc)[] OneItem = [(BulkAction.Index("1"), new Doc("1", "n", 1))];
@@ -76,15 +79,15 @@ public class BulkRequestParameterProperties
 	[Test]
 	public async Task TheSenderSendsExactlyTheParametersTheOptionsSetAndTheirValuesReadBack()
 	{
-		await Gen.Select(Tracks, Refreshes, Pipeline, Gen.Bool, MaybeBool, Targets).SampleAsync(async x =>
+		await Gen.Select(Tracks, Refreshes, Pipeline, Gen.Bool, MaybeBool, Targets, Gen.Bool).SampleAsync(async x =>
 		{
-			var (track, refresh, pipeline, requireDataStream, include, target) = x;
+			var (track, refresh, pipeline, requireDataStream, include, target, list) = x;
 			var t = ScriptedTransport.AlwaysSucceeds();
-			await Sender(t, track, refresh, pipeline, requireDataStream, include, target).SendAsync(OneItem);
+			await Sender(t, track, refresh, pipeline, requireDataStream, include, target, list).SendAsync(OneItem);
 
 			var request = t.Requests.Should().ContainSingle().Subject;
 			request.Path.Should().Be(target is null ? "_bulk" : target.Trim('/') + "/_bulk");
-			var model = Model(track, refresh, pipeline, requireDataStream, include);
+			var model = Model(track, refresh, pipeline, requireDataStream, include, list);
 			request.Query.Should().Equal(model, "every parameter that is set is sent once, in the documented order, and nothing else is");
 
 			// whatever the escaping is, the value must read back as the one that was set, and an '&' in it must not start a parameter
@@ -99,9 +102,9 @@ public class BulkRequestParameterProperties
 	[Test]
 	public async Task AChannelSendsTheSameParametersAsASenderWithTheSameOptions()
 	{
-		await Gen.Select(Tracks, Pipeline, Gen.Bool, MaybeBool).SampleAsync(async x =>
+		await Gen.Select(Tracks, Pipeline, Gen.Bool, MaybeBool, Gen.Bool).SampleAsync(async x =>
 		{
-			var (track, pipeline, requireDataStream, include) = x;
+			var (track, pipeline, requireDataStream, include, list) = x;
 			var t = ScriptedTransport.AlwaysSucceeds();
 			using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(t.Transport)
 			{
@@ -110,6 +113,7 @@ public class BulkRequestParameterProperties
 				Pipeline = pipeline,
 				RequireDataStream = requireDataStream,
 				IncludeSourceOnError = include,
+				ListExecutedPipelines = list,
 				BufferOptions = new BufferOptions
 				{
 					InboundBufferMaxSize = 1, OutboundBufferMaxSize = 1, ExportMaxConcurrency = 1, ExportMaxRetries = 0, OutboundBufferMaxLifetime = TimeSpan.FromHours(1)
@@ -120,7 +124,7 @@ public class BulkRequestParameterProperties
 			(await Task.Run(() => channel.WaitForDrainAsync(TimeSpan.FromSeconds(20)).AsTask()).ConfigureAwait(false)).Should().BeTrue();
 
 			var request = t.Requests.Should().ContainSingle().Subject;
-			request.Query.Should().Equal(Model(track, null, pipeline, requireDataStream, include));
+			request.Query.Should().Equal(Model(track, null, pipeline, requireDataStream, include, list));
 		}, iter: 100);
 	}
 
@@ -155,10 +159,10 @@ public class BulkRequestParameterProperties
 	[Test]
 	public void OnlyKnownTrackFlagsAreAccepted()
 	{
-		Gen.Int[0, 63].Sample(value =>
+		Gen.Int[0, 127].Sample(value =>
 		{
 			var track = (Track)value;
-			var valid = (value & ~7) == 0;
+			var valid = (value & ~15) == 0;
 			var t = ScriptedTransport.AlwaysSucceeds();
 			var sender = () => new BulkSenderOptions<(BulkAction, Doc), Doc>
 			{
@@ -175,6 +179,6 @@ public class BulkRequestParameterProperties
 				sender.Should().Throw<ArgumentOutOfRangeException>();
 				channel.Should().Throw<ArgumentOutOfRangeException>();
 			}
-		}, iter: 64);
+		}, iter: 128);
 	}
 }

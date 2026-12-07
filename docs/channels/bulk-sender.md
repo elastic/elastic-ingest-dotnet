@@ -131,6 +131,7 @@ var generatedId = response.Items.First().Id;              // "AXx9kQ3pTzGm..." a
 | `Track.Id` | `Id`: the generated id, or the explicit id echoed back | learning ids Elasticsearch assigned |
 | `Track.Index` | `Index`: the concrete index that received the item | learning the backing index behind an alias or data stream |
 | `Track.FailureStore` | `FailureStore`: what happened to the item with respect to the data stream's failure store | telling a document that was kept in the failure store from one that was lost |
+| `Track.ExecutedPipelines` | `ExecutedPipelines`: the ingest pipelines that ran for the item, in order | checking that a default or final pipeline ran, see [Which pipelines ran](#which-pipelines-ran) |
 
 `FailureStore` is a `BulkFailureStoreStatus`. Elasticsearch only reports it when it has something to say, so `NotReported` means the server said nothing: `Track.FailureStore` was not requested, or the item has no failure store status. `Used` means the document was rejected from the data stream and stored in its failure store. `Failed` means it was rejected from the failure store too, and is lost. `NotEnabled` means it was rejected and the data stream has no failure store. `Unknown` is a value this library does not know.
 
@@ -139,6 +140,23 @@ Each field costs something, so request only what you use. A response item that o
 The flags apply to every request the sender issues, retries and the batches of `IngestAllAsync` included. `response.Items[i]` still belongs to `items[i]`, carrying the identity from the attempt that settled it, and `IngestAllAsync` failures expose the same properties. A request that failed as a whole has no items, so the failures made up for it have `Id` and `Index` set to `null`.
 
 Channels work the same way: set `ReturnItemIdentity = Track.Id | Track.Index` on the channel options to have `DirectWriteAsync`, the response callbacks and `IngestAllAsync` see `Id` and `Index` for every item.
+
+### Which pipelines ran
+
+`BulkResponseItem.ExecutedPipelines` lists the ingest pipelines that ran for an item, in the order they ran: the request `pipeline`, the index's default pipeline, and a final pipeline. It is `null` when the response did not list them, and Elasticsearch leaves the field out when no pipeline ran. Two things have to happen for it to be filled: Elasticsearch has to be asked to list them, and the response has to be allowed to carry the field.
+
+```csharp
+// every index and create item
+ListExecutedPipelines = true,
+ReturnItemIdentity = Track.ExecutedPipelines
+
+// or only the documents you want to check: ask on their action
+Action = e => e.IsAudited ? BulkAction.Index(e.Id).WithListExecutedPipelines() : BulkAction.Index(e.Id),
+ReturnItemIdentity = Track.ExecutedPipelines
+```
+
+`Track.ExecutedPipelines` lets the response carry the field. `ListExecutedPipelines = true` (on the sender options and on the channel options) asks Elasticsearch to list the pipelines for every `index` and `create` item, and `WithListExecutedPipelines()` asks for single documents. Without `Track.ExecutedPipelines` the field is asked for but filtered out of the response, and without a request to list them the field stays `null`. The action flag is written for `index` and `create` only: Elasticsearch accepts it on an `update` and a `delete` but lists nothing for them, so the library does not write it there. A `BulkOperationHeader` has the same `ListExecutedPipelines` property.
+
 
 ### Serialization settings
 

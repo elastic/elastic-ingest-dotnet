@@ -57,16 +57,24 @@ internal static class IngestChannelStatics
 			extra += ",items.*._index";
 		if ((track & Track.FailureStore) != 0 && !bulkPathAndQuery.Contains("items.*.failure_store", System.StringComparison.Ordinal))
 			extra += ",items.*.failure_store";
+		if ((track & Track.ExecutedPipelines) != 0 && !bulkPathAndQuery.Contains("items.*.executed_pipelines", System.StringComparison.Ordinal))
+			extra += ",items.*.executed_pipelines";
 		return extra.Length == 0 ? bulkPathAndQuery : bulkPathAndQuery.Replace(DefaultBulkFilterPath, DefaultBulkFilterPath + extra);
 	}
 
 	/// <summary>
-	/// Appends the <c>pipeline</c>, <c>require_data_stream</c> and <c>include_source_on_error</c> parameters, in that order, to a bulk url.
+	/// Appends the <c>pipeline</c>, <c>require_data_stream</c>, <c>include_source_on_error</c> and <c>list_executed_pipelines</c> parameters, in that order, to a bulk url.
 	/// A parameter that is not set is not sent, so with none set the url is returned as it is. The pipeline id is escaped.
 	/// </summary>
-	public static string WithBulkParameters(string bulkPathAndQuery, string? pipeline, bool requireDataStream, bool? includeSourceOnError)
+	public static string WithBulkParameters(
+		string bulkPathAndQuery,
+		string? pipeline,
+		bool requireDataStream,
+		bool? includeSourceOnError,
+		bool listExecutedPipelines = false
+	)
 	{
-		if (pipeline is null && !requireDataStream && includeSourceOnError is null)
+		if (pipeline is null && !requireDataStream && includeSourceOnError is null && !listExecutedPipelines)
 			return bulkPathAndQuery;
 
 		var url = new System.Text.StringBuilder(bulkPathAndQuery, bulkPathAndQuery.Length + 64);
@@ -82,7 +90,12 @@ internal static class IngestChannelStatics
 			separator = '&';
 		}
 		if (includeSourceOnError is { } include)
+		{
 			url.Append(separator).Append("include_source_on_error=").Append(include ? "true" : "false");
+			separator = '&';
+		}
+		if (listExecutedPipelines)
+			url.Append(separator).Append("list_executed_pipelines=true");
 		return url.ToString();
 	}
 
