@@ -75,24 +75,22 @@ public class KnownBugScenarioTests
 	// Only the secondary's switch fails: a failed switch of the primary is followed by a delete by query on the alias that was never made,
 	// which throws a 404 that hides the cause. Nothing follows the switch of the secondary, so there the failure is lost.
 	[Test]
-	public async Task AnAliasSwitchThatFailedDoesNotCompleteTheSync() =>
-		await KnownBug.Expect("A2", "the result of ApplyAliasesAsync is ignored", async () =>
-		{
-			var c = new ModelCluster { Faults = r => r.Path == "_aliases" && r.Body.Contains("secondary", StringComparison.Ordinal) ? new ModelFault.Status(500) : null };
-			var d = new SyncDriver(c, SyncKind.Incremental);
+	public async Task AnAliasSwitchThatFailedDoesNotCompleteTheSync()
+	{
+		var c = new ModelCluster { Faults = r => r.Path == "_aliases" && r.Body.Contains("secondary", StringComparison.Ordinal) ? new ModelFault.Status(500) : null };
+		var d = new SyncDriver(c, SyncKind.Incremental);
 
-			await NotCompleted(() => d.RunAsync(Docs("a", "b")));
-		});
+		await NotCompleted(() => d.RunAsync(Docs("a", "b")));
+	}
 
 	[Test]
-	public async Task ARefreshThatFailedDoesNotCompleteTheSync() =>
-		await KnownBug.Expect("A2", "the result of RefreshAsync is ignored", async () =>
-		{
-			var c = new ModelCluster { Faults = r => r.Path.EndsWith("_refresh", StringComparison.Ordinal) ? new ModelFault.Status(500) : null };
-			var d = new SyncDriver(c, SyncKind.Incremental);
+	public async Task ARefreshThatFailedDoesNotCompleteTheSync()
+	{
+		var c = new ModelCluster { Faults = r => r.Path.EndsWith("_refresh", StringComparison.Ordinal) ? new ModelFault.Status(500) : null };
+		var d = new SyncDriver(c, SyncKind.Incremental);
 
-			await NotCompleted(() => d.RunAsync(Docs("a", "b")));
-		});
+		await NotCompleted(() => d.RunAsync(Docs("a", "b")));
+	}
 
 	// ---- A3: serverless is detected ---------------------------------------------------------------------------------------------
 

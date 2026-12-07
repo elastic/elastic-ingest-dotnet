@@ -16,4 +16,14 @@ internal static class TaskFailure
 		if (completed && !string.IsNullOrEmpty(error))
 			throw new InvalidOperationException($"The task '{label}' completed with failures: {error}");
 	}
+
+	/// <summary>
+	/// The answer of a call that makes a run's result visible, such as an alias switch or a refresh: when it did not succeed, the run did not
+	/// finish, and says so instead of reporting a success to its caller.
+	/// </summary>
+	internal static void Require(bool succeeded, string what)
+	{
+		if (!succeeded)
+			throw new InvalidOperationException($"The {what} did not succeed.");
+	}
 }

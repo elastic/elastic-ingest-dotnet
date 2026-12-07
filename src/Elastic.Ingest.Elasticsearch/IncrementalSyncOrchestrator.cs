@@ -414,18 +414,18 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 			return false;
 
 		// 2. Refresh + alias primary
-		await _primaryChannel!.RefreshAsync(ctx).ConfigureAwait(false);
-		await _primaryChannel.ApplyAliasesAsync(_primaryIndexName!, ctx).ConfigureAwait(false);
+		TaskFailure.Require(await _primaryChannel!.RefreshAsync(ctx).ConfigureAwait(false), "refresh of the primary");
+		TaskFailure.Require(await _primaryChannel.ApplyAliasesAsync(_primaryIndexName!, ctx).ConfigureAwait(false), "alias switch of the primary");
 
 		if (_strategy == IngestSyncStrategy.Multiplex)
 		{
 			// 2a. Refresh + alias secondary
-			await _secondaryChannel!.RefreshAsync(ctx).ConfigureAwait(false);
-			await _secondaryChannel.ApplyAliasesAsync(_secondaryIndexName!, ctx).ConfigureAwait(false);
+			TaskFailure.Require(await _secondaryChannel!.RefreshAsync(ctx).ConfigureAwait(false), "refresh of the secondary");
+			TaskFailure.Require(await _secondaryChannel.ApplyAliasesAsync(_secondaryIndexName!, ctx).ConfigureAwait(false), "alias switch of the secondary");
 
 			// 3. Delete old from primary
 			await DeleteOldDocumentsAsync("primary-cleanup", _primaryWriteAlias!, ctx).ConfigureAwait(false);
-			await _primaryChannel.RefreshAsync(ctx).ConfigureAwait(false);
+			TaskFailure.Require(await _primaryChannel.RefreshAsync(ctx).ConfigureAwait(false), "refresh of the primary");
 		}
 		else // Reindex strategy
 		{
@@ -465,12 +465,12 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 			await DeleteOldDocumentsAsync("primary-cleanup", _primaryWriteAlias!, ctx).ConfigureAwait(false);
 
 			// 6. Apply aliases
-			await _primaryChannel.ApplyAliasesAsync(_primaryIndexName!, ctx).ConfigureAwait(false);
-			await _secondaryChannel!.ApplyAliasesAsync(_secondaryIndexName!, ctx).ConfigureAwait(false);
+			TaskFailure.Require(await _primaryChannel.ApplyAliasesAsync(_primaryIndexName!, ctx).ConfigureAwait(false), "alias switch of the primary");
+			TaskFailure.Require(await _secondaryChannel!.ApplyAliasesAsync(_secondaryIndexName!, ctx).ConfigureAwait(false), "alias switch of the secondary");
 
 			// 7. Refresh both
-			await _primaryChannel.RefreshAsync(ctx).ConfigureAwait(false);
-			await _secondaryChannel.RefreshAsync(ctx).ConfigureAwait(false);
+			TaskFailure.Require(await _primaryChannel.RefreshAsync(ctx).ConfigureAwait(false), "refresh of the primary");
+			TaskFailure.Require(await _secondaryChannel.RefreshAsync(ctx).ConfigureAwait(false), "refresh of the secondary");
 		}
 
 		// 8. Post-complete hook
