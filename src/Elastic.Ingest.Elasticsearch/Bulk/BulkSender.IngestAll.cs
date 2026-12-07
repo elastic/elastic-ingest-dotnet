@@ -28,6 +28,23 @@ public sealed record IngestAllOptions
 
 	/// <summary>Overrides the retry policy of the sender for this call.</summary>
 	public BulkRetryPolicy? Retry { get; init; }
+
+	/// <summary>
+	/// Called after every batch settled, one call at a time, never concurrently. A callback that throws ends the call with that exception.
+	/// </summary>
+	public Action<IngestProgress>? OnProgress { get; init; }
+
+	/// <summary>
+	/// Called after a batch settled with the items of that batch that were not persisted (position and final response), one call at a time.
+	/// A huge source need not keep its failures in <see cref="BulkIngestAllResult.Failures"/>: take them here. Not called for a batch without failures.
+	/// </summary>
+	public Action<IReadOnlyList<BulkIngestFailure>>? OnRejected { get; init; }
+
+	/// <summary>
+	/// The most failures <see cref="BulkIngestAllResult.Failures"/> keeps (the first to settle); the count of all of them is
+	/// <see cref="IngestAllResult.RetriesExhausted"/>. Defaults to 1,000.
+	/// </summary>
+	public int MaxRecordedFailures { get; init; } = 1_000;
 }
 
 /// <summary>An item that was not persisted.</summary>
@@ -38,14 +55,23 @@ public readonly record struct BulkIngestFailure(long Position, BulkResponseItem 
 /// <summary>The outcome of <c>IngestAllAsync</c> on a <see cref="BulkSender{TItem,TBody}"/>.</summary>
 public sealed class BulkIngestAllResult : IngestAllResult
 {
-	internal BulkIngestAllResult(long read, long batches, IReadOnlyList<BulkIngestFailure> failures) : base(read, batches, failures.Count) =>
+	internal BulkIngestAllResult(long read, long batches, IReadOnlyList<BulkIngestFailure> failures, long failed) : base(read, batches, failed) =>
 		Failures = failures;
 
-	/// <summary>Every item that was still failing after retries, ordered by position. Empty when everything was persisted.</summary>
+	/// <summary>
+	/// The items that were still failing after retries, ordered by position, up to <see cref="IngestAllOptions.MaxRecordedFailures"/>
+	/// (the first to settle). Empty when everything was persisted.
+	/// </summary>
 	public IReadOnlyList<BulkIngestFailure> Failures { get; }
 
+	/// <summary>The number of items that were not persisted, also those <see cref="Failures"/> does not hold.</summary>
+	public long Failed => RetriesExhausted;
+
+	/// <summary><c>true</c> when more items failed than <see cref="Failures"/> holds.</summary>
+	public bool FailuresTruncated => Failed > Failures.Count;
+
 	/// <summary>The number of items that were persisted.</summary>
-	public long Succeeded => Read - Failures.Count;
+	public long Succeeded => Read - Failed;
 }
 
 public sealed partial class BulkSender<TItem, TBody>
@@ -76,11 +102,16 @@ public sealed partial class BulkSender<TItem, TBody>
 		private readonly BulkRetryPolicy _retry;
 		private readonly CancellationToken _ct;
 		private readonly List<BulkIngestFailure> _failures = new();
+		private readonly IngestAllOptions? _options;
+		private readonly int _maxRecorded;
+		private long _failed;
 
 		public IngestRun(BulkSender<TItem, TBody> sender, IngestAllOptions? options, CancellationToken ct)
 		{
 			_sender = sender;
 			_ct = ct;
+			_options = options;
+			_maxRecorded = Math.Max(0, options?.MaxRecordedFailures ?? 1_000);
 			_retry = options?.Retry ?? sender._retry;
 			var concurrency = Math.Max(1, options?.MaxConcurrency ?? IngestAllOptions.DefaultMaxConcurrency);
 			Pump = new BatchPump<TItem, BulkResponse>(
@@ -122,32 +153,45 @@ public sealed partial class BulkSender<TItem, TBody>
 		{
 			var position = batch.Position;
 			var length = batch.Count;
+			List<BulkIngestFailure>? rejected = null;
 			if (response.ApiCallDetails.HasSuccessfulStatusCode && response.Items is { } items && items.Count == length)
 			{
 				var i = 0;
 				foreach (var item in items)
 				{
 					if (item.Status is < 200 or > 299)
-						_failures.Add(new BulkIngestFailure(position + i, item));
+						(rejected ??= []).Add(new BulkIngestFailure(position + i, item));
 					i++;
 				}
-				return;
+			}
+			else
+			{
+				// the request itself failed, every item of the batch is lost
+				var status = response.ApiCallDetails.HttpStatusCode ?? 0;
+				rejected = new List<BulkIngestFailure>(length);
+				for (var i = 0; i < length; i++)
+					rejected.Add(new BulkIngestFailure(
+						position + i,
+						new BulkResponseItem
+						{
+							Action = "index",
+							Status = status
+						}
+					));
 			}
 
-			// the request itself failed, every item of the batch is lost
-			var status = response.ApiCallDetails.HttpStatusCode ?? 0;
-			for (var i = 0; i < length; i++)
-				_failures.Add(new BulkIngestFailure(
-					position + i,
-					new BulkResponseItem
-					{
-						Action = "index",
-						Status = status
-					}
-				));
+			if (rejected is not null)
+			{
+				_failed += rejected.Count;
+				var room = _maxRecorded - _failures.Count;
+				if (room > 0)
+					_failures.AddRange(room >= rejected.Count ? rejected : rejected.GetRange(0, room));
+				_options?.OnRejected?.Invoke(rejected);
+			}
+			_options?.OnProgress?.Invoke(new IngestProgress(Pump.Read, Pump.Batches, Pump.BatchesSettled, Pump.ItemsSettled, _failed));
 		}
 
-		public BulkIngestAllResult Result() => new(Pump.Read, Pump.Batches, _failures.OrderBy(f => f.Position).ToArray());
+		public BulkIngestAllResult Result() => new(Pump.Read, Pump.Batches, _failures.OrderBy(f => f.Position).ToArray(), _failed);
 	}
 }
 

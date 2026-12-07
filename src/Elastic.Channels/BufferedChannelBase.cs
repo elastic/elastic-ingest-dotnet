@@ -779,21 +779,43 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// <param name="source">The finite sequence to export.</param>
 	/// <param name="maxConcurrency">Maximum batches in flight, defaults to <see cref="MaxConcurrency"/>. Use <c>1</c> to preserve order.</param>
 	/// <param name="ctx">Cancels reading, batches already in flight are awaited.</param>
-	public async Task<IngestAllResult> IngestAllAsync(IEnumerable<TEvent> source, int? maxConcurrency = null, CancellationToken ctx = default)
+	public Task<IngestAllResult> IngestAllAsync(IEnumerable<TEvent> source, int? maxConcurrency = null, CancellationToken ctx = default) =>
+		IngestAllAsync(source, maxConcurrency, onProgress: null, ctx);
+
+	/// <inheritdoc cref="IngestAllAsync(IEnumerable{TEvent},int?,CancellationToken)"/>
+	/// <param name="source">The finite sequence to export.</param>
+	/// <param name="maxConcurrency">Maximum batches in flight, defaults to <see cref="MaxConcurrency"/>. Use <c>1</c> to preserve order.</param>
+	/// <param name="onProgress">Called after every batch settled, one call at a time. Items still failing are counted in <see cref="IngestProgress.Failed"/>.</param>
+	/// <param name="ctx">Cancels reading and the exports in flight.</param>
+	public async Task<IngestAllResult> IngestAllAsync(
+		IEnumerable<TEvent> source,
+		int? maxConcurrency,
+		Action<IngestProgress>? onProgress,
+		CancellationToken ctx = default
+	)
 	{
 		// the exports of the run stop when the caller cancels as well as when the channel is cancelled
 		using var linked = CancellationTokenSource.CreateLinkedTokenSource(TokenSource.Token, ctx);
-		var pull = NewPull(maxConcurrency, linked.Token);
+		var pull = NewPull(maxConcurrency, onProgress, linked.Token);
 		await pull.Pump.RunAsync(source, ctx).ConfigureAwait(false);
 		return pull.Result();
 	}
 
 	/// <inheritdoc cref="IngestAllAsync(IEnumerable{TEvent},int?,CancellationToken)"/>
 	/// <remarks>A partial batch is exported once it is older than <see cref="Channels.BufferOptions.OutboundBufferMaxLifetime"/>, also while waiting on a slow source.</remarks>
-	public async Task<IngestAllResult> IngestAllAsync(IAsyncEnumerable<TEvent> source, int? maxConcurrency = null, CancellationToken ctx = default)
+	public Task<IngestAllResult> IngestAllAsync(IAsyncEnumerable<TEvent> source, int? maxConcurrency = null, CancellationToken ctx = default) =>
+		IngestAllAsync(source, maxConcurrency, onProgress: null, ctx);
+
+	/// <inheritdoc cref="IngestAllAsync(IEnumerable{TEvent},int?,Action{IngestProgress},CancellationToken)"/>
+	public async Task<IngestAllResult> IngestAllAsync(
+		IAsyncEnumerable<TEvent> source,
+		int? maxConcurrency,
+		Action<IngestProgress>? onProgress,
+		CancellationToken ctx = default
+	)
 	{
 		using var linked = CancellationTokenSource.CreateLinkedTokenSource(TokenSource.Token, ctx);
-		var pull = NewPull(maxConcurrency, linked.Token);
+		var pull = NewPull(maxConcurrency, onProgress, linked.Token);
 		await pull.Pump.RunAsync(source, ctx).ConfigureAwait(false);
 		return pull.Result();
 	}
@@ -801,18 +823,26 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	// injectable so tests can prove every pulled batch array is returned
 	internal ArrayPool<TEvent> PullPool { get; set; } = ArrayPool<TEvent>.Shared;
 
-	private PullState NewPull(int? maxConcurrency, CancellationToken exportToken) => new(this, maxConcurrency, exportToken);
+	private PullState NewPull(int? maxConcurrency, Action<IngestProgress>? onProgress, CancellationToken exportToken) =>
+		new(this, maxConcurrency, onProgress, exportToken);
 
 	/// <summary>One <c>IngestAllAsync</c> call: the pump, and what the exports of its batches add up to.</summary>
 	private sealed class PullState
 	{
 		private readonly BufferedChannelBase<TChannelOptions, TEvent, TResponse> _channel;
 		private readonly CancellationToken _exportToken;
+		private readonly Action<IngestProgress>? _onProgress;
 		private long _exhausted;
 
-		public PullState(BufferedChannelBase<TChannelOptions, TEvent, TResponse> channel, int? maxConcurrency, CancellationToken exportToken)
+		public PullState(
+			BufferedChannelBase<TChannelOptions, TEvent, TResponse> channel,
+			int? maxConcurrency,
+			Action<IngestProgress>? onProgress,
+			CancellationToken exportToken
+		)
 		{
 			_channel = channel;
+			_onProgress = onProgress;
 			_exportToken = exportToken;
 			var concurrency = Math.Max(1, maxConcurrency ?? channel.MaxConcurrency);
 			Pump = new BatchPump<TEvent, int>(
@@ -822,7 +852,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				channel.TimeProvider,
 				channel.Options.BufferOptions.OutboundBufferMaxLifetime,
 				ExportAsync,
-				(_, exhausted) => _exhausted += exhausted,
+				Settled,
 				// the gate of the channel, which the push loop and other pull runs share and which follows the target adaptive concurrency sets.
 				// It does not take the token: a batch that was read is exported (or ends as abandoned under a cancelled token), so its
 				// pending items always come back.
@@ -831,6 +861,13 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		}
 
 		public BatchPump<TEvent, int> Pump { get; }
+
+		// one at a time: the pump reaps serially
+		private void Settled(PumpBatch<TEvent> batch, int exhausted)
+		{
+			_exhausted += exhausted;
+			_onProgress?.Invoke(new IngestProgress(Pump.Read, Pump.Batches, Pump.BatchesSettled, Pump.ItemsSettled, _exhausted));
+		}
 
 		public IngestAllResult Result() => new(Pump.Read, Pump.Batches, _exhausted);
 

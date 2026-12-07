@@ -84,6 +84,12 @@ internal sealed class BatchPump<T, TResult>(
 	public long Read => _read;
 	public long Batches => _batches;
 
+	/// <summary>The batches whose export ended and were reported to <c>settled</c>.</summary>
+	public long BatchesSettled { get; private set; }
+
+	/// <summary>The items of those batches.</summary>
+	public long ItemsSettled { get; private set; }
+
 	private TimeSpan CurrentAge => _count == 0 ? TimeSpan.Zero : time.GetElapsedTime(_currentStart);
 
 	/// <summary>Pulls <paramref name="source"/> to exhaustion. Completes when every batch settled; throws the first fault.</summary>
@@ -240,6 +246,8 @@ internal sealed class BatchPump<T, TResult>(
 #pragma warning disable VSTHRD003 // the task is one of ours, started by ExportAsync
 		var result = await task.ConfigureAwait(false);
 #pragma warning restore VSTHRD003
+		BatchesSettled++;
+		ItemsSettled += batch.Count;
 		settled(batch, result);
 	}
 

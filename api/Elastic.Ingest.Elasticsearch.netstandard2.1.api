@@ -1,5 +1,6 @@
 assembly Elastic.Ingest.Elasticsearch
 using Elastic.Channels: IngestAllResult
+using struct Elastic.Channels: IngestProgress
 using interface Elastic.Channels: IBufferedChannel<>
 using Elastic.Channels.Diagnostics: IChannelCallbacks<,>, IChannelDiagnosticsListener
 using Elastic.Ingest.Transport: TransportChannelBase<,,,>, TransportChannelOptionsBase<,,>
@@ -315,7 +316,9 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     ScriptedHashUpsert = 4
 
   sealed class BulkIngestAllResult : IngestAllResult
+    long Failed { get; }
     IReadOnlyList<BulkIngestFailure> Failures { get; }
+    bool FailuresTruncated { get; }
     long Succeeded { get; }
 
   readonly struct BulkIngestFailure : IEquatable<BulkIngestFailure>
@@ -393,6 +396,9 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     IngestAllOptions()
     int BatchSize { get; init; }
     int MaxConcurrency { get; init; }
+    int MaxRecordedFailures { get; init; }
+    Action<IngestProgress>? OnProgress { get; init; }
+    Action<IReadOnlyList<BulkIngestFailure>>? OnRejected { get; init; }
     BulkRetryPolicy? Retry { get; init; }
     IngestAllOptions <Clone>$()
     bool Equals(IngestAllOptions? other)
