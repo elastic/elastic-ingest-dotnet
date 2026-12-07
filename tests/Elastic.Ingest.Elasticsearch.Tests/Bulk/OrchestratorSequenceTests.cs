@@ -179,7 +179,7 @@ public class OrchestratorSequenceTests
 			var running = orchestrator.CompleteAsync(drainMaxWait: wait);
 			second = orchestrator.CompleteAsync();
 			return running;
-		}, t, time, budget: TimeSpan.FromMinutes(1));
+		}, t, time, budget: OrchestratorDrainTests.BulkAnswerTime * 2);
 
 		completed.Should().BeTrue("the slow request answered before the budget ran out");
 		await ((Func<Task>)(async () => await second)).Should().ThrowAsync<InvalidOperationException>().WithMessage("*already running*");
