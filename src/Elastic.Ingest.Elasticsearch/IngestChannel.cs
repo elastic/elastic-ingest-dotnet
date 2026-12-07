@@ -63,6 +63,7 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 		context.IsServerless = await DetectServerlessAsync(bootstrapMethod, ctx).ConfigureAwait(false);
 		var result = await _strategy.Bootstrap.BootstrapAsync(context, ctx).ConfigureAwait(false);
 		ChannelHash = context.ChannelHash;
+		MappingConflicts = context.MappingConflicts;
 		return result;
 	}
 
@@ -76,6 +77,7 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 		context.IsServerless = DetectServerless(bootstrapMethod);
 		var result = _strategy.Bootstrap.Bootstrap(context);
 		ChannelHash = context.ChannelHash;
+		MappingConflicts = context.MappingConflicts;
 		return result;
 	}
 
@@ -179,6 +181,13 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
             }}";
 		return (name, indexTemplateBody);
 	}
+
+	/// <summary>
+	/// Fields of the index this channel writes to that have another type than its mapping wants, as found by the last bootstrap. A mapping
+	/// update cannot change the type of a field, only a new index can: the channel carries on writing to the index it has, and the caller
+	/// decides whether that is acceptable. Empty when there are none, or when no step compared the mappings.
+	/// </summary>
+	public IReadOnlyList<string> MappingConflicts { get; private set; } = Array.Empty<string>();
 
 	private bool? _serverless;
 

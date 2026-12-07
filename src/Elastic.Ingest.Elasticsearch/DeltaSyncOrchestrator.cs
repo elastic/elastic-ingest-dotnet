@@ -237,7 +237,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 		var primaryServerHash = primaryMeta.Hash ?? string.Empty;
 		await _primaryChannel.BootstrapElasticsearchAsync(method, ctx).ConfigureAwait(false);
 
-		if (reusePrimary != null && primaryServerHash != _primaryChannel.ChannelHash)
+		if (reusePrimary != null && (primaryServerHash != _primaryChannel.ChannelHash || _primaryChannel.MappingConflicts.Count > 0))
 		{
 			_primaryChannel.Dispose();
 			primaryOpts = new IngestChannelOptions<TEvent>(_transport, _primaryTypeContext, _batchTimestamp);
@@ -276,7 +276,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 		var secondaryServerHash = secondaryMeta.Hash ?? string.Empty;
 		await _secondaryChannel.BootstrapElasticsearchAsync(method, ctx).ConfigureAwait(false);
 
-		if (reuseSecondary != null && secondaryServerHash != _secondaryChannel.ChannelHash)
+		if (reuseSecondary != null && (secondaryServerHash != _secondaryChannel.ChannelHash || _secondaryChannel.MappingConflicts.Count > 0))
 		{
 			_secondaryChannel.Dispose();
 			secondaryOpts = new IngestChannelOptions<TEvent>(_transport, secondaryTc, _batchTimestamp);

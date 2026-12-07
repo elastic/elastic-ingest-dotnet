@@ -155,6 +155,24 @@ public class KnownBugScenarioTests
 		await run.Should().ThrowAsync<InvalidOperationException>("two indices behind the write alias cannot be told apart");
 	}
 
+	// ---- A4: mapping conflicts are reported ------------------------------------------------------------------------------------
+
+	[Test]
+	public async Task AFieldWhoseTypeCannotBePatchedIsReportedByTheChannel()
+	{
+		var c = new ModelCluster();
+		var tc = ModelScenario.Context("docs", "docs-search");
+		using var channel = new IngestChannel<ModelDocument>(new IngestChannelOptions<ModelDocument>(c.Transport, tc, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+		// the index exists with `content` as a keyword, where the mapping wants text
+		await c.Transport.RequestAsync<StringResponse>(HttpMethod.PUT, channel.IndexName, PostData.String("{}"));
+		await c.Transport.RequestAsync<StringResponse>(HttpMethod.PUT, $"{channel.IndexName}/_mapping",
+			PostData.String("""{"properties":{"content":{"type":"keyword"}}}"""));
+
+		await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
+
+		channel.MappingConflicts.Should().ContainSingle().Which.Should().Contain("content");
+	}
+
 	// ---- A7 --------------------------------------------------------------------------------------------------------------------
 
 	[Test]
