@@ -258,9 +258,9 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 		var primaryServerHash = primaryMeta.Hash ?? string.Empty;
 		await _primaryChannel.BootstrapElasticsearchAsync(method, ctx).ConfigureAwait(false);
 
-		// If we optimistically chose reuse but the hash now differs (template evolved),
-		// fall back to a new date-stamped index.
-		if (reusePrimary != null && primaryServerHash != _primaryChannel.ChannelHash)
+		// If we optimistically chose reuse but the hash now differs (template evolved), or the index has fields of another type than
+		// the mapping wants (only a new index can change those), fall back to a new date-stamped index.
+		if (reusePrimary != null && (primaryServerHash != _primaryChannel.ChannelHash || _primaryChannel.MappingConflicts.Count > 0))
 		{
 			_primaryChannel.Dispose();
 			primaryOpts = new IngestChannelOptions<TEvent>(_transport, _primaryTypeContext, _batchTimestamp);
@@ -301,7 +301,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 		var secondaryServerHash = secondaryMeta.Hash ?? string.Empty;
 		await _secondaryChannel.BootstrapElasticsearchAsync(method, ctx).ConfigureAwait(false);
 
-		if (reuseSecondary != null && secondaryServerHash != _secondaryChannel.ChannelHash)
+		if (reuseSecondary != null && (secondaryServerHash != _secondaryChannel.ChannelHash || _secondaryChannel.MappingConflicts.Count > 0))
 		{
 			_secondaryChannel.Dispose();
 			secondaryOpts = new IngestChannelOptions<TEvent>(_transport, secondaryTc, _batchTimestamp);
