@@ -47,6 +47,21 @@ public class BulkResponseItem
 	/// leaves the field out when no pipeline ran.
 	/// </summary>
 	public IReadOnlyList<string>? ExecutedPipelines { get; internal set; }
+
+	/// <summary>
+	/// What the write did: <c>created</c>, <c>updated</c>, <c>deleted</c>, <c>not_found</c> or <c>noop</c> (an <c>update</c> that changed nothing, see <see cref="Bulk.BulkAction.WithDetectNoop"/>).
+	/// <c>null</c> unless requested with <see cref="Bulk.Track.Outcome"/>, see <see cref="Id"/>, and for items that failed.
+	/// </summary>
+	public string? Result { get; internal set; }
+
+	/// <summary>The <c>_version</c> of the document after the write. <c>null</c> unless requested with <see cref="Bulk.Track.Outcome"/>.</summary>
+	public long? Version { get; internal set; }
+
+	/// <summary>The <c>_seq_no</c> of the write, for <see cref="Bulk.BulkAction.WithIfSeqNo"/>. <c>null</c> unless requested with <see cref="Bulk.Track.Outcome"/>.</summary>
+	public long? SeqNo { get; internal set; }
+
+	/// <summary>The <c>_primary_term</c> of the write, for <see cref="Bulk.BulkAction.WithIfSeqNo"/>. <c>null</c> unless requested with <see cref="Bulk.Track.Outcome"/>.</summary>
+	public long? PrimaryTerm { get; internal set; }
 }
 
 internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
@@ -119,6 +134,8 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 		string? id = null, index = null;
 		var failureStore = BulkFailureStoreStatus.NotReported;
 		List<string>? executedPipelines = null;
+		string? result = null;
+		long? version = null, seqNo = null, primaryTerm = null;
 		var action = ReadActionName(ref reader);
 		while (reader.Read() && reader.CurrentDepth >= depth)
 		{
@@ -183,6 +200,20 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 				else
 					reader.Skip();
 			}
+			else if (reader.ValueTextEquals("result"u8))
+			{
+				reader.Read();
+				if (reader.TokenType == JsonTokenType.String)
+					result = ReadResult(ref reader);
+				else
+					reader.Skip();
+			}
+			else if (reader.ValueTextEquals("_version"u8))
+				version = ReadLong(ref reader);
+			else if (reader.ValueTextEquals("_seq_no"u8))
+				seqNo = ReadLong(ref reader);
+			else if (reader.ValueTextEquals("_primary_term"u8))
+				primaryTerm = ReadLong(ref reader);
 			else
 			{
 				// not interesting: step over the value, including nested objects and arrays
@@ -191,9 +222,18 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 			}
 		}
 
+		// The result and the version are in every response: they are kept only for a request that asked for the outcome, which is when
+		// the sequence number is there too, so that items of every other request stay shared.
+		if (seqNo is null)
+		{
+			result = null;
+			version = null;
+			primaryTerm = null;
+		}
+
 		// Items without per item state (no error, no id, no index, no failure store status) are shared instead of allocated.
 		if (
-			error is null && id is null && index is null && executedPipelines is null && failureStore == BulkFailureStoreStatus.NotReported &&
+			error is null && id is null && index is null && executedPipelines is null && seqNo is null && failureStore == BulkFailureStoreStatus.NotReported &&
 			GetSuccessItem(action, status) is { } shared
 		)
 			return shared;
@@ -206,8 +246,37 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 			Id = id,
 			Index = index,
 			FailureStore = failureStore,
-			ExecutedPipelines = executedPipelines
+			ExecutedPipelines = executedPipelines,
+			Result = result,
+			Version = version,
+			SeqNo = seqNo,
+			PrimaryTerm = primaryTerm
 		};
+	}
+
+	// a number of another type is stepped over: null
+	private static long? ReadLong(ref Utf8JsonReader reader)
+	{
+		reader.Read();
+		if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out var value))
+			return value;
+		reader.Skip();
+		return null;
+	}
+
+	private static string ReadResult(ref Utf8JsonReader reader)
+	{
+		if (reader.ValueTextEquals("created"u8))
+			return "created";
+		if (reader.ValueTextEquals("updated"u8))
+			return "updated";
+		if (reader.ValueTextEquals("deleted"u8))
+			return "deleted";
+		if (reader.ValueTextEquals("not_found"u8))
+			return "not_found";
+		if (reader.ValueTextEquals("noop"u8))
+			return "noop";
+		return reader.GetString()!;
 	}
 
 	private static BulkFailureStoreStatus ReadFailureStore(ref Utf8JsonReader reader)
@@ -264,6 +333,14 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 				writer.WriteStringValue(pipeline);
 			writer.WriteEndArray();
 		}
+		if (value.Result != null)
+			writer.WriteString("result", value.Result);
+		if (value.Version is { } version)
+			writer.WriteNumber("_version", version);
+		if (value.SeqNo is { } seqNo)
+			writer.WriteNumber("_seq_no", seqNo);
+		if (value.PrimaryTerm is { } primaryTerm)
+			writer.WriteNumber("_primary_term", primaryTerm);
 		writer.WriteNumber("status", value.Status);
 		writer.WriteEndObject();
 		writer.WriteEndObject();

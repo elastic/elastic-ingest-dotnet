@@ -64,7 +64,11 @@ public sealed partial class BulkSender<TItem, TBody>
 			IngestChannelStatics.ValidatePipeline(options.Pipeline, nameof(options)),
 			options.RequireDataStream,
 			options.IncludeSourceOnError,
-			options.ListExecutedPipelines
+			options.ListExecutedPipelines,
+			options.ServerTimeout,
+			IngestChannelStatics.ValidateWaitForActiveShards(options.WaitForActiveShards, nameof(options)),
+			IngestChannelStatics.ValidateRouting(options.Routing, nameof(options)),
+			options.RequireAlias
 		);
 
 		if (options.RequestTimeout is { } timeout)
@@ -87,7 +91,11 @@ public sealed partial class BulkSender<TItem, TBody>
 		string? pipeline,
 		bool requireDataStream,
 		bool? includeSourceOnError,
-		bool listExecutedPipelines
+		bool listExecutedPipelines,
+		TimeSpan? serverTimeout,
+		string? waitForActiveShards,
+		string? routing,
+		bool requireAlias
 	)
 	{
 		const string bulkPrefix = "_bulk?";
@@ -96,7 +104,11 @@ public sealed partial class BulkSender<TItem, TBody>
 			pipeline,
 			requireDataStream,
 			includeSourceOnError,
-			listExecutedPipelines
+			listExecutedPipelines,
+			serverTimeout,
+			waitForActiveShards,
+			routing,
+			requireAlias
 		).Substring(bulkPrefix.Length);
 		if (refresh is { } r)
 			query = "refresh=" + r switch
