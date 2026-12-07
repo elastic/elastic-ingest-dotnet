@@ -92,6 +92,8 @@ public class SyncScenarioProperties
 
 	private static async Task CheckAsync(SyncKind kind, List<GeneratedRun> runs)
 	{
+		// when each document of the primary was last written: a document that hashes the same as the stored one is not written again
+		var written = new Dictionary<string, (string Content, DateTimeOffset At)>();
 		var cluster = new ModelCluster();
 		var driver = new SyncDriver(cluster, kind);
 		var reference = new SyncReference(kind);
@@ -102,6 +104,7 @@ public class SyncScenarioProperties
 			var where = $"after run {i + 1} of {string.Join(" ; ", runs.Take(i + 1))}";
 			var expected = reference.Step(run);
 			var contexts = Contexts(run);
+			var batch = driver.NextBatch;
 
 			var outcome = await driver.RunAsync(run.Sent, contexts.Primary, contexts.Secondary);
 
@@ -115,6 +118,18 @@ public class SyncScenarioProperties
 			cluster.IndicesOf(SecondaryRead).Should().HaveCount(1, $"the secondary read alias must point at exactly one index {where}");
 			cluster.IndicesOf(outcome.PrimaryWriteAlias).Should().Equal(cluster.IndicesOf(PrimaryRead), $"the write and read alias of the primary differ {where}");
 			cluster.IndicesOf(outcome.SecondaryWriteAlias).Should().Equal(cluster.IndicesOf(SecondaryRead), $"the write and read alias of the secondary differ {where}");
+
+			if (kind == SyncKind.Incremental)
+			{
+				var sent = run.Sent.ToDictionary(d => d.Id, d => d.Content);
+				foreach (var id in written.Keys.Where(k => !sent.ContainsKey(k)).ToArray()) written.Remove(id);
+				foreach (var (id, content) in sent)
+					if (expected.PrimaryRolledOver || !written.TryGetValue(id, out var prev) || prev.Content != content)
+						written[id] = (content, batch);
+				var stored = cluster.DocsOf(PrimaryRead);
+				foreach (var (id, w) in written)
+					stored[id]["last_updated"]!.GetValue<DateTimeOffset>().Should().Be(w.At, $"document {id} was rewritten although its hash matched, or not written although it changed {where}");
+			}
 
 			// nothing is written once something has been moved or deleted: every document of the run arrived before that. The start of a delta
 			// moves data too (the backfill of a side that changed schema), but that is before the first document is written.
@@ -132,4 +147,28 @@ public class SyncScenarioProperties
 	[Test]
 	public async Task ADeltaSyncLeavesTheClusterAsTheReferenceSaysWhateverTheSequenceOfRuns() =>
 		await Run.List[1, 4].SampleAsync(runs => CheckAsync(SyncKind.Delta, runs), iter: 60);
+
+	[Test]
+	public async Task AnOlderDeploymentChangesNothingWhateverItsSchema()
+	{
+		await Gen.Select(Gen.Int[0, 1], Gen.Bool, Gen.Bool).SampleAsync(async x =>
+		{
+			var (variant, incremental, sameVersion) = x;
+			var kind = incremental ? SyncKind.Incremental : SyncKind.Delta;
+			var cluster = new ModelCluster();
+			var driver = new SyncDriver(cluster, kind);
+			string[]? extra(int v) => v == 1 ? ["added"] : null;
+			var docs = SyncDriver.Docs("a=x", "b=y");
+			(await driver.RunAsync(docs, SyncDriver.Primary(extra(0), "2.0.0"), SyncDriver.Secondary(extra(0), "2.0.0"))).Completed.Should().BeTrue();
+			var hashes = (cluster.TemplateHash("primary"), cluster.TemplateHash("secondary"));
+
+			var older = sameVersion ? "2.0.0" : "1.0.0";
+			var outcome = await driver.RunAsync(docs, SyncDriver.Primary(extra(variant), older), SyncDriver.Secondary(extra(variant), older));
+
+			outcome.Completed.Should().BeTrue();
+			if (!sameVersion)
+				(cluster.TemplateHash("primary"), cluster.TemplateHash("secondary")).Should().Be(hashes, "an older deployment must not overwrite the templates of a newer one");
+			driver.Content(PrimaryRead).Should().Equal(new SortedDictionary<string, string> { ["a"] = "x", ["b"] = "y" });
+		}, iter: 30);
+	}
 }
