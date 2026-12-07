@@ -1127,7 +1127,7 @@ namespace Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps
 
   class DataStreamTemplateStep : IndexTemplateStep
     DataStreamTemplateStep()
-    string Name { get; }
+    override string Name { get; }
     protected override string BuildIndexTemplateBody(BootstrapContext context)
     protected static List<string> GetInferredComponentTemplates(BootstrapContext context)
 
@@ -1146,7 +1146,7 @@ namespace Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps
 
   class IndexTemplateStep : IBootstrapStep
     IndexTemplateStep()
-    string Name { get; }
+    virtual string Name { get; }
     protected virtual string BuildIndexTemplateBody(BootstrapContext context)
     bool Execute(BootstrapContext context)
     Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
