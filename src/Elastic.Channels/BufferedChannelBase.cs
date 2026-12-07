@@ -121,7 +121,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	}
 
 	/// <summary> Current number of tasks handling exporting the events </summary>
-	public int ExportTasks => _taskList.Count;
+	public int ExportTasks => _gate.Running;
 
 	/// <summary>
 	/// The effective concurrency.
@@ -157,6 +157,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// <summary> Outstanding export operations </summary>
 	public int InflightExportOperations => _inflightExportOperations;
 	private readonly CountdownEvent _waitForOutboundRead;
+	private readonly ExportGate _gate;
+	// the exports the push loop started and did not see end, awaited when the outbound channel completes
 	private List<Task> _taskList;
 
 	/// <summary> </summary>
@@ -208,6 +210,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		DrainSize = Math.Min(100_000, Math.Min(BatchExportSize * 2, maxIn / 2));
 
 		_taskList = new List<Task>(MaxConcurrency * 2);
+		_gate = new ExportGate(() => ExportConcurrencyTarget);
 
 		_signal = options.BufferOptions.WaitHandle;
 		_exportSlots = options.BufferOptions.SharedExportLimiter?.Register(options.BufferOptions.ExportGuaranteedSlots);
@@ -469,22 +472,11 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				// A cancelled channel ends the loop here, before another export starts. The number of exports that run is limited by the
 				// waits on the task list, not by a semaphore: the single loop took one permit and gave it back in the same pass, so it never waited.
 				TokenSource.Token.ThrowIfCancellationRequested();
-				// An export starts only while fewer than the target run, so after the target went down, no export starts until enough have finished.
-				// Without adaptive concurrency the target is the maximum and the wait after the start below is what limits the exports.
-				while (_adaptive is not null && _taskList.Count >= _adaptive.Target)
-				{
-					var finished = await Task.WhenAny(_taskList).ConfigureAwait(false);
-					_taskList.Remove(finished);
-				}
-				var t = ExportBufferOnThreadPoolAsync(items, buffer);
-				_taskList.Add(t);
-
-				// a loop, not a single wait: when the target went down, several exports have to finish before the next one starts
-				while (_taskList.Count >= ExportConcurrencyTarget)
-				{
-					var completedTask = await Task.WhenAny(_taskList).ConfigureAwait(false);
-					_taskList.Remove(completedTask);
-				}
+				// An export starts only while fewer than the target run, counting the exports of pull runs: the gate is shared by both fronts.
+				// The wait is for the cancellation-free gate on purpose: a buffer that was read is exported, however the channel ends.
+				await _gate.EnterAsync().ConfigureAwait(false);
+				_taskList.RemoveAll(static task => task.IsCompleted);
+				_taskList.Add(ExportBufferOnThreadPoolAsync(items, buffer));
 			}
 		}
 		await Task.WhenAll(_taskList).ConfigureAwait(false);
@@ -505,15 +497,25 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// </summary>
 	private async Task<int> ExportBufferOnThreadPoolAsync(ArraySegment<TEvent> items, IOutboundBuffer<TEvent> buffer)
 	{
-		await Task.Yield();
-		return await ExportBufferAsync(items, buffer, TokenSource.Token).ConfigureAwait(false);
+		try
+		{
+			await Task.Yield();
+			return await ExportBufferAsync(items, buffer, TokenSource.Token).ConfigureAwait(false);
+		}
+		finally
+		{
+			_gate.Exit();
+		}
 	}
 
 	// What an export did, told to adaptive concurrency; a change of the target it makes is counted.
 	private void ObserveExport(bool pushedBack)
 	{
 		if (_adaptive?.Observe(pushedBack, TimeProvider.GetElapsedTime(_startedAt)) is { } change)
+		{
 			_metrics?.TargetChanged(change.Before, change.After);
+			_gate.TargetChanged();
+		}
 	}
 
 	// ct is the channel's token for pushed buffers; a pull run adds the token of its caller
@@ -894,16 +896,29 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			// was pulled from goes negative and a pushed event can never bring it back to zero, the drain would not settle
 			_channel.HoldPending(buffer.GetArraySegment().Count);
 
-			if (_concurrency == 1)
-			{
-				_exhausted += await _channel.ExportBufferAsync(buffer.GetArraySegment(), buffer, _linked.Token).ConfigureAwait(false);
-				return;
-			}
-
-			// the target is the channel's: lower than the maximum while adaptive concurrency holds the channel back
-			while (_inflight.Count >= Math.Max(1, Math.Min(_concurrency, _channel.ExportConcurrencyTarget)))
+			// the cap of this call first, then the gate of the channel, which the push loop and other pull runs share and which follows the
+			// target adaptive concurrency sets. The gate wait does not take the token: a batch that was read is exported (or ended as
+			// abandoned by a cancelled token), so its array and its pending items always come back.
+			while (_inflight.Count >= _concurrency)
 				await ReapOneAsync().ConfigureAwait(false);
-			_inflight.Add(_channel.ExportBufferAsync(buffer.GetArraySegment(), buffer, _linked.Token));
+			await _channel._gate.EnterAsync().ConfigureAwait(false);
+			var export = ExportGatedAsync(buffer);
+			if (_concurrency == 1)
+				_exhausted += await export.ConfigureAwait(false);
+			else
+				_inflight.Add(export);
+		}
+
+		private async Task<int> ExportGatedAsync(PullBuffer<TEvent> buffer)
+		{
+			try
+			{
+				return await _channel.ExportBufferAsync(buffer.GetArraySegment(), buffer, _linked.Token).ConfigureAwait(false);
+			}
+			finally
+			{
+				_channel._gate.Exit();
+			}
 		}
 
 		private async Task ReapOneAsync()

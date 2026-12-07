@@ -31,14 +31,16 @@ The transitions are compare-and-swap on one value, so two threads cannot both mo
 One loop reads the buffers the inbound side filled and starts their exports. It is the only reader, so its steps do not overlap. For each buffer, in this order:
 
 1. If the channel is cancelled, the loop ends with an `OperationCanceledException` before another export starts.
-2. With [adaptive concurrency](adaptive-concurrency.md), it waits while as many exports run as the target allows.
-3. It starts the export of the buffer, on the thread pool, and keeps its task in the list of running exports.
-4. It waits, one finished export at a time, while the list holds as many exports as the target allows (the target is `MaxConcurrency` unless adaptive concurrency lowers it).
+2. It enters the gate: it waits while as many exports run as the target allows (the target is `MaxConcurrency` unless adaptive concurrency lowers it).
+3. It starts the export of the buffer, on the thread pool, and keeps its task to await when the outbound channel completes. The export leaves the gate when it ends, however it ends.
 
-When the outbound channel is completed, the loop waits for every export in the list, and then the channel's outbound side is done.
+When the outbound channel is completed, the loop waits for every export it started, and then the channel's outbound side is done.
 
-- **Invariant.** The exports that run at the same time are at most `MaxConcurrency`. The list is the only gate: it is read and written by the loop alone, and a task that has finished but is still in the list only makes the loop wait for it, once, without delay.
+The gate (`ExportGate`) is shared by both fronts of the channel: a pull run (`IngestAllAsync`, see [the exporter](exporter.md)) enters it before each batch, so pushed buffers and pulled batches together never run more exports than the target.
+
+- **Invariant.** The exports that run at the same time, from both fronts, are at most the target (and the target is at most `MaxConcurrency`). Entering and leaving are paired: a running count that is only changed under the gate's lock.
 - **Reaches the limit.** With enough buffers waiting, `MaxConcurrency` exports do run at the same time.
+- **A target that moves** holds new exports back until enough finished (it went down) or lets waiting ones in (it went up; the waiters are told).
 - **A shared limit** ([export concurrency](export-concurrency.md)) is a second gate, taken inside the export.
 
 ## How an item ends
