@@ -173,6 +173,26 @@ public class KnownBugScenarioTests
 		channel.MappingConflicts.Should().ContainSingle().Which.Should().Contain("content");
 	}
 
+	[Test]
+	public async Task AReusedPrimaryIndexWithAFieldOfAnotherTypeMakesTheRunMoveToANewIndex()
+	{
+		var c = new ModelCluster();
+		var d = new SyncDriver(c, SyncKind.Incremental);
+		await d.RunAsync(Docs("a"));
+		var old = c.IndicesOf(PrimaryRead).Single();
+		// the index behind the write alias was made by someone else, outside the templates, but `content` is a keyword where the mapping wants text
+		await c.Transport.RequestAsync<StringResponse>(HttpMethod.PUT, "foreign-primary-1", PostData.String("{}"));
+		await c.Transport.RequestAsync<StringResponse>(HttpMethod.PUT, "foreign-primary-1/_mapping",
+			PostData.String("""{"properties":{"content":{"type":"keyword"}}}"""));
+		await c.Transport.RequestAsync<StringResponse>(HttpMethod.POST, "_aliases", PostData.String(
+			"{\"actions\":[{\"remove\":{\"index\":\"" + old + "\",\"alias\":\"primary-latest\"}},{\"add\":{\"index\":\"foreign-primary-1\",\"alias\":\"primary-latest\"}}]}"));
+
+		var run = await d.RunAsync(Docs("a"));
+
+		run.Completed.Should().BeTrue();
+		c.IndicesOf(PrimaryRead).Should().ContainSingle().Which.Should().NotBe("foreign-primary-1", "a mapping update cannot change a field type, only a new index can");
+	}
+
 	// ---- A7 --------------------------------------------------------------------------------------------------------------------
 
 	[Test]

@@ -208,98 +208,30 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 		var prevPrimaryIndex = await ResolveExistingIndexIfAliasExistsAsync(_primaryWriteAlias, ctx).ConfigureAwait(false);
 		var prevSecondaryIndex = await ResolveExistingIndexIfAliasExistsAsync(_secondaryWriteAlias, ctx).ConfigureAwait(false);
 
-		// ── Primary channel ──────────────────────────────────────────────
-		var (reusePrimary, reusePrimaryHash) = await TryResolveReusableIndexAsync(_primaryTypeContext, _primaryWriteAlias, ctx).ConfigureAwait(false);
-		var primaryOpts = new IngestChannelOptions<TEvent>(_transport, _primaryTypeContext, _batchTimestamp, indexNameOverride: reusePrimary)
+		var start = await new SyncStart<TEvent>
 		{
-			PatchExistingIndexOnlyWithHash = reusePrimary != null ? reusePrimaryHash : null,
-			// a document that did not change only gets the batch date of this run
-			HashUpdate = _primaryTypeContext.GetContentHash != null
-				? (fieldName, combinedHash) => new HashedBulkUpdate(
-					fieldName,
-					combinedHash,
-					$"ctx._source.{BatchIndexDateField} = params.{BatchIndexDateField}",
-					new Dictionary<string, string>
-					{
-						[BatchIndexDateField] = _batchTimestamp.ToString("o")
-					}
-				)
-				: null
-		};
-		ConfigurePrimary?.Invoke(primaryOpts);
-		_primaryChannel = new IngestChannel<TEvent>(primaryOpts);
-
-		var primaryMeta = await _primaryChannel.GetIndexTemplateMetaAsync(ctx).ConfigureAwait(false);
-		var primaryServerHash = primaryMeta.Hash ?? string.Empty;
-		await _primaryChannel.BootstrapElasticsearchAsync(method, ctx).ConfigureAwait(false);
-
-		if (reusePrimary != null && (primaryServerHash != _primaryChannel.ChannelHash || _primaryChannel.MappingConflicts.Count > 0))
-		{
-			_primaryChannel.Dispose();
-			primaryOpts = new IngestChannelOptions<TEvent>(_transport, _primaryTypeContext, _batchTimestamp);
-			ConfigurePrimary?.Invoke(primaryOpts);
-			_primaryChannel = new IngestChannel<TEvent>(primaryOpts);
-			await _primaryChannel.BootstrapElasticsearchAsync(method, ctx).ConfigureAwait(false);
-			reusePrimary = null;
-		}
-
-		_primaryIndexName = _primaryChannel.IndexName;
-		var primaryRolledOver = primaryServerHash != _primaryChannel.ChannelHash;
-		if (primaryRolledOver)
-			_strategy = IngestSyncStrategy.Multiplex;
-
-		var primaryRolloverInfo = new IndexRolloverInfo("primary", _primaryChannel.ChannelHash, primaryServerHash, primaryRolledOver);
-		OnRolloverDecision?.Invoke(primaryRolloverInfo);
-
-		// ── Secondary channel ────────────────────────────────────────────
-		var secondaryExists = await Probe.ExistsAsync(_transport, _secondaryWriteAlias, ctx).ConfigureAwait(false);
-
-		var secondaryTc = _secondaryTypeContext with
-		{
-			GetContentHash = null
-		};
-		var (reuseSecondary, reuseSecondaryHash) = await TryResolveReusableIndexAsync(_secondaryTypeContext, _secondaryWriteAlias, ctx).ConfigureAwait(false);
-
-		var secondaryOpts = new IngestChannelOptions<TEvent>(_transport, secondaryTc, _batchTimestamp, indexNameOverride: reuseSecondary)
-		{
-			PatchExistingIndexOnlyWithHash = reuseSecondary != null ? reuseSecondaryHash : null
-		};
-		ConfigureSecondary?.Invoke(secondaryOpts);
-		_secondaryChannel = new IngestChannel<TEvent>(secondaryOpts);
-
-		_secondaryIndexName = _secondaryChannel.IndexName;
-		var secondaryMeta = await _secondaryChannel.GetIndexTemplateMetaAsync(ctx).ConfigureAwait(false);
-		var secondaryServerHash = secondaryMeta.Hash ?? string.Empty;
-		await _secondaryChannel.BootstrapElasticsearchAsync(method, ctx).ConfigureAwait(false);
-
-		if (reuseSecondary != null && (secondaryServerHash != _secondaryChannel.ChannelHash || _secondaryChannel.MappingConflicts.Count > 0))
-		{
-			_secondaryChannel.Dispose();
-			secondaryOpts = new IngestChannelOptions<TEvent>(_transport, secondaryTc, _batchTimestamp);
-			ConfigureSecondary?.Invoke(secondaryOpts);
-			_secondaryChannel = new IngestChannel<TEvent>(secondaryOpts);
-			await _secondaryChannel.BootstrapElasticsearchAsync(method, ctx).ConfigureAwait(false);
-			_secondaryIndexName = _secondaryChannel.IndexName;
-			reuseSecondary = null;
-		}
-
-		var secondaryRolledOver = secondaryServerHash != _secondaryChannel.ChannelHash;
-
-		if (secondaryExists && !secondaryRolledOver)
-			_strategy = IngestSyncStrategy.Reindex;
-		else if (primaryRolledOver || secondaryRolledOver)
-			_strategy = IngestSyncStrategy.Multiplex;
-
-		var secondaryRolloverInfo = new IndexRolloverInfo("secondary", _secondaryChannel.ChannelHash, secondaryServerHash, secondaryRolledOver);
-		OnRolloverDecision?.Invoke(secondaryRolloverInfo);
-
-		// ── Reindex cutoff for Reindex mode ──────────────────────────────
-		if (_strategy == IngestSyncStrategy.Reindex)
-		{
-			// Reindex mode means the secondary exists and did not roll over (see above), so it is reindexed in place.
-			_secondaryReindexTarget = await ResolveExistingIndexAsync(_secondaryWriteAlias, ctx).ConfigureAwait(false);
-			_reindexCutoff = await QueryMaxBatchDateAsync(_secondaryWriteAlias!, ctx).ConfigureAwait(false);
-		}
+			Transport = _transport,
+			PrimaryTypeContext = _primaryTypeContext,
+			SecondaryTypeContext = _secondaryTypeContext,
+			PrimaryWriteAlias = _primaryWriteAlias!,
+			SecondaryWriteAlias = _secondaryWriteAlias!,
+			BatchTimestamp = _batchTimestamp,
+			BatchIndexDateField = BatchIndexDateField,
+			Method = method,
+			ForceReindex = false,
+			ConfigurePrimary = ConfigurePrimary,
+			ConfigureSecondary = ConfigureSecondary,
+			OnRolloverDecision = OnRolloverDecision,
+		}.RunAsync(c => _primaryChannel = c, c => _secondaryChannel = c, ctx).ConfigureAwait(false);
+		_strategy = start.Strategy;
+		_primaryIndexName = start.PrimaryIndexName;
+		_secondaryIndexName = start.SecondaryIndexName;
+		_secondaryReindexTarget = start.SecondaryReindexTarget;
+		_reindexCutoff = start.ReindexCutoff;
+		var primaryRolledOver = start.PrimaryRolledOver;
+		var secondaryRolledOver = start.SecondaryRolledOver;
+		var primaryRolloverInfo = start.PrimaryRollover;
+		var secondaryRolloverInfo = start.SecondaryRollover;
 
 		// ── Detect rollover backfill needs and write-alias swaps ─────────
 		// When bootstrap creates a new backing index, Elasticsearch adds the write alias
