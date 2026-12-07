@@ -155,9 +155,10 @@ public class OrchestratorSequenceTests
 			_ = await orchestrator.StartAsync(BootstrapMethod.Silent);
 			orchestrator.TryWrite(Doc(0)).Should().BeTrue();
 
-			(await OrchestratorDrainTests.CompleteWhenSlowBulkIsInFlight(wait => orchestrator.CompleteAsync(drainMaxWait: wait), t, time)).Should().BeFalse();
-			// the slow request answered by now, the retry finds both channels drained
-			(await OrchestratorDrainTests.CompleteWhenSlowBulkIsInFlight(wait => orchestrator.CompleteAsync(drainMaxWait: wait), t, time)).Should().BeTrue($"delta={delta}");
+			// a fresh pair of indices is written directly: the document goes to both channels
+			(await OrchestratorDrainTests.CompleteWhenSlowBulkIsInFlight(wait => orchestrator.CompleteAsync(drainMaxWait: wait), t, time, minBulks: 2)).Should().BeFalse();
+			// the slow requests answered by now, the retry finds both channels drained
+			(await OrchestratorDrainTests.CompleteWhenSlowBulkIsInFlight(wait => orchestrator.CompleteAsync(drainMaxWait: wait), t, time, minBulks: 2)).Should().BeTrue($"delta={delta}");
 
 			await ((Func<Task>)(async () => await orchestrator.CompleteAsync())).Should().ThrowAsync<InvalidOperationException>();
 			t.Requests.Count(r => r.Path.Contains("_aliases", StringComparison.Ordinal)).Should().BeGreaterThan(0);

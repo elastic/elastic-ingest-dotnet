@@ -57,7 +57,17 @@ public class OrchestratorDrainTests
 
 	// Runs CompleteAsync and moves the fake clock while a slow bulk request waits to answer: nothing before that point may use up the
 	// drain budget, or the test would pass without the drain ever being asked to wait for the slow request.
-	internal static async Task<bool> CompleteWhenSlowBulkIsInFlight(Func<TimeSpan, Task<bool>> complete, ScriptedTransport t, FakeTimeProvider time, TimeSpan? budget = null)
+	/// <param name="minBulks">
+	/// How many bulk requests must have been sent before the slow ones are taken as answered. A write reaches each channel's export loop on its own
+	/// thread: without this, a bulk that was not sent yet looks like no bulk, and a later completion finds it in flight with the clock moving.
+	/// </param>
+	internal static async Task<bool> CompleteWhenSlowBulkIsInFlight(
+		Func<TimeSpan, Task<bool>> complete,
+		ScriptedTransport t,
+		FakeTimeProvider time,
+		TimeSpan? budget = null,
+		int minBulks = 0
+	)
 	{
 		var completion = complete(budget ?? DrainBudget);
 		for (var i = 0; !completion.IsCompleted; i++)
@@ -69,7 +79,7 @@ public class OrchestratorDrainTests
 		}
 		var completed = await completion;
 		// let the slow request answer, so that disposing the orchestrator does not wait for it
-		for (var i = 0; t.Inflight > 0 || t.Delayed > 0 || i == 0; i++)
+		for (var i = 0; t.Inflight > 0 || t.Delayed > 0 || i == 0 || t.Requests.Count(r => r.Path.Contains("_bulk", StringComparison.Ordinal)) < minBulks; i++)
 		{
 			i.Should().BeLessThan(2_000_000, "the slow request did not answer");
 			time.Advance(BulkAnswerTime);
