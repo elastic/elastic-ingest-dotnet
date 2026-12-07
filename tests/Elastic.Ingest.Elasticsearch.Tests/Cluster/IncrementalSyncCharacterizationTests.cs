@@ -56,4 +56,83 @@ public class IncrementalSyncCharacterizationTests
 		d.Content(SecondaryRead).Keys.Should().Equal("b", "c", "d");
 		c.IndicesOf(PrimaryRead).Should().ContainSingle("the primary index is reused while its template hash is the same");
 	}
+
+	[Test]
+	public async Task ASchemaChangeOnThePrimaryMakesANewPrimaryIndexAndTheSecondaryIsStillReindexed()
+	{
+		var d = Driver(out var c);
+		var first = await d.RunAsync(Docs("a", "b"));
+		var oldPrimary = c.IndicesOf(PrimaryRead).Single();
+
+		var run = await d.RunAsync(Docs("b", "c"), primary: Primary(extraFields: ["added"]));
+
+		run.Completed.Should().BeTrue();
+		run.PrimaryRolledOver.Should().BeTrue();
+		run.SecondaryRolledOver.Should().BeFalse();
+		run.Strategy.Should().Be(IngestSyncStrategy.Reindex, "a secondary that exists and did not change is reindexed, whatever the primary did");
+		c.IndicesOf(PrimaryRead).Should().ContainSingle().Which.Should().NotBe(oldPrimary, "the primary moved to an index made from the new template");
+		c.IndexExists(oldPrimary).Should().BeTrue("the old index is left behind, nothing deletes it");
+		d.Content(PrimaryRead).Keys.Should().Equal("b", "c");
+		first.Completed.Should().BeTrue();
+	}
+
+	[Test]
+	public async Task ASchemaChangeOnThePrimaryDoesNotLeaveDocumentsTheRunDidNotSendInTheSecondary() =>
+		await KnownBug.Expect("A8", "the reindex-deletes step reads from the new primary index, which never held the stale documents", async () =>
+		{
+			var d = Driver(out _);
+			await d.RunAsync(Docs("a", "b"));
+
+			await d.RunAsync(Docs("b", "c"), primary: Primary(extraFields: ["added"]));
+
+			d.Content(SecondaryRead).Keys.Should().Equal("b", "c");
+		});
+
+	[Test]
+	public async Task ASchemaChangeOnTheSecondaryMakesANewSecondaryIndexWrittenDirectly()
+	{
+		var d = Driver(out var c);
+		await d.RunAsync(Docs("a", "b"));
+		var oldSecondary = c.IndicesOf(SecondaryRead).Single();
+
+		var run = await d.RunAsync(Docs("b", "c"), secondary: Secondary(extraFields: ["added"]));
+
+		run.Completed.Should().BeTrue();
+		run.SecondaryRolledOver.Should().BeTrue();
+		run.Strategy.Should().Be(IngestSyncStrategy.Multiplex, "a secondary that must be built fresh is written directly");
+		c.IndicesOf(SecondaryRead).Should().ContainSingle().Which.Should().NotBe(oldSecondary);
+		d.Content(SecondaryRead).Keys.Should().Equal("b", "c");
+		d.Content(PrimaryRead).Keys.Should().Equal("b", "c");
+	}
+
+	[Test]
+	public async Task ForceReindexReplacesTheStoredDocumentsWhoseHashMatches()
+	{
+		var d = Driver(out var c);
+		await d.RunAsync(Docs("a=one"));
+		var primary = c.IndicesOf(PrimaryRead).Single();
+		var storedUpdated = c.DocsOf(primary)["a"]["last_updated"]!.GetValue<System.DateTimeOffset>();
+
+		// same content, so the hash matches: without ForceReindex only the batch date moves
+		await d.RunAsync(Docs("a=one"));
+		var kept = c.DocsOf(primary)["a"];
+		kept["last_updated"]!.GetValue<System.DateTimeOffset>().Should().Be(storedUpdated, "a hash match leaves the document, only batch_index_date moves");
+		kept["batch_index_date"]!.GetValue<System.DateTimeOffset>().Should().BeAfter(storedUpdated);
+
+		await d.RunAsync(Docs("a=one"), forceReindex: true);
+		c.DocsOf(primary)["a"]["last_updated"]!.GetValue<System.DateTimeOffset>().Should().BeAfter(storedUpdated, "ForceReindex replaces the document although its hash matches");
+	}
+
+	[Test]
+	public async Task ARunThatWritesNothingEmptiesBothIndices()
+	{
+		var d = Driver(out var c);
+		await d.RunAsync(Docs("a", "b"));
+
+		var run = await d.RunAsync(Docs());
+
+		run.Completed.Should().BeTrue();
+		d.Content(PrimaryRead).Should().BeEmpty("every document is older than this run");
+		d.Content(SecondaryRead).Should().BeEmpty();
+	}
 }

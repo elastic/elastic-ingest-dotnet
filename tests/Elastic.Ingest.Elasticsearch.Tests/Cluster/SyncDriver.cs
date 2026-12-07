@@ -27,6 +27,7 @@ public sealed record SyncOutcome(
 	string PrimaryWriteAlias,
 	string SecondaryWriteAlias,
 	int RequestsBefore,
+	int RequestsAtFirstWrite,
 	int RequestsAfter,
 	IReadOnlyList<(string Label, string Kind)> Progress,
 	Exception? Failure = null
@@ -102,6 +103,7 @@ public sealed class SyncDriver(ModelCluster cluster, SyncKind kind)
 			await foreach (var step in delta.BackfillRolledOverIndicesAsync())
 				progress.Add((step.Label, "backfill"));
 
+		var requestsAtFirstWrite = Cluster.Requests.Count;
 		foreach (var (id, content) in docs)
 			if (!orchestrator.TryWrite(new ModelDocument { Id = id, Content = content }))
 				throw new InvalidOperationException($"the orchestrator refused document {id}");
@@ -111,7 +113,7 @@ public sealed class SyncDriver(ModelCluster cluster, SyncKind kind)
 			orchestrator.Strategy, completed,
 			context.PrimaryRollover?.RolledOver ?? false, context.SecondaryRollover?.RolledOver ?? false,
 			context.PrimaryWriteAlias, context.SecondaryWriteAlias,
-			requestsBefore, Cluster.Requests.Count, progress);
+			requestsBefore, requestsAtFirstWrite, Cluster.Requests.Count, progress);
 	}
 
 	/// <summary>The documents a read alias answers with, as id to content.</summary>

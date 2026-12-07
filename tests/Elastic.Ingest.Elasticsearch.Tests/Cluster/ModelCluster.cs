@@ -163,6 +163,18 @@ public sealed partial class ModelCluster
 		lock (_gate) return _indexTemplates.TryGetValue(name, out var t) ? t.MappingVersion : null;
 	}
 
+	/// <summary>The body a component template was last put with, or <c>null</c>.</summary>
+	public string? ComponentTemplateBody(string name)
+	{
+		lock (_gate) return _componentTemplates.TryGetValue(name, out var body) ? body.ToJsonString() : null;
+	}
+
+	/// <summary>The mapped fields of an index (field to type), or <c>null</c> when there is no such index.</summary>
+	public IReadOnlyDictionary<string, string>? PropertiesOf(string index)
+	{
+		lock (_gate) return _indices.TryGetValue(index, out var i) ? new Dictionary<string, string>(i.Properties) : null;
+	}
+
 	public bool HasComponentTemplate(string name)
 	{
 		lock (_gate) return _componentTemplates.ContainsKey(name);
