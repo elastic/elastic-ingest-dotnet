@@ -17,7 +17,7 @@ namespace Elastic.Channels;
 /// </summary>
 internal sealed class ExportGate
 {
-	private readonly object _lock = new();
+	private readonly LockObject _lock = new();
 	private readonly Func<int> _target;
 	private readonly List<TaskCompletionSource<bool>> _waiters = [];
 	private int _running;

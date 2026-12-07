@@ -20,7 +20,7 @@ namespace Elastic.Channels;
 /// </summary>
 public sealed class ExportConcurrencyLimiter
 {
-	private readonly object _gate = new();
+	private readonly LockObject _gate = new();
 	private readonly List<Registration> _registrations = [];
 	private readonly List<Waiter> _waiters = [];
 	private int _held;

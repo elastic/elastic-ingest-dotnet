@@ -61,7 +61,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	private Task? _inTask;
 	private Task? _outTask;
 	// serializes the start of the loops with Dispose, so a channel is never started while it is being disposed
-	private readonly object _startLock = new();
+	private readonly LockObject _startLock = new();
 	private readonly CountdownEvent? _signal;
 	private readonly ExportConcurrencyLimiter.Registration? _exportSlots;
 	private readonly AdaptiveController? _adaptive;
