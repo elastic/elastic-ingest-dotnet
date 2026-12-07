@@ -49,6 +49,8 @@ flowchart LR
 
 It differs from the plan's sketch in one respect: in flight is a bounded list reaped with `Task.WhenAny`, not a bounded `Channel<Batch>` with a worker per slot. The workers would add a queue and a second place the limit lives without bounding memory any better: batches alive are at most the limit plus the one being filled.
 
+The export of a batch is started off the thread that reads the source (`Task.Yield`): an export serializes its whole batch before it first waits, so started inline every batch would be serialized on the reader, one after the other. Measured before and after: a pulled channel went from about 0.4M to 1.0M documents per second at 4 requests in flight, and a sender from 0.58M to 1.7M.
+
 A batch's array belongs to the pump until the export lets go: the pump gives it back when the export ends, however it ends, unless the export `Detach`ed it (the channel's outbound buffer returns it itself) or released it earlier (the sender, once the request is serialized).
 
 ## Pull run

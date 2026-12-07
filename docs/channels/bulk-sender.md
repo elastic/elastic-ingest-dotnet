@@ -12,6 +12,10 @@ Channels are a *push* model: you write events, the channel owns the threads, bat
 | A finite list or `IAsyncEnumerable` you want stored | [`IngestAllAsync`](#ingestallasync): pulls, batches, sends and returns when everything settled |
 | A configured channel (strategies, bootstrap, callbacks) and a finite sequence | [`channel.IngestAllAsync`](#pulling-through-a-channel) |
 
+A bounded source does not need the push machinery. A pull run reads the source itself (so it never outruns the exporters), starts no loops or flush timer of its own, takes a token and returns a result. Both pull calls share one loop, a bounded number of batches in flight, and the channel's shared export gate, see [the exporter](../architecture/exporter.md).
+
+Measured over local HTTP (`benchmarks/Elastic.Ingest.Elasticsearch.HttpBenchmarks -- --pull`, 200,000 documents of 1,000 per request, one machine with 18 cores, a server that answers at once, so this is the client's own cost): pushing through a channel, pulling through the same channel and pulling through a `BulkSender` all delivered every document and ran at about 1.0M, 1.0M and 1.7M documents per second at 4 requests in flight (the sender to 4.7M at 16). With a server that takes 50 ms per request all three are limited by it alike (about 70,000 per second at 4 in flight, 260,000 at 16). The pull arms keep no threads of their own after the run, the push arm keeps its two loops. Treat the numbers as a comparison of the three on one machine, not as a promise.
+
 None of these require `Elastic.Mapping`, an `[Index<T>]` attribute or a bootstrap step. All of them work with a plain `ITransport` and a `JsonTypeInfo<T>`, so they are AOT and trim safe when you use a source generated serializer context.
 
 ## BulkSender

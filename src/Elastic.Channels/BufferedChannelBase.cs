@@ -881,6 +881,9 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				// the export gives these items back when it ends, so they are counted pending first: without it the count of a channel that
 				// was pulled from goes negative and a pushed event can never bring it back to zero, the drain would not settle
 				_channel.HoldPending(batch.Count);
+				// off the thread that reads the source: an export serializes its whole batch before it first waits, so started inline it
+				// would serialize every batch on the reader, one after the other (the push loop does the same, see ExportBufferOnThreadPoolAsync)
+				await Task.Yield();
 				return await _channel.ExportBufferAsync(buffer.GetArraySegment(), buffer, _exportToken).ConfigureAwait(false);
 			}
 			finally

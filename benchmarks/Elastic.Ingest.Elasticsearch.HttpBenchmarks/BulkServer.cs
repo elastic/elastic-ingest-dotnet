@@ -17,7 +17,7 @@ namespace Elastic.Ingest.Elasticsearch.HttpBenchmarks;
 /// </summary>
 internal static class BulkServer
 {
-	public static async Task RunAsync(int port, string scenario, int delayMs)
+	public static async Task RunAsync(int port, string scenario, int delayMs, bool fullItems = false)
 	{
 		var builder = WebApplication.CreateSlimBuilder();
 		builder.Logging.ClearProviders();
@@ -70,7 +70,8 @@ internal static class BulkServer
 			}
 
 			_ = Interlocked.Add(ref operations, docs);
-			if (scenario != "partial")
+			// what a client that reads every item (BulkSender) needs: Elasticsearch answers with a status per item, the channel does not need it
+			if (scenario != "partial" && !fullItems)
 				return Results.Text("{\"errors\":false}", "application/json");
 
 			// 2% of the items are rejected with 429, the channel retries them
@@ -79,7 +80,7 @@ internal static class BulkServer
 			{
 				double r;
 				lock (gate) r = random.NextDouble();
-				var status = r < 0.02 ? 429 : 201;
+				var status = scenario == "partial" && r < 0.02 ? 429 : 201;
 				if (status == 429) _ = Interlocked.Increment(ref failedItems);
 				if (i > 0) _ = sb.Append(',');
 				_ = sb.Append("{\"index\":{\"status\":").Append(status).Append('}');

@@ -195,4 +195,21 @@ public class IngestAllSenderTests
 			if (x.concurrency == 1) sent.Should().Equal(docs.Select(d => d.Id), "a single request in flight keeps order");
 		}, iter: 150);
 	}
+	[Test]
+	public async Task BatchesAreSerializedInParallelNotOneAfterTheOtherOnTheReader()
+	{
+		// serializing a batch is synchronous and calls the action of every item: one that blocks stands for a big batch. Started on the
+		// thread that reads the source, eight batches take eight times as long, on the thread pool four at a time they take two rounds.
+		var t = ScriptedTransport.AlwaysSucceeds();
+		var clock = System.Diagnostics.Stopwatch.StartNew();
+		var result = await BulkSender.IngestAllAsync(t.Transport, BulkTestContext.Default.Doc, Docs(80), "p", d =>
+		{
+			if (d.N % 10 == 0)
+				Thread.Sleep(150);
+			return BulkAction.Index(d.Id);
+		}, Fast(10, 4));
+
+		result.Read.Should().Be(80);
+		clock.Elapsed.Should().BeLessThan(TimeSpan.FromMilliseconds(900), "eight blocking batches ran four at a time");
+	}
 }

@@ -23,13 +23,14 @@ using Performance.Common;
 //   --compression LIST  off,on
 //   --readonly LIST     false,true (UseReadOnlyMemory)
 //   --body              instead of the channel: the same batches as PostData.ReadOnlyMemory and as PostData.PipeWriter (uses --concurrency, --batch, --compression; --arm memory|pipe runs one, to measure its memory in a process of its own)
+//   --pull [ARM]       instead of the channel as above: a bounded array loaded pushed (push), pulled through the channel (channelpull) or a BulkSender (senderpull); all by default (uses --concurrency, --batch, --server-delay)
 //
 // The server runs in a child process, so the CPU the client uses is its own.
 
 if (args.Contains("--server"))
 {
 	var port = int.Parse(Arg("--port", "19200"));
-	await BulkServer.RunAsync(port, Arg("--scenario", "healthy"), int.Parse(Arg("--server-delay", "0")));
+	await BulkServer.RunAsync(port, Arg("--scenario", "healthy"), int.Parse(Arg("--server-delay", "0")), args.Contains("--items"));
 	return;
 }
 
@@ -53,7 +54,7 @@ var readOnly = List("--readonly", "false,true").Select(bool.Parse).ToArray();
 using var http = new HttpClient();
 var serverPort = 19200 + Environment.ProcessId % 500;
 var dll = typeof(BulkServer).Assembly.Location;
-var server = Process.Start(new ProcessStartInfo("dotnet", $"\"{dll}\" --server --port {serverPort} --scenario {scenario} --server-delay {delay}")
+var server = Process.Start(new ProcessStartInfo("dotnet", $"\"{dll}\" --server --port {serverPort} --scenario {scenario} --server-delay {delay}{(args.Contains("--pull") ? " --items" : "")}")
 {
 	RedirectStandardOutput = true,
 	UseShellExecute = false
@@ -65,6 +66,12 @@ try
 	var data = StockData.CreateSampleData(events);
 	Console.WriteLine($"{events:N0} documents, scenario {scenario}, {Environment.ProcessorCount} cores, server on port {serverPort}");
 	Console.WriteLine();
+	if (args.Contains("--pull"))
+	{
+		var pi = Array.IndexOf(args, "--pull");
+		await PullBenchmark.RunAsync(data, serverPort, http, batches, concurrencies, pi + 1 < args.Length && !args[pi + 1].StartsWith("--", StringComparison.Ordinal) ? args[pi + 1] : "all");
+		return;
+	}
 	if (args.Contains("--body"))
 	{
 		await BodyBenchmark.RunAsync(data, serverPort, http, batches, concurrencies, compressions, Arg("--arm", "both"));
