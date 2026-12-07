@@ -42,11 +42,20 @@ public class ChannelTimeTests
 
 	private static async Task WriteAndWaitForTheTimer(ScriptedChannel channel, RecordingTimeProvider time, int count, int from = 0)
 	{
-		var armsBefore = time.Arms;
+		// One item at a time. The loop reads what is there, adds it to the buffer, and only then arms the timer for the rest of the buffer's
+		// lifetime, a moment later. With several items written at once the buffer can hold all of them while the arm that was counted is the
+		// one for an earlier pass: a spec that moves the clock then lands between the loop working out the rest of the lifetime and arming
+		// the timer for it, and the timer is armed for a lifetime that is already partly gone. Each item is its own pass of the loop,
+		// and the next is written when that pass has armed the timer.
+		var written = 0;
 		for (var i = from; i < from + count; i++)
+		{
+			var armsBefore = time.Arms;
 			channel.TryWrite(new Item(i)).Should().BeTrue();
-		// the loop has read the items and armed the timer for the rest of the buffer's lifetime
-		await UntilAsync(() => channel.InboundBuffer.Count == count && time.Arms > armsBefore, "the items are in the buffer and the timer is armed").ConfigureAwait(false);
+			written++;
+			var expected = written;
+			await UntilAsync(() => channel.InboundBuffer.Count == expected && time.Arms > armsBefore, "the item is in the buffer and the timer is armed for it").ConfigureAwait(false);
+		}
 	}
 
 	[Test]

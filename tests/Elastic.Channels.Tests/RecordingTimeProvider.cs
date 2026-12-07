@@ -42,8 +42,9 @@ public sealed class RecordingTimeProvider : FakeTimeProvider
 	public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
 	{
 		Interlocked.Increment(ref _created);
-		if (dueTime != Timeout.InfiniteTimeSpan) Interlocked.Increment(ref _arms);
 		var timer = new RecordingTimer(this, base.CreateTimer(callback, state, dueTime, period), callback, state);
+		// counted once the timer is set: a spec that moves the clock when it sees the arm must find the timer armed
+		if (dueTime != Timeout.InfiniteTimeSpan) Interlocked.Increment(ref _arms);
 		_timers.Add(timer);
 		return timer;
 	}
@@ -61,8 +62,10 @@ public sealed class RecordingTimeProvider : FakeTimeProvider
 
 		public bool Change(TimeSpan dueTime, TimeSpan period)
 		{
+			// counted once the timer is set: a spec that moves the clock when it sees the arm must find the timer armed
+			var changed = inner.Change(dueTime, period);
 			if (dueTime != Timeout.InfiniteTimeSpan) Interlocked.Increment(ref owner._arms);
-			return inner.Change(dueTime, period);
+			return changed;
 		}
 
 		public void Fire()
