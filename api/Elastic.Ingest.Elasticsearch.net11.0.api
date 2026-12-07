@@ -391,6 +391,7 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     string? Routing { get; init; }
     TimeSpan? ServerTimeout { get; init; }
     string? Target { get; init; }
+    TimeProvider? TimeProvider { get; init; }
     required ITransport Transport { get; init; }
     string? WaitForActiveShards { get; init; }
 

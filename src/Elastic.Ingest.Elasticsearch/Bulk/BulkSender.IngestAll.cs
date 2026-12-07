@@ -118,7 +118,7 @@ public sealed partial class BulkSender<TItem, TBody>
 				sender._itemPool,
 				options?.BatchSize ?? 1_000,
 				() => concurrency,
-				TimeProvider.System,
+				sender._time,
 				maxBatchAge: null,
 				SendAsync,
 				Settled,
