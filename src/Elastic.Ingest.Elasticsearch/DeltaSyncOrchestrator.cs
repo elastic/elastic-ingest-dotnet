@@ -39,7 +39,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 	private readonly ITransport _transport;
 	private readonly ElasticsearchTypeContext _primaryTypeContext;
 	private readonly ElasticsearchTypeContext _secondaryTypeContext;
-	private readonly DateTimeOffset _batchTimestamp = DateTimeOffset.UtcNow;
+	private DateTimeOffset _batchTimestamp = DateTimeOffset.UtcNow;
 	private readonly List<Func<ITransport, CancellationToken, Task>> _preBootstrapTasks = new();
 	private readonly Action<TEvent, DateTimeOffset>? _setBatchIndexDate;
 	private readonly Action<TEvent, DateTimeOffset>? _setLastUpdated;
@@ -158,6 +158,12 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 
 	/// <summary>The batch timestamp assigned when the orchestrator was created.</summary>
 	public DateTimeOffset BatchTimestamp => _batchTimestamp;
+
+	/// <summary>
+	/// Replaces the batch timestamp, which is the time the orchestrator was created by default. The index of a run is named after it to the
+	/// second, so tests that run several syncs in a second need to give each its own.
+	/// </summary>
+	internal DateTimeOffset FixedBatchTimestamp { init => _batchTimestamp = value; }
 
 	/// <inheritdoc />
 	public IChannelDiagnosticsListener? DiagnosticsListener => null;
