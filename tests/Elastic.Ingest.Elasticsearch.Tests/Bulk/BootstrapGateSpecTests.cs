@@ -75,6 +75,10 @@ public class BootstrapGateSpecTests
 	}
 
 	[Test]
+	public void TheDocumentedDiagramIsTheSpec() =>
+		SpecDoc.Verify("docs/architecture/state-machines.md", "bootstrap-gate", Model().Mermaid(200));
+
+	[Test]
 	public void TheRequirementsHoldOnEveryReachableState()
 	{
 		var report = Model().Exhaustive(Console.WriteLine);

@@ -106,6 +106,10 @@ public class OrchestratorLifecycleSpecTests
 	}
 
 	[Test]
+	public void TheDocumentedDiagramIsTheSpec() =>
+		SpecDoc.Verify("docs/architecture/state-machines.md", "orchestrator-lifecycle", Model().Mermaid(200));
+
+	[Test]
 	public void TheRequirementsHoldOnEveryReachableState()
 	{
 		var report = Model().Exhaustive(Console.WriteLine);

@@ -86,6 +86,10 @@ public class PlanMachineSpecTests
 	}
 
 	[Test]
+	public void TheDocumentedDiagramIsTheSpec() =>
+		SpecDoc.Verify("docs/architecture/state-machines.md", "step-plan", Model().Mermaid(200));
+
+	[Test]
 	public void TheRequirementsHoldOnEveryReachableState()
 	{
 		var report = Model().Exhaustive(Console.WriteLine);
