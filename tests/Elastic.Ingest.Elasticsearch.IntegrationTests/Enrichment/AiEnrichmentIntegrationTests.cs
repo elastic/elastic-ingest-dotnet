@@ -438,9 +438,13 @@ public class AiEnrichmentIntegrationTests(IngestionCluster cluster) : Integratio
 		await RefreshAsync(Provider.LookupIndexName);
 		await ExecuteEnrichPolicyAsync();
 
-		// Simulate a "rollover" — delete and recreate the secondary
+		// Simulate a "rollover" — delete and recreate the secondary. The lookup index shares the prefix and must survive.
 		var secondaryAlias = TestMappingContext.AiDocumentationPageAiSecondary.Context.ResolveWriteAlias();
-		await CleanupPrefixAsync(SecondaryWrite);
+		var resolve = await Transport.RequestAsync<StringResponse>(
+			HttpMethod.GET, $"/_resolve/index/{SecondaryWrite}-*,-{Provider.LookupIndexName}");
+		using (var resolved = System.Text.Json.JsonDocument.Parse(resolve.Body))
+			foreach (var index in resolved.RootElement.GetProperty("indices").EnumerateArray())
+				await Transport.RequestAsync<StringResponse>(HttpMethod.DELETE, $"/{index.GetProperty("name").GetString()}");
 
 		// Re-bootstrap secondary (create index + template)
 		using var orch = new IncrementalSyncOrchestrator<AiDocumentationPage>(
@@ -546,9 +550,10 @@ public class AiEnrichmentIntegrationTests(IngestionCluster cluster) : Integratio
 	private async Task RefreshAsync(string index) =>
 		await Transport.RequestAsync<StringResponse>(HttpMethod.POST, $"/{index}/_refresh");
 
+	/// <summary> The orchestrator versions the policy with the hash of the enriched fields, the pipeline refers to that name </summary>
 	private async Task ExecuteEnrichPolicyAsync() =>
 		await Transport.RequestAsync<StringResponse>(
-			HttpMethod.POST, $"_enrich/policy/{Provider.EnrichPolicyName}/_execute",
+			HttpMethod.POST, $"_enrich/policy/{Provider.EnrichPolicyName}-{Provider.FieldsHash}/_execute",
 			PostData.Empty);
 
 	private async Task<long> GetDocCount(string index)

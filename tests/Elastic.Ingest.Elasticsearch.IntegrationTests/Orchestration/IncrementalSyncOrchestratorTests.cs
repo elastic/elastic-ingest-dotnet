@@ -99,10 +99,7 @@ public class IncrementalSyncOrchestratorTests(IngestionCluster cluster)
 		completed1.Should().BeTrue("first sync should complete successfully");
 
 		await AssertDocCount(PrimaryAlias, 10);
-		await AssertDocCount(SecondaryWrite, 10);
-
-		await AssertDocCount(PrimaryWrite, 10);
-		await AssertDocCount(PrimaryWrite, 10);
+		await AssertDocCount(SecondaryAlias, 10);
 
 		// ── Run 2: secondary exists → Reindex ───────────────────────────
 		using var orch2 = new IncrementalSyncOrchestrator<HashableArticle>(
@@ -115,12 +112,13 @@ public class IncrementalSyncOrchestratorTests(IngestionCluster cluster)
 
 		for (var i = 0; i < 7; i++)
 		{
-			var title = i < 5 ? $"Original title {i}" : $"Modified title {i}";
+			// a document that changed has a new content hash: with the same hash it is a NOOP, however its title reads
+			var changed = i >= 5;
 			orch2.TryWrite(new HashableArticle
 			{
 				Id = $"doc-{i}",
-				Title = title,
-				Hash = $"hash-{i}",
+				Title = changed ? $"Modified title {i}" : $"Original title {i}",
+				Hash = changed ? $"hash-{i}-modified" : $"hash-{i}",
 			});
 		}
 

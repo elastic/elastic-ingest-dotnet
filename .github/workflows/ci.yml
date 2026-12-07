@@ -132,9 +132,9 @@ jobs:
   # The Elasticsearch integration tests start a real Elasticsearch (Elastic.Elasticsearch.Ephemeral) and run the channels,
   # strategies and orchestrators against it over HTTP.
   #
-  # Reports and does not block, for now: 11 of its 141 tests fail the same way on Elastic.Transport 0.17.3 and 2.0 (the
-  # security cluster does not start within two minutes on the runner, creating an inference endpoint answers 403 without the
-  # licence, and some template and enrichment assertions do not hold). Take continue-on-error away when they pass.
+  # Reports and does not block, for now: the tests were fixed against a local Elasticsearch, but not yet seen green on the
+  # runner, where the security cluster did not start within two minutes and the inference endpoint needs a trial licence.
+  # Take continue-on-error away once a run passes.
   integration:
     if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
     permissions:
