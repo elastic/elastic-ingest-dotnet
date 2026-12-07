@@ -145,11 +145,12 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 	{
 		set
 		{
+			// The caller's context goes first: the reflection resolver answers for every type, so anything before it is never asked.
 			_serializerContext = JsonTypeInfoResolver.Combine(
-				new DefaultJsonTypeInfoResolver(),
+				value,
 				IngestSerializationContext.Default,
 				ElasticsearchTransportSerializerContext.Default,
-				value
+				new DefaultJsonTypeInfoResolver()
 			);
 			_serializerOptions = new JsonSerializerOptions(IngestChannelStatics.SerializerOptions)
 			{
@@ -166,10 +167,10 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 		set
 		{
 			_serializerContext = JsonTypeInfoResolver.Combine([
-				new DefaultJsonTypeInfoResolver(),
+				.. value,
 				IngestSerializationContext.Default,
 				ElasticsearchTransportSerializerContext.Default,
-				.. value
+				new DefaultJsonTypeInfoResolver()
 			]);
 			_serializerOptions = new JsonSerializerOptions(IngestChannelStatics.SerializerOptions)
 			{
