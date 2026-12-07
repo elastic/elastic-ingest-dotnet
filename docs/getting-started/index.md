@@ -84,7 +84,7 @@ From `[Index<Product>]` and the document attributes, the channel auto-resolved:
 | Behavior | Resolved to | Why |
 |----------|------------|-----|
 | Entity target | `EntityTarget.Index` | `[Index<T>]` attribute used |
-| Ingest | `TypeContextIndexIngestStrategy` | `[Id]` present: uses `index` operations (upserts) |
+| Ingest | index `IngestTarget` | `[Id]` present: uses `index` operations (upserts) |
 | Bootstrap | `ComponentTemplateStep` + `IndexTemplateStep` | Index target needs component and index templates |
 | Provisioning | `AlwaysCreateProvisioning` | No `[ContentHash]` on the document |
 | Alias | `NoAliasStrategy` | No `WriteAlias`/`ReadAlias` configured |

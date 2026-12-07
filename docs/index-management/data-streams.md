@@ -52,7 +52,7 @@ await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 
 Data streams use `create` operations (append-only). Documents cannot be updated or deleted through the bulk API -- they can only be appended.
 
-The `DataStreamIngestStrategy` is automatically selected for `EntityTarget.DataStream`.
+The data stream `IngestTarget` is automatically selected for `EntityTarget.DataStream`.
 
 ## Lifecycle
 

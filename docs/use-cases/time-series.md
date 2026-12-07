@@ -68,7 +68,7 @@ await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 ```
 
 The `IngestStrategies.DataStream` factory creates a strategy that:
-- Uses `DataStreamIngestStrategy`: `create` operations (append-only)
+- Uses the data stream `IngestTarget`: `create` operations (append-only)
 - Bootstraps with `ComponentTemplateStep` + `DataStreamLifecycleStep` + `DataStreamTemplateStep`
 - Sets 30-day data stream lifecycle retention
 

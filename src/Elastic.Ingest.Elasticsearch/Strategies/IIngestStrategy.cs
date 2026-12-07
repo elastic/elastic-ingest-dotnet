@@ -16,8 +16,8 @@ public interface IIngestStrategy<TEvent> where TEvent : class
 	/// <summary> Bootstrap strategy controlling index/component template creation. </summary>
 	IBootstrapStrategy Bootstrap { get; }
 
-	/// <summary> Per-document ingest strategy controlling bulk operation headers, URL, and refresh targets. </summary>
-	IDocumentIngestStrategy<TEvent> DocumentIngest { get; }
+	/// <summary> Where documents go: the bulk operation header, the bulk URL and the names to refresh. </summary>
+	IngestTarget<TEvent> Target { get; }
 
 	/// <summary> Provisioning strategy controlling whether to create new or reuse existing indices. </summary>
 	IIndexProvisioningStrategy Provisioning { get; }

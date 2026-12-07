@@ -72,7 +72,7 @@ BootstrapStrategies.None()
 | Strategy | Interface | Purpose |
 |----------|-----------|---------|
 | [Bootstrap](bootstrap.md) | `IBootstrapStrategy` | Creates templates, indices, and infrastructure |
-| [Ingest](ingest.md) | `IDocumentIngestStrategy<T>` | Controls per-document bulk operation headers |
+| [Ingest](ingest.md) | `IngestTarget<T>` | Where documents go: bulk URL, operation header, refresh targets |
 | [Provisioning](provisioning.md) | `IIndexProvisioningStrategy` | Decides whether to create or reuse indices |
 | [Alias](alias.md) | `IAliasStrategy` | Manages aliases after indexing |
 | [Rollover](rollover.md) | `IRolloverStrategy` | Triggers manual index/data stream rollover |
@@ -83,9 +83,9 @@ When using `IngestChannel<T>` with an `ElasticsearchTypeContext`, strategies are
 
 | Entity target | Ingest | Bootstrap | Provisioning | Alias |
 |---------------|--------|-----------|-------------|-------|
-| DataStream | `DataStreamIngestStrategy` | Component + DataStream templates | Always create | No alias |
-| Index | `TypeContextIndexIngestStrategy` | Component + Index templates | Hash-based reuse (if available) | Latest + search (if configured) |
-| WiredStream | `WiredStreamIngestStrategy` | No-op | Always create | No alias |
+| DataStream | data stream `IngestTarget` | Component + DataStream templates | Always create | No alias |
+| Index | index `IngestTarget` | Component + Index templates | Hash-based reuse (if available) | Latest + search (if configured) |
+| WiredStream | wired stream `IngestTarget` | No-op | Always create | No alias |
 
 ## Custom strategies
 

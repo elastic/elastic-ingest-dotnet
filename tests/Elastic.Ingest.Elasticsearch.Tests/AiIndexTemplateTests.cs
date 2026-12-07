@@ -151,7 +151,7 @@ public class AiIndexTemplateTests
 		var real = IngestStrategies.ForContext<TestDocument>(typeContext);
 		var recording = new RecordingBootstrap();
 		var strategy = new IngestStrategy<TestDocument>(
-			real.TemplateName, real.TemplateWildcard, recording, real.DocumentIngest, real.Provisioning, real.AliasStrategy);
+			real.TemplateName, real.TemplateWildcard, recording, real.Target, real.Provisioning, real.AliasStrategy);
 		var options = new IngestChannelOptions<TestDocument>(TestSetup.SharedTransport, strategy, typeContext);
 
 		using var channel = new IngestChannel<TestDocument>(options);

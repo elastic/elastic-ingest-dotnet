@@ -161,7 +161,7 @@ Because the index declarations include `WriteAlias`, `ReadAlias`, `DatePattern`,
 
 | Behavior | Strategy |
 |----------|----------|
-| Ingest | `TypeContextIndexIngestStrategy` -- uses `[Id]` for upserts |
+| Ingest | index `IngestTarget` -- uses `[Id]` for upserts |
 | Bootstrap | `DefaultBootstrapStrategy` with component + index templates |
 | Provisioning | `HashBasedReuseProvisioning` -- reuses index if content hash matches |
 | Alias | `LatestAndSearchAliasStrategy` -- manages write and search aliases |

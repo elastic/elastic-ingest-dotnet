@@ -23,9 +23,9 @@ Auto-resolution rules:
 
 | Entity target | Ingest | Bootstrap | Provisioning | Alias |
 |---|---|---|---|---|
-| `DataStream` | `DataStreamIngestStrategy` | Component + data stream templates | Always create | No alias |
-| `Index` | `TypeContextIndexIngestStrategy` | Component + index templates | Hash-based reuse (if `[ContentHash]` present) | Latest + search (if aliases configured) |
-| `WiredStream` | `WiredStreamIngestStrategy` | No-op | Always create | No alias |
+| `DataStream` | data stream `IngestTarget` | Component + data stream templates | Always create | No alias |
+| `Index` | index `IngestTarget` | Component + index templates | Hash-based reuse (if `[ContentHash]` present) | Latest + search (if aliases configured) |
+| `WiredStream` | wired stream `IngestTarget` | No-op | Always create | No alias |
 
 ## Manual configuration
 
@@ -131,7 +131,7 @@ To use manual rollover, compose a strategy that includes `ManualRolloverStrategy
 var strategy = new IngestStrategy<LogEntry>(
     LoggingContext.LogEntry.Context,
     BootstrapStrategies.DataStream(),
-    new DataStreamIngestStrategy<LogEntry>("logs-myapp-production", "/_bulk"),
+    IngestTarget.ForDataStream<LogEntry>("logs-myapp-production", "_bulk"),
     new AlwaysCreateProvisioning(),
     new NoAliasStrategy(),
     new ManualRolloverStrategy()

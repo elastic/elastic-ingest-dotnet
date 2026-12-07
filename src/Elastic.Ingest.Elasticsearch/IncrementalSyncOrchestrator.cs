@@ -241,19 +241,13 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 
 		var primaryOpts = new IngestChannelOptions<TEvent>(_transport, _primaryTypeContext, _batchTimestamp, indexNameOverride: reusePrimary)
 		{
-			PatchExistingIndexOnlyWithHash = reusePrimary != null ? reusePrimaryHash : null
+			PatchExistingIndexOnlyWithHash = reusePrimary != null ? reusePrimaryHash : null,
+			HashUpdate = _primaryTypeContext.GetContentHash != null
+				? (fieldName, combinedHash) => CreateHashMatchUpdate(fieldName, combinedHash, BatchIndexDateField, _batchTimestamp, ForceReindex)
+				: null
 		};
 		ConfigurePrimary?.Invoke(primaryOpts);
 		_primaryChannel = new IngestChannel<TEvent>(primaryOpts);
-
-		if (
-			_primaryTypeContext.GetContentHash != null &&
-			_primaryChannel.Options.Strategy.DocumentIngest is TypeContextIndexIngestStrategy<TEvent> primaryStrategy
-		)
-		{
-			primaryStrategy.HashInfoFactory =
-				(_, fieldName, combinedHash) => CreateHashMatchUpdate(fieldName, combinedHash, BatchIndexDateField, _batchTimestamp, ForceReindex);
-		}
 
 		var primaryMeta = await _primaryChannel.GetIndexTemplateMetaAsync(ctx).ConfigureAwait(false);
 		var primaryServerHash = primaryMeta.Hash ?? string.Empty;

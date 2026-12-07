@@ -30,7 +30,7 @@ Calls `POST {target}/_rollover` with optional conditions. To use it, compose a f
 var strategy = new IngestStrategy<LogEntry>(
     LoggingContext.LogEntry.Context,
     BootstrapStrategies.DataStream(),
-    new DataStreamIngestStrategy<LogEntry>("logs-myapp-production", "/_bulk"),
+    IngestTarget.ForDataStream<LogEntry>("logs-myapp-production", "_bulk"),
     new AlwaysCreateProvisioning(),
     new NoAliasStrategy(),
     new ManualRolloverStrategy()

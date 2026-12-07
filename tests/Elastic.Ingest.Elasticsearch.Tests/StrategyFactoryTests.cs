@@ -98,7 +98,7 @@ public class StrategyFactoryTests
 		var tc = CreateIndexContext();
 		var strategy = IngestStrategies.ForContext<TestDocument>(tc);
 
-		strategy.DocumentIngest.Should().BeOfType<TypeContextIndexIngestStrategy<TestDocument>>();
+		strategy.Target.BulkUrl.Should().Contain("_bulk");
 		strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>();
 		strategy.Provisioning.Should().BeOfType<AlwaysCreateProvisioning>();
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
@@ -110,7 +110,8 @@ public class StrategyFactoryTests
 		var tc = CreateDataStreamContext();
 		var strategy = IngestStrategies.ForContext<TestDocument>(tc);
 
-		strategy.DocumentIngest.Should().BeOfType<DataStreamIngestStrategy<TestDocument>>();
+		strategy.Target.RefreshTargets.Should().Be(tc.ResolveDataStreamName());
+		strategy.Target.BulkUrl.Should().StartWith($"{tc.ResolveDataStreamName()}/_bulk");
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
 	}
 
@@ -120,7 +121,7 @@ public class StrategyFactoryTests
 		var tc = CreateWiredStreamContext();
 		var strategy = IngestStrategies.ForContext<TestDocument>(tc);
 
-		strategy.DocumentIngest.Should().BeOfType<WiredStreamIngestStrategy<TestDocument>>();
+		strategy.Target.BulkUrl.Should().StartWith("logs/_bulk");
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
 		strategy.Provisioning.Should().BeOfType<AlwaysCreateProvisioning>();
 	}
@@ -228,9 +229,8 @@ public class StrategyFactoryTests
 		var tc = CreateWiredStreamContext(endpoint);
 		var strategy = IngestStrategies.WiredStream<TestDocument>(tc);
 
-		var ingest = strategy.DocumentIngest.Should().BeOfType<WiredStreamIngestStrategy<TestDocument>>().Subject;
-		ingest.RefreshTargets.Should().Be(prefix);
-		ingest.GetBulkUrl("ignored").Should().StartWith($"{prefix}/_bulk");
+		strategy.Target.RefreshTargets.Should().Be(prefix);
+		strategy.Target.BulkUrl.Should().StartWith($"{prefix}/_bulk");
 	}
 
 	[Test]

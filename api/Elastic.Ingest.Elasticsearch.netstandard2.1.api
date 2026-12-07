@@ -210,6 +210,7 @@ namespace Elastic.Ingest.Elasticsearch
   class IngestChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent> where TEvent : class
     IngestChannelOptions(ITransport transport, IIngestStrategy<TEvent> strategy, ElasticsearchTypeContext? typeContext = null)
     IngestChannelOptions(ITransport transport, ElasticsearchTypeContext typeContext, DateTimeOffset? batchTimestamp = default, string? indexNameOverride = null)
+    Func<string, string, HashedBulkUpdate>? HashUpdate { get; set; }
     IIngestStrategy<TEvent> Strategy { get; }
     ElasticsearchTypeContext? TypeContext { get; }
 
@@ -842,12 +843,6 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     static IBootstrapStrategy IndexWithIlm(string ilmPolicyName, string? hotMaxAge = null, string? deleteMinAge = null, bool patchExistingMappings = true)
     static IBootstrapStrategy None()
 
-  class DataStreamIngestStrategy<TDocument> : IDocumentIngestStrategy<TDocument>
-    DataStreamIngestStrategy(string dataStreamName, string baseBulkPathAndQuery)
-    string RefreshTargets { get; }
-    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
-    string GetBulkUrl(string baseBulkPathAndQuery)
-
   class DefaultBootstrapStrategy : IBootstrapStrategy
     DefaultBootstrapStrategy(params IBootstrapStep[] steps)
     DefaultBootstrapStrategy(IReadOnlyList<IBootstrapStep> steps)
@@ -876,11 +871,6 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     bool Bootstrap(BootstrapContext context)
     Task<bool> BootstrapAsync(BootstrapContext context, CancellationToken ctx = default)
 
-  interface IDocumentIngestStrategy<in TDocument>
-    string RefreshTargets { get; }
-    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
-    string GetBulkUrl(string baseBulkPathAndQuery)
-
   interface IIndexProvisioningStrategy
     ProvisioningDecision Decide(BootstrapContext context)
     Task<ProvisioningDecision> DecideAsync(BootstrapContext context, CancellationToken ctx = default)
@@ -891,11 +881,11 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     IAliasStrategy AliasStrategy { get; }
     IBootstrapStrategy Bootstrap { get; }
     string? DataStreamType { get; }
-    IDocumentIngestStrategy<TEvent> DocumentIngest { get; }
     Func<string>? GetMappingSettings { get; }
     Func<string>? GetMappingsJson { get; }
     IIndexProvisioningStrategy Provisioning { get; }
     IRolloverStrategy? Rollover { get; }
+    IngestTarget<TEvent> Target { get; }
     string TemplateName { get; }
     string TemplateWildcard { get; }
 
@@ -911,18 +901,29 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     static IIngestStrategy<TEvent> WiredStream<TEvent>(ElasticsearchTypeContext tc) where TEvent : class
 
   class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : class
-    IngestStrategy(ElasticsearchTypeContext typeContext, IBootstrapStrategy bootstrap, IDocumentIngestStrategy<TEvent> documentIngest, IIndexProvisioningStrategy provisioning, IAliasStrategy alias, IRolloverStrategy? rollover = null)
-    IngestStrategy(string templateName, string templateWildcard, IBootstrapStrategy bootstrap, IDocumentIngestStrategy<TEvent> documentIngest, IIndexProvisioningStrategy provisioning, IAliasStrategy alias, Func<string>? getMappingsJson = null, Func<string>? getMappingSettings = null, string? dataStreamType = null, IRolloverStrategy? rollover = null)
+    IngestStrategy(ElasticsearchTypeContext typeContext, IBootstrapStrategy bootstrap, IngestTarget<TEvent> target, IIndexProvisioningStrategy provisioning, IAliasStrategy alias, IRolloverStrategy? rollover = null)
+    IngestStrategy(string templateName, string templateWildcard, IBootstrapStrategy bootstrap, IngestTarget<TEvent> target, IIndexProvisioningStrategy provisioning, IAliasStrategy alias, Func<string>? getMappingsJson = null, Func<string>? getMappingSettings = null, string? dataStreamType = null, IRolloverStrategy? rollover = null)
     IAliasStrategy AliasStrategy { get; }
     IBootstrapStrategy Bootstrap { get; }
     string? DataStreamType { get; }
-    IDocumentIngestStrategy<TEvent> DocumentIngest { get; }
     Func<string>? GetMappingSettings { get; }
     Func<string>? GetMappingsJson { get; }
     IIndexProvisioningStrategy Provisioning { get; }
     IRolloverStrategy? Rollover { get; }
+    IngestTarget<TEvent> Target { get; }
     string TemplateName { get; }
     string TemplateWildcard { get; }
+
+  static class IngestTarget
+    static IngestTarget<TDocument> ForDataStream<TDocument>(string dataStreamName, string baseBulkPathAndQuery)
+    static IngestTarget<TDocument> ForIndex<TDocument>(ElasticsearchTypeContext typeContext, string indexFormat, string baseBulkPathAndQuery)
+    static IngestTarget<TDocument> ForWiredStream<TDocument>(string baseBulkPathAndQuery, WiredStreamIngestEndpoint endpoint = WiredStreamIngestEndpoint.Logs)
+    static IngestTarget<TDocument> ForWiredStream<TDocument>(string baseBulkPathAndQuery, string bulkPathPrefix)
+
+  sealed class IngestTarget<TDocument>
+    string BulkUrl { get; }
+    string RefreshTargets { get; }
+    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash, Func<string, string, HashedBulkUpdate>? hashUpdate = null)
 
   class LatestAndSearchAliasStrategy : IAliasStrategy
     LatestAndSearchAliasStrategy(string indexFormat)
@@ -981,21 +982,6 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     static Task<TemplateMetadata> FetchMetaAsync(ITransport transport, string templateName, CancellationToken ctx = default)
     static TemplateMetadata ReadMeta(string responseBody)
     static bool ShouldSkipBootstrap(TemplateMetadata remote, string localHash, string? localMappingVersion)
-
-  class TypeContextIndexIngestStrategy<TDocument> : IDocumentIngestStrategy<TDocument>
-    TypeContextIndexIngestStrategy(ElasticsearchTypeContext typeContext, string indexFormat, string baseBulkPathAndQuery)
-    Func<object, string, string, HashedBulkUpdate>? HashInfoFactory { get; set; }
-    string RefreshTargets { get; }
-    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
-    string GetBulkUrl(string baseBulkPathAndQuery)
-
-  class WiredStreamIngestStrategy<TDocument> : IDocumentIngestStrategy<TDocument>
-    WiredStreamIngestStrategy(string baseBulkPathAndQuery, WiredStreamIngestEndpoint endpoint)
-    WiredStreamIngestStrategy(string baseBulkPathAndQuery, string bulkPathPrefix)
-    WiredStreamIngestStrategy(string baseBulkPathAndQuery)
-    string RefreshTargets { get; }
-    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
-    string GetBulkUrl(string baseBulkPathAndQuery)
 
 namespace Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps
   class ComponentTemplateStep : IBootstrapStep

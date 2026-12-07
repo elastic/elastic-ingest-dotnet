@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information
 
 using System;
+using Elastic.Ingest.Elasticsearch.Indices;
 using Elastic.Ingest.Elasticsearch.Strategies;
 using Elastic.Mapping;
 using Elastic.Transport;
@@ -46,6 +47,12 @@ public class IngestChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent> whe
 		Strategy = strategy ?? throw new ArgumentNullException(nameof(strategy));
 		TypeContext = typeContext;
 	}
+
+	/// <summary>
+	/// What to write when the content hash of a document matches the stored one, given the hash field and the combined hash. The sync
+	/// orchestrators use it to touch the batch date of a document that did not change. Without it a match changes nothing.
+	/// </summary>
+	public Func<string, string, HashedBulkUpdate>? HashUpdate { get; set; }
 
 	/// <summary>
 	/// The composed strategy defining all channel behaviors.

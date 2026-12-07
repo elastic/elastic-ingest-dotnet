@@ -6,7 +6,7 @@ namespace Elastic.Mapping;
 
 /// <summary>
 /// Wired stream bulk ingest endpoint. Controls the URL prefix used by
-/// <c>WiredStreamIngestStrategy</c> (e.g. <c>logs/_bulk</c>, <c>logs.ecs/_bulk</c>).
+/// the wired stream <c>IngestTarget</c> (e.g. <c>logs/_bulk</c>, <c>logs.ecs/_bulk</c>).
 /// </summary>
 /// <remarks>
 /// See <see href="https://www.elastic.co/docs/solutions/observability/streams/wired-streams-field-naming">

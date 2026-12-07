@@ -85,7 +85,7 @@ await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 ```
 
 With this configuration, the channel auto-selects:
-- `TypeContextIndexIngestStrategy`: uses `[Id]` for upserts (`index` operations instead of `create`)
+- The index `IngestTarget`: uses `[Id]` for upserts (`index` operations instead of `create`)
 - `HashBasedReuseProvisioning`: reuses the existing index if the content hash matches (skips reindex when schema is unchanged)
 - `LatestAndSearchAliasStrategy`: swaps the `products` alias to the latest index after drain
 

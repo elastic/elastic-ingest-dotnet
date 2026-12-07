@@ -17,7 +17,7 @@ namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Strategies;
  * IngestStrategies.DataStream<>(), and IngestStrategies.Index<>() correctly compose:
  *
  *   IIngestStrategy<TEvent>
- *   ├── IDocumentIngestStrategy     (DataStreamIngestStrategy / TypeContextIndexIngestStrategy)
+ *   ├── IngestTarget                (data stream / index / wired stream)
  *   ├── IBootstrapStrategy          (DefaultBootstrapStrategy with step pipeline)
  *   │   ├── ComponentTemplateStep
  *   │   ├── DataStreamTemplateStep | IndexTemplateStep
@@ -40,7 +40,7 @@ public class CompositeStrategyTests
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
 		var strategy = IngestStrategies.ForContext<ServerMetricsEvent>(ctx);
 
-		strategy.DocumentIngest.Should().BeOfType<DataStreamIngestStrategy<ServerMetricsEvent>>();
+		strategy.Target.RefreshTargets.Should().Be(ctx.ResolveDataStreamName());
 		strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>();
 		strategy.Provisioning.Should().BeOfType<AlwaysCreateProvisioning>();
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
@@ -52,7 +52,7 @@ public class CompositeStrategyTests
 		var ctx = TestMappingContext.ProductCatalog.Context;
 		var strategy = IngestStrategies.ForContext<ProductCatalog>(ctx);
 
-		strategy.DocumentIngest.Should().BeOfType<TypeContextIndexIngestStrategy<ProductCatalog>>();
+		strategy.Target.BulkUrl.Should().Contain("_bulk");
 		strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>();
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
 		strategy.Provisioning.Should().BeOfType<HashBasedReuseProvisioning>(
@@ -65,7 +65,7 @@ public class CompositeStrategyTests
 		var ctx = TestMappingContext.ProductCatalogCatalog.Context;
 		var strategy = IngestStrategies.ForContext<ProductCatalog>(ctx);
 
-		strategy.DocumentIngest.Should().BeOfType<TypeContextIndexIngestStrategy<ProductCatalog>>();
+		strategy.Target.BulkUrl.Should().Contain("_bulk");
 		strategy.AliasStrategy.Should().BeOfType<LatestAndSearchAliasStrategy>(
 			"catalog variant has ReadAlias configured");
 		strategy.Provisioning.Should().BeOfType<HashBasedReuseProvisioning>();
@@ -77,7 +77,7 @@ public class CompositeStrategyTests
 		var ctx = TestMappingContext.HashableArticle.Context;
 		var strategy = IngestStrategies.ForContext<HashableArticle>(ctx);
 
-		strategy.DocumentIngest.Should().BeOfType<TypeContextIndexIngestStrategy<HashableArticle>>();
+		strategy.Target.BulkUrl.Should().Contain("_bulk");
 		strategy.Provisioning.Should().BeOfType<HashBasedReuseProvisioning>(
 			"HashableArticle has [ContentHash] which triggers hash-based reuse");
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
@@ -89,7 +89,7 @@ public class CompositeStrategyTests
 		var ctx = TestMappingContext.SemanticArticle.Context;
 		var strategy = IngestStrategies.ForContext<SemanticArticle>(ctx);
 
-		strategy.DocumentIngest.Should().BeOfType<TypeContextIndexIngestStrategy<SemanticArticle>>();
+		strategy.Target.BulkUrl.Should().Contain("_bulk");
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
 		strategy.Provisioning.Should().BeOfType<AlwaysCreateProvisioning>(
 			"SemanticArticle has no [ContentHash]");
