@@ -236,9 +236,12 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 		//    and the -latest alias exists, write to the existing concrete index
 		//    instead of creating a new date-stamped one.
 		_primaryWriteAlias = ResolvePrimaryWriteAlias();
-		var reusePrimary = await TryResolveReusableIndexAsync(_primaryTypeContext, _primaryWriteAlias, ctx).ConfigureAwait(false);
+		var (reusePrimary, reusePrimaryHash) = await TryResolveReusableIndexAsync(_primaryTypeContext, _primaryWriteAlias, ctx).ConfigureAwait(false);
 
-		var primaryOpts = new IngestChannelOptions<TEvent>(_transport, _primaryTypeContext, _batchTimestamp, indexNameOverride: reusePrimary);
+		var primaryOpts = new IngestChannelOptions<TEvent>(_transport, _primaryTypeContext, _batchTimestamp, indexNameOverride: reusePrimary)
+		{
+			PatchExistingIndexOnlyWithHash = reusePrimary != null ? reusePrimaryHash : null
+		};
 		ConfigurePrimary?.Invoke(primaryOpts);
 		_primaryChannel = new IngestChannel<TEvent>(primaryOpts);
 
@@ -284,9 +287,12 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 		{
 			GetContentHash = null
 		};
-		var reuseSecondary = await TryResolveReusableIndexAsync(_secondaryTypeContext, _secondaryWriteAlias, ctx).ConfigureAwait(false);
+		var (reuseSecondary, reuseSecondaryHash) = await TryResolveReusableIndexAsync(_secondaryTypeContext, _secondaryWriteAlias, ctx).ConfigureAwait(false);
 
-		var secondaryOpts = new IngestChannelOptions<TEvent>(_transport, secondaryTc, _batchTimestamp, indexNameOverride: reuseSecondary);
+		var secondaryOpts = new IngestChannelOptions<TEvent>(_transport, secondaryTc, _batchTimestamp, indexNameOverride: reuseSecondary)
+		{
+			PatchExistingIndexOnlyWithHash = reuseSecondary != null ? reuseSecondaryHash : null
+		};
 		ConfigureSecondary?.Invoke(secondaryOpts);
 		_secondaryChannel = new IngestChannel<TEvent>(secondaryOpts);
 
@@ -324,17 +330,9 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 		// 6. Resolve reindex target and cutoff for Reindex mode.
 		if (_strategy == IngestSyncStrategy.Reindex)
 		{
-			if (secondaryRolledOver)
-			{
-				// Hash changed: create a new backing index and reindex ALL data from primary.
-				_secondaryReindexTarget = _secondaryIndexName;
-				_reindexCutoff = DateTimeOffset.MinValue;
-			}
-			else
-			{
-				_secondaryReindexTarget = await ResolveExistingIndexAsync(_secondaryWriteAlias, ctx).ConfigureAwait(false);
-				_reindexCutoff = await QueryMaxBatchDateAsync(_secondaryWriteAlias!, ctx).ConfigureAwait(false);
-			}
+			// Reindex mode means the secondary exists and did not roll over (see above), so it is reindexed in place.
+			_secondaryReindexTarget = await ResolveExistingIndexAsync(_secondaryWriteAlias, ctx).ConfigureAwait(false);
+			_reindexCutoff = await QueryMaxBatchDateAsync(_secondaryWriteAlias!, ctx).ConfigureAwait(false);
 		}
 
 		_context = BuildContext(primaryRolloverInfo, secondaryRolloverInfo);
@@ -621,25 +619,35 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 		var response = await _transport.RequestAsync<StringResponse>(HttpMethod.GET, $"_cat/aliases/{alias}?h=index", null, rq, ctx).ConfigureAwait(false);
 		if (!Probe.Interpret(response.ApiCallDetails, $"_cat/aliases/{alias}"))
 			return null;
-		var index = response.Body?.Trim(Environment.NewLine.ToCharArray());
-		return string.IsNullOrEmpty(index) ? null : index;
+		var indices = (response.Body ?? string.Empty).Split(
+			[
+				'\r',
+				'\n'
+			],
+			StringSplitOptions.RemoveEmptyEntries
+		);
+		if (indices.Length > 1)
+			throw new InvalidOperationException(
+				$"The alias '{alias}' points at {indices.Length} indices ({string.Join(", ", indices)}); a run cannot tell which one it replaces. Remove the alias from all but one of them."
+			);
+		return indices.Length == 0 ? null : indices[0].Trim();
 	}
 
-	private async Task<string?> TryResolveReusableIndexAsync(ElasticsearchTypeContext tc, string writeAlias, CancellationToken ctx)
+	private async Task<(string? Index, string? Hash)> TryResolveReusableIndexAsync(ElasticsearchTypeContext tc, string writeAlias, CancellationToken ctx)
 	{
 		if (tc.IndexStrategy?.DatePattern == null)
-			return null;
+			return (null, null);
 
 		if (!await Probe.ExistsAsync(_transport, writeAlias, ctx).ConfigureAwait(false))
-			return null;
+			return (null, null);
 
 		var templateName = $"{tc.IndexStrategy.WriteTarget}-template";
 		var meta = await Strategies.TemplateMetadataHelper.FetchMetaOrThrowAsync(_transport, templateName, ctx).ConfigureAwait(false);
 
 		if (string.IsNullOrEmpty(meta.Hash))
-			return null;
+			return (null, null);
 
-		return await ResolveExistingIndexAsync(writeAlias, ctx).ConfigureAwait(false);
+		return (await ResolveExistingIndexAsync(writeAlias, ctx).ConfigureAwait(false), meta.Hash);
 	}
 
 	private async Task ReindexAsync(string label, string source, string dest, string query, CancellationToken ctx)

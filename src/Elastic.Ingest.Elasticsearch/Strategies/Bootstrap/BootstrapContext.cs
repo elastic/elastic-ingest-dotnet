@@ -44,6 +44,12 @@ public class BootstrapContext
 	/// </summary>
 	public IReadOnlyList<string> MappingConflicts { get; internal set; } = Array.Empty<string>();
 
+	/// <summary>
+	/// When set, <c>IndexMappingPatchStep</c> only patches the existing index if <see cref="ChannelHash"/> equals it. See
+	/// <see cref="IngestChannelOptions{TEvent}.PatchExistingIndexOnlyWithHash"/>.
+	/// </summary>
+	internal string? PatchExistingIndexOnlyWithHash { get; init; }
+
 	/// <summary> The template wildcard pattern for bootstrap. </summary>
 	public required string TemplateWildcard { get; init; }
 

@@ -225,6 +225,7 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 			DataStreamType = _strategy.DataStreamType,
 			IndexSettings = Options.TypeContext?.IndexSettings,
 			MappingVersion = Options.TypeContext?.MappingVersion,
-			AiIndex = Options.TypeContext?.AiIndex ?? false
+			AiIndex = Options.TypeContext?.AiIndex ?? false,
+			PatchExistingIndexOnlyWithHash = Options.PatchExistingIndexOnlyWithHash
 		};
 }

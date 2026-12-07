@@ -29,10 +29,13 @@ public class IndexMappingPatchStep : IBootstrapStep
 	/// <inheritdoc />
 	public string Name => "IndexMappingPatch";
 
+	// the index was only found behind the alias: if the templates of this run are not the ones it was made from, the run goes to a new index
+	private static bool LeaveTheIndexAlone(BootstrapContext context) => context.PatchExistingIndexOnlyWithHash is { } hash && hash != context.ChannelHash;
+
 	/// <inheritdoc />
 	public async Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
 	{
-		if (string.IsNullOrEmpty(context.IndexName) || context.GetMappingsJson is null)
+		if (string.IsNullOrEmpty(context.IndexName) || context.GetMappingsJson is null || LeaveTheIndexAlone(context))
 			return true;
 		var index = context.IndexName!;
 
@@ -57,7 +60,7 @@ public class IndexMappingPatchStep : IBootstrapStep
 	/// <inheritdoc />
 	public bool Execute(BootstrapContext context)
 	{
-		if (string.IsNullOrEmpty(context.IndexName) || context.GetMappingsJson is null)
+		if (string.IsNullOrEmpty(context.IndexName) || context.GetMappingsJson is null || LeaveTheIndexAlone(context))
 			return true;
 		var index = context.IndexName!;
 
