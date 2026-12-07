@@ -51,9 +51,9 @@ namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Semantic;
  *   │ 5. Verify semantic_content analyzer in index settings       │
  *   └─────────────────────────────────────────────────────────────┘
  */
-[ClassDataSource<IngestionCluster>(Shared = SharedType.Keyed, Key = nameof(IngestionCluster))]
-public class SemanticIngestionTests(IngestionCluster cluster)
-	: IntegrationTestBase(cluster)
+[ClassDataSource<TrialCluster>(Shared = SharedType.Keyed, Key = nameof(TrialCluster))]
+public class SemanticIngestionTests(TrialCluster cluster)
+	: IntegrationTestBase<TrialCluster>(cluster)
 {
 	[Before(Test)]
 	public async Task Setup() => await CleanupPrefixAsync("semantic-data");

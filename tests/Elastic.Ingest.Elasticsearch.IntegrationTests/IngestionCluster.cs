@@ -40,3 +40,9 @@ public class SecurityCluster() : IngestionCluster(new ElasticsearchConfiguration
 {
 	TrialMode = XPackTrialMode.Trial
 });
+
+/// <summary> A cluster on a trial licence, for the features a basic licence refuses, such as the inference endpoints </summary>
+public class TrialCluster() : IngestionCluster(new ElasticsearchConfiguration(Version)
+{
+	TrialMode = XPackTrialMode.Trial
+});
