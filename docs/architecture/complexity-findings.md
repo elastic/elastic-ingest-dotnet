@@ -71,7 +71,7 @@ With the same server, 36 slots (the old default on this 18 core machine) against
 
 ## Decisions for the owners
 
-1. **`Elastic.Transport` 2.0.** The repository builds on a 2.0 canary from the elastic feed. A release waits for 2.0 on nuget.org.
+1. **`Elastic.Transport` 2.0.** Settled: the repository builds on 2.0.0 from nuget.org.
 2. **CI runs the unit tests only.** The four unit test projects run; the integration tests, which need an Elasticsearch or a Kibana, do not.
 3. **Merging the two orchestrators' shared code** into one base, now that their lifecycle is the same.
 4. **AI enrichment** is a separate feature area and is untouched. Its earlier review is gone from the repository: the orphan-cleanup ID mismatch it described is fixed.
