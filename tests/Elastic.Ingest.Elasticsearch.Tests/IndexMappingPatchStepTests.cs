@@ -9,8 +9,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Elastic.Ingest.Elasticsearch.Strategies;
-using Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps;
+using Elastic.Ingest.Elasticsearch.Steps;
 using Elastic.Transport;
 using AwesomeAssertions;
 
@@ -54,44 +53,36 @@ public class IndexMappingPatchStepTests
 		}
 	}
 
-	private static (BootstrapContext Context, RecordingInvoker Invoker) Create(
+	private static (IngestContext Context, RecordingInvoker Invoker) Create(
 		string getResponse, int statusCode = 200, string indexName = "idx", BootstrapMethod method = BootstrapMethod.Failure)
 	{
 		var invoker = new RecordingInvoker(getResponse, statusCode);
 		var transport = new DistributedTransport<TransportConfiguration>(
 			new TransportConfiguration(new SingleNodePool(new Uri("http://localhost:9200")), invoker) { DisablePings = true });
-		var context = new BootstrapContext
+		var context = new IngestContext(transport, method);
+		context.Set(BootstrapKeys.Inputs, new BootstrapInputs
 		{
-			Transport = transport,
-			BootstrapMethod = method,
 			TemplateName = "idx",
 			TemplateWildcard = "idx",
 			IndexName = indexName,
 			GetMappingsJson = () => Desired
-		};
+		});
+		context.Set(BootstrapKeys.ChannelHash, "hash");
 		return (context, invoker);
 	}
+
+	private static async Task<bool> Run(IngestContext context) =>
+		(await StepPlanRunner.RunAsync(StepPlan.Create([BootstrapKeys.Inputs, BootstrapKeys.ChannelHash], [new IndexMappingPatchStep()]), context)).Completed;
 
 	[Test]
 	public async Task PutsOnlyTheMissingFields()
 	{
 		var (context, invoker) = Create(LiveOld);
 
-		(await new IndexMappingPatchStep().ExecuteAsync(context)).Should().BeTrue();
+		(await Run(context)).Should().BeTrue();
 
 		invoker.Calls.Select(c => c.Method).Should().Equal("GET", "PUT");
 		invoker.Calls[1].Path.Should().Be("idx/_mapping");
-		invoker.Calls[1].Body.Should().Be("""{"properties":{"reasons":{"type":"keyword"}}}""");
-	}
-
-	[Test]
-	public void SyncPathPutsOnlyTheMissingFields()
-	{
-		var (context, invoker) = Create(LiveOld);
-
-		new IndexMappingPatchStep().Execute(context).Should().BeTrue();
-
-		invoker.Calls.Select(c => c.Method).Should().Equal("GET", "PUT");
 		invoker.Calls[1].Body.Should().Be("""{"properties":{"reasons":{"type":"keyword"}}}""");
 	}
 
@@ -100,7 +91,7 @@ public class IndexMappingPatchStepTests
 	{
 		var (context, invoker) = Create(LiveCurrent);
 
-		(await new IndexMappingPatchStep().ExecuteAsync(context)).Should().BeTrue();
+		(await Run(context)).Should().BeTrue();
 
 		invoker.Calls.Select(c => c.Method).Should().Equal("GET");
 	}
@@ -110,7 +101,7 @@ public class IndexMappingPatchStepTests
 	{
 		var (context, invoker) = Create("""{"error":{"type":"index_not_found_exception"},"status":404}""", statusCode: 404);
 
-		(await new IndexMappingPatchStep().ExecuteAsync(context)).Should().BeTrue();
+		(await Run(context)).Should().BeTrue();
 
 		invoker.Calls.Select(c => c.Method).Should().Equal("GET");
 	}
@@ -120,7 +111,7 @@ public class IndexMappingPatchStepTests
 	{
 		var (context, invoker) = Create(LiveOld, indexName: null);
 
-		(await new IndexMappingPatchStep().ExecuteAsync(context)).Should().BeTrue();
+		(await Run(context)).Should().BeTrue();
 
 		invoker.Calls.Should().BeEmpty();
 	}
@@ -129,11 +120,11 @@ public class IndexMappingPatchStepTests
 	public async Task ReadFailureThrowsOnFailureAndReturnsFalseOnSilent()
 	{
 		var (failing, _) = Create("{}", statusCode: 500);
-		var act = async () => await new IndexMappingPatchStep().ExecuteAsync(failing);
+		var act = async () => await Run(failing);
 		await act.Should().ThrowAsync<Exception>().WithMessage("*mapping of `idx`*");
 
 		var (silent, _) = Create("{}", statusCode: 500, method: BootstrapMethod.Silent);
-		(await new IndexMappingPatchStep().ExecuteAsync(silent)).Should().BeFalse();
+		(await Run(silent)).Should().BeFalse();
 	}
 
 	[Test]
@@ -141,26 +132,26 @@ public class IndexMappingPatchStepTests
 	{
 		var (context, invoker) = Create("""{"idx":{"mappings":{"properties":{"reason":{"type":"text"}}}}}""");
 
-		await new IndexMappingPatchStep().ExecuteAsync(context);
+		await Run(context);
 
-		context.MappingConflicts.Should().ContainSingle().Which.Should().StartWith("reason:");
+		context.Get(BootstrapKeys.MappingConflicts).Should().ContainSingle().Which.Should().StartWith("reason:");
 		invoker.Calls.Single(c => c.Method == "PUT").Body.Should().Be("""{"properties":{"reasons":{"type":"keyword"}}}""");
 	}
 
 	[Test]
-	public void IndexStrategyIncludesThePatchStepByDefaultAndCanOptOut()
+	public void IndexPlanIncludesThePatchStepByDefaultAndCanOptOut()
 	{
-		var on = BootstrapStrategies.Index().Should().BeOfType<DefaultBootstrapStrategy>().Subject;
-		on.Steps.Select(s => s.GetType()).Should().Equal(typeof(ComponentTemplateStep), typeof(IndexTemplateStep), typeof(IndexMappingPatchStep));
+		BootstrapPlans.Index().Steps.Select(s => s.GetType()).Should()
+			.Equal(typeof(ComponentTemplateStep), typeof(IndexTemplateStep), typeof(IndexMappingPatchStep));
 
-		var off = BootstrapStrategies.Index(patchExistingMappings: false).Should().BeOfType<DefaultBootstrapStrategy>().Subject;
-		off.Steps.Select(s => s.GetType()).Should().Equal(typeof(ComponentTemplateStep), typeof(IndexTemplateStep));
+		BootstrapPlans.Index(patchExistingMappings: false).Steps.Select(s => s.GetType()).Should()
+			.Equal(typeof(ComponentTemplateStep), typeof(IndexTemplateStep));
 	}
 
 	[Test]
 	public void PatchStepMustFollowTheComponentTemplateStep()
 	{
-		var act = () => new DefaultBootstrapStrategy(new IndexMappingPatchStep(), new ComponentTemplateStep());
-		act.Should().Throw<ArgumentException>().WithMessage("*IndexMappingPatchStep*");
+		var act = () => StepPlan.Create(BootstrapKeys.Available, [new IndexMappingPatchStep(), new ComponentTemplateStep()]);
+		act.Should().Throw<ArgumentException>().WithMessage("*channel hash*");
 	}
 }

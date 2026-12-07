@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information
 
 using System;
+using Elastic.Ingest.Elasticsearch.Steps;
 using Elastic.Mapping;
 using Elastic.Mapping.Analysis;
 
@@ -19,16 +20,14 @@ public class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : cla
 	/// </summary>
 	public IngestStrategy(
 		ElasticsearchTypeContext typeContext,
-		IBootstrapStrategy bootstrap,
+		StepPlan bootstrap,
 		IngestTarget<TEvent> target,
-		IIndexProvisioningStrategy provisioning,
 		IAliasStrategy alias,
 		IRolloverStrategy? rollover = null
 	)
 	{
 		Bootstrap = bootstrap ?? throw new ArgumentNullException(nameof(bootstrap));
 		Target = target ?? throw new ArgumentNullException(nameof(target));
-		Provisioning = provisioning ?? throw new ArgumentNullException(nameof(provisioning));
 		AliasStrategy = alias ?? throw new ArgumentNullException(nameof(alias));
 		Rollover = rollover;
 
@@ -45,9 +44,8 @@ public class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : cla
 	public IngestStrategy(
 		string templateName,
 		string templateWildcard,
-		IBootstrapStrategy bootstrap,
+		StepPlan bootstrap,
 		IngestTarget<TEvent> target,
-		IIndexProvisioningStrategy provisioning,
 		IAliasStrategy alias,
 		Func<string>? getMappingsJson = null,
 		Func<string>? getMappingSettings = null,
@@ -59,7 +57,6 @@ public class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : cla
 		TemplateWildcard = templateWildcard ?? throw new ArgumentNullException(nameof(templateWildcard));
 		Bootstrap = bootstrap ?? throw new ArgumentNullException(nameof(bootstrap));
 		Target = target ?? throw new ArgumentNullException(nameof(target));
-		Provisioning = provisioning ?? throw new ArgumentNullException(nameof(provisioning));
 		AliasStrategy = alias ?? throw new ArgumentNullException(nameof(alias));
 		GetMappingsJson = getMappingsJson;
 		GetMappingSettings = getMappingSettings;
@@ -68,13 +65,10 @@ public class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : cla
 	}
 
 	/// <inheritdoc />
-	public IBootstrapStrategy Bootstrap { get; }
+	public StepPlan Bootstrap { get; }
 
 	/// <inheritdoc />
 	public IngestTarget<TEvent> Target { get; }
-
-	/// <inheritdoc />
-	public IIndexProvisioningStrategy Provisioning { get; }
 
 	/// <inheritdoc />
 	public IAliasStrategy AliasStrategy { get; }

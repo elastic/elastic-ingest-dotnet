@@ -76,7 +76,7 @@ BulkResponse response = await sender.SendAsync(batch, ct);
 
 ## Strategies
 
-When you need more control, use the `IngestStrategies` and `BootstrapStrategies` factory methods:
+When you need more control, use the `IngestStrategies` and `BootstrapPlans` factory methods:
 
 ```csharp
 // Data stream with 30-day retention
@@ -85,11 +85,11 @@ var options = new IngestChannelOptions<LogEntry>(transport, strategy, context);
 
 // Data stream with ILM policy
 var strategy = IngestStrategies.DataStream<LogEntry>(context,
-    BootstrapStrategies.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
+    BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 
 // Index with ILM policy
 var strategy = IngestStrategies.Index<Product>(context,
-    BootstrapStrategies.IndexWithIlm("products-policy"));
+    BootstrapPlans.IndexWithIlm("products-policy"));
 ```
 
 ## Size-aware batching

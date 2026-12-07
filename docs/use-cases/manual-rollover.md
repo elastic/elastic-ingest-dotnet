@@ -52,12 +52,11 @@ To use manual rollover, compose a full `IngestStrategy<T>` that includes `Manual
 var tc = AppEventContext.AppEvent.Context;
 var strategy = new IngestStrategy<AppEvent>(
     tc,
-    BootstrapStrategies.DataStream(),
+    BootstrapPlans.DataStream(),
     IngestTarget.ForDataStream<AppEvent>(
         tc.IndexStrategy?.DataStreamName
             ?? throw new InvalidOperationException("DataStreamName required"),
         "_bulk"),
-    new AlwaysCreateProvisioning(),
     new NoAliasStrategy(),
     new ManualRolloverStrategy()
 );

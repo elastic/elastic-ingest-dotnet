@@ -79,14 +79,15 @@ If you need one of these, open an issue with the use case.
 
 ## SemanticIndexChannel -> IngestChannel
 
-The channel created the inference endpoint itself before it bootstrapped. In 1.0 you create it with `InferenceEndpointStep` in the bootstrap strategy:
+The channel created the inference endpoint itself before it bootstrapped. In 1.0 you create it with `InferenceEndpointStep` in the bootstrap plan:
 
 ```csharp
-var bootstrap = new DefaultBootstrapStrategy(
+var bootstrap = StepPlan.Create(BootstrapKeys.Available,
+[
     new InferenceEndpointStep("my-elser-endpoint", numThreads: 2),
     new ComponentTemplateStep(),
     new IndexTemplateStep()
-);
+]);
 var strategy = IngestStrategies.Index<Article>(MyContext.Article.Context, bootstrap);
 var options = new IngestChannelOptions<Article>(transport, strategy, MyContext.Article.Context);
 using var channel = new IngestChannel<Article>(options);

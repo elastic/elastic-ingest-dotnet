@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using AwesomeAssertions;
 using Elastic.Ingest.Elasticsearch.Helpers;
 using Elastic.Ingest.Elasticsearch.Strategies;
-using Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps;
+using Elastic.Ingest.Elasticsearch.Steps;
 using Elastic.Transport;
 using TUnit.Core;
 using static Elastic.Ingest.Elasticsearch.Tests.Cluster.SyncDriver;
@@ -99,7 +99,7 @@ public class KnownBugScenarioTests
 	{
 		var c = new ModelCluster { Serverless = true };
 		var tc = ModelScenario.Context("docs", "docs-search");
-		var strategy = IngestStrategies.Index<ModelDocument>(tc, BootstrapStrategies.IndexWithIlm("policy"));
+		var strategy = IngestStrategies.Index<ModelDocument>(tc, BootstrapPlans.IndexWithIlm("policy"));
 		using var channel = new IngestChannel<ModelDocument>(new IngestChannelOptions<ModelDocument>(c.Transport, strategy, tc));
 
 		await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
@@ -178,7 +178,7 @@ public class KnownBugScenarioTests
 	[Test]
 	public void ADataStreamTemplateStepNamesItselfThroughTheInterface()
 	{
-		IBootstrapStep step = new DataStreamTemplateStep();
+		IIngestStep step = new DataStreamTemplateStep();
 
 		step.Name.Should().Be("DataStreamTemplate");
 	}

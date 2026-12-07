@@ -238,5 +238,4 @@ It works on both orchestrators (`IEnumerable<T>` and `IAsyncEnumerable<T>`). The
 ## Related
 
 - [Catalog data](../use-cases/catalog-data.md): use case guide for catalog data with orchestration
-- [Provisioning strategies](../strategies/provisioning.md): hash-based index reuse
 - [Alias strategies](../strategies/alias.md): alias swapping behavior

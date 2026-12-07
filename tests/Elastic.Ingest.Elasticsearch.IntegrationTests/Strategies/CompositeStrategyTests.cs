@@ -3,7 +3,8 @@
 // See the LICENSE file in the project root for more information
 
 using Elastic.Ingest.Elasticsearch.Strategies;
-using Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps;
+using System.Linq;
+using Elastic.Ingest.Elasticsearch.Steps;
 using Elastic.Mapping;
 using AwesomeAssertions;
 using TUnit.Core;
@@ -18,12 +19,10 @@ namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Strategies;
  *
  *   IIngestStrategy<TEvent>
  *   ├── IngestTarget                (data stream / index / wired stream)
- *   ├── IBootstrapStrategy          (DefaultBootstrapStrategy with step pipeline)
+ *   ├── StepPlan                    (the bootstrap plan)
  *   │   ├── ComponentTemplateStep
  *   │   ├── DataStreamTemplateStep | IndexTemplateStep
- *   │   ├── DataStreamLifecycleStep (optional, when retention specified)
  *   │   └── IlmPolicyStep           (optional, when ILM policy specified)
- *   ├── IIndexProvisioningStrategy  (AlwaysCreateProvisioning / HashBasedReuseProvisioning)
  *   ├── IAliasStrategy              (NoAliasStrategy / LatestAndSearchAliasStrategy)
  *   └── Delegates
  *       ├── GetMappingsJson         → from ElasticsearchTypeContext
@@ -41,8 +40,7 @@ public class CompositeStrategyTests
 		var strategy = IngestStrategies.ForContext<ServerMetricsEvent>(ctx);
 
 		strategy.Target.RefreshTargets.Should().Be(ctx.ResolveDataStreamName());
-		strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>();
-		strategy.Provisioning.Should().BeOfType<AlwaysCreateProvisioning>();
+		strategy.Bootstrap.Steps.Should().NotBeEmpty();
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
 	}
 
@@ -53,10 +51,8 @@ public class CompositeStrategyTests
 		var strategy = IngestStrategies.ForContext<ProductCatalog>(ctx);
 
 		strategy.Target.BulkUrl.Should().Contain("_bulk");
-		strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>();
+		strategy.Bootstrap.Steps.Should().NotBeEmpty();
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
-		strategy.Provisioning.Should().BeOfType<HashBasedReuseProvisioning>(
-			"ProductCatalog has [ContentHash] which triggers hash-based reuse");
 	}
 
 	[Test]
@@ -68,7 +64,6 @@ public class CompositeStrategyTests
 		strategy.Target.BulkUrl.Should().Contain("_bulk");
 		strategy.AliasStrategy.Should().BeOfType<LatestAndSearchAliasStrategy>(
 			"catalog variant has ReadAlias configured");
-		strategy.Provisioning.Should().BeOfType<HashBasedReuseProvisioning>();
 	}
 
 	[Test]
@@ -78,8 +73,6 @@ public class CompositeStrategyTests
 		var strategy = IngestStrategies.ForContext<HashableArticle>(ctx);
 
 		strategy.Target.BulkUrl.Should().Contain("_bulk");
-		strategy.Provisioning.Should().BeOfType<HashBasedReuseProvisioning>(
-			"HashableArticle has [ContentHash] which triggers hash-based reuse");
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
 	}
 
@@ -91,8 +84,6 @@ public class CompositeStrategyTests
 
 		strategy.Target.BulkUrl.Should().Contain("_bulk");
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
-		strategy.Provisioning.Should().BeOfType<AlwaysCreateProvisioning>(
-			"SemanticArticle has no [ContentHash]");
 	}
 
 	// --- Explicit strategy factories ---
@@ -108,13 +99,12 @@ public class CompositeStrategyTests
 	}
 
 	[Test]
-	public void DataStreamFactoryWithRetentionHasLifecycleStep()
+	public void DataStreamFactoryWithRetentionHasTheDataStreamTemplateStep()
 	{
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
 		var strategy = IngestStrategies.DataStream<ServerMetricsEvent>(ctx, "30d");
 
-		var bootstrap = strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
-		bootstrap.Steps.Should().Contain(s => s is DataStreamLifecycleStep);
+		strategy.Bootstrap.Steps.Should().Contain(s => s is DataStreamTemplateStep);
 	}
 
 	[Test]
@@ -123,7 +113,7 @@ public class CompositeStrategyTests
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
 		var strategy = IngestStrategies.DataStream<ServerMetricsEvent>(ctx);
 
-		var bootstrap = strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
+		var bootstrap = strategy.Bootstrap;
 		bootstrap.Steps.Should().HaveCount(2);
 		bootstrap.Steps[0].Should().BeOfType<ComponentTemplateStep>();
 		bootstrap.Steps[1].Should().BeOfType<DataStreamTemplateStep>();
@@ -133,7 +123,7 @@ public class CompositeStrategyTests
 	public void DataStreamFactoryWithCustomBootstrapUsesProvidedBootstrap()
 	{
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
-		var custom = BootstrapStrategies.DataStreamWithIlm("my-policy");
+		var custom = BootstrapPlans.DataStreamWithIlm("my-policy");
 		var strategy = IngestStrategies.DataStream<ServerMetricsEvent>(ctx, custom);
 
 		strategy.Bootstrap.Should().BeSameAs(custom);
@@ -156,7 +146,7 @@ public class CompositeStrategyTests
 		var ctx = TestMappingContext.ProductCatalog.Context;
 		var strategy = IngestStrategies.Index<ProductCatalog>(ctx);
 
-		var bootstrap = strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
+		var bootstrap = strategy.Bootstrap;
 		bootstrap.Steps.Should().HaveCount(3);
 		bootstrap.Steps[0].Should().BeOfType<ComponentTemplateStep>();
 		bootstrap.Steps[1].Should().BeOfType<IndexTemplateStep>();
@@ -167,10 +157,10 @@ public class CompositeStrategyTests
 	public void IndexFactoryWithIlmBootstrapHasIlmStep()
 	{
 		var ctx = TestMappingContext.ProductCatalog.Context;
-		var custom = BootstrapStrategies.IndexWithIlm("7-day-policy");
+		var custom = BootstrapPlans.IndexWithIlm("7-day-policy");
 		var strategy = IngestStrategies.Index<ProductCatalog>(ctx, custom);
 
-		var bootstrap = strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
+		var bootstrap = strategy.Bootstrap;
 		bootstrap.Steps.Should().Contain(s => s is IlmPolicyStep);
 		bootstrap.Steps.Should().Contain(s => s is ComponentTemplateStep);
 		bootstrap.Steps.Should().Contain(s => s is IndexTemplateStep);

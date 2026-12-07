@@ -5,7 +5,7 @@
 using System;
 using System.Linq;
 using Elastic.Ingest.Elasticsearch.Strategies;
-using Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps;
+using Elastic.Ingest.Elasticsearch.Steps;
 using Elastic.Mapping;
 using AwesomeAssertions;
 using TUnit.Core;
@@ -99,8 +99,7 @@ public class StrategyFactoryTests
 		var strategy = IngestStrategies.ForContext<TestDocument>(tc);
 
 		strategy.Target.BulkUrl.Should().Contain("_bulk");
-		strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>();
-		strategy.Provisioning.Should().BeOfType<AlwaysCreateProvisioning>();
+		strategy.Bootstrap.Steps.Select(x => x.GetType()).Should().Equal(typeof(ComponentTemplateStep), typeof(IndexTemplateStep), typeof(IndexMappingPatchStep));
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
 	}
 
@@ -123,7 +122,6 @@ public class StrategyFactoryTests
 
 		strategy.Target.BulkUrl.Should().StartWith("logs/_bulk");
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
-		strategy.Provisioning.Should().BeOfType<AlwaysCreateProvisioning>();
 	}
 
 	// --- IngestStrategies.Index ---
@@ -158,19 +156,10 @@ public class StrategyFactoryTests
 	}
 
 	[Test]
-	public void IndexStrategyUsesHashBasedProvisioningWhenContentHashIsSet()
-	{
-		var tc = CreateIndexContextWithContentHash("catalog");
-		var strategy = IngestStrategies.Index<TestDocument>(tc);
-
-		strategy.Provisioning.Should().BeOfType<HashBasedReuseProvisioning>();
-	}
-
-	[Test]
 	public void IndexStrategyAcceptsCustomBootstrap()
 	{
 		var tc = CreateIndexContext();
-		var customBootstrap = BootstrapStrategies.IndexWithIlm("my-policy");
+		var customBootstrap = BootstrapPlans.IndexWithIlm("my-policy");
 		var strategy = IngestStrategies.Index<TestDocument>(tc, customBootstrap);
 
 		strategy.Bootstrap.Should().BeSameAs(customBootstrap);
@@ -189,13 +178,12 @@ public class StrategyFactoryTests
 	}
 
 	[Test]
-	public void DataStreamStrategyWithRetentionUsesLifecycleStep()
+	public void DataStreamStrategyWithRetentionBootstrapsTheDataStreamTemplate()
 	{
 		var tc = CreateDataStreamContext();
 		var strategy = IngestStrategies.DataStream<TestDocument>(tc, "30d");
 
-		var bootstrap = strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
-		bootstrap.Steps.Should().Contain(s => s is DataStreamLifecycleStep);
+		strategy.Bootstrap.Steps.Select(x => x.GetType()).Should().Equal(typeof(ComponentTemplateStep), typeof(DataStreamTemplateStep));
 	}
 
 	[Test]
@@ -211,13 +199,12 @@ public class StrategyFactoryTests
 	// --- IngestStrategies.WiredStream ---
 
 	[Test]
-	public void WiredStreamUsesNoopBootstrap()
+	public void WiredStreamBootstrapsNothing()
 	{
 		var tc = CreateWiredStreamContext();
 		var strategy = IngestStrategies.WiredStream<TestDocument>(tc);
 
-		var bootstrap = strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
-		bootstrap.Steps.Should().ContainSingle().Which.Should().BeOfType<NoopBootstrapStep>();
+		strategy.Bootstrap.Steps.Should().BeEmpty();
 	}
 
 	[Test]
@@ -244,129 +231,50 @@ public class StrategyFactoryTests
 			.ResolveWiredStreamBulkPathPrefix().Should().Be("logs");
 	}
 
-	// --- BootstrapStrategies ---
+	// --- BootstrapPlans ---
 
 	[Test]
-	public void DataStreamBootstrapHasCorrectSteps()
-	{
-		var bootstrap = BootstrapStrategies.DataStream();
-		var strategy = bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
+	public void DataStreamPlanHasCorrectSteps() =>
+		BootstrapPlans.DataStream().Steps.Select(x => x.GetType()).Should().Equal(typeof(ComponentTemplateStep), typeof(DataStreamTemplateStep));
 
-		strategy.Steps.Should().HaveCount(2);
-		strategy.Steps[0].Should().BeOfType<ComponentTemplateStep>();
-		strategy.Steps[1].Should().BeOfType<DataStreamTemplateStep>();
+	[Test]
+	public void DataStreamPlanWithRetentionHasCorrectSteps() =>
+		BootstrapPlans.DataStream("90d").Steps.Select(x => x.GetType()).Should().Equal(typeof(ComponentTemplateStep), typeof(DataStreamTemplateStep));
+
+	[Test]
+	public void DataStreamWithIlmHasIlmAndComponentAndTemplateSteps() =>
+		BootstrapPlans.DataStreamWithIlm("my-policy").Steps.Select(x => x.GetType()).Should()
+			.Equal(typeof(IlmPolicyStep), typeof(ComponentTemplateStep), typeof(DataStreamTemplateStep));
+
+	[Test]
+	public void IndexPlanHasCorrectSteps() =>
+		BootstrapPlans.Index().Steps.Select(x => x.GetType()).Should()
+			.Equal(typeof(ComponentTemplateStep), typeof(IndexTemplateStep), typeof(IndexMappingPatchStep));
+
+	[Test]
+	public void IndexWithIlmHasIlmAndComponentAndTemplateSteps() =>
+		BootstrapPlans.IndexWithIlm("7-days").Steps.Select(x => x.GetType()).Should()
+			.Equal(typeof(IlmPolicyStep), typeof(ComponentTemplateStep), typeof(IndexTemplateStep), typeof(IndexMappingPatchStep));
+
+	[Test]
+	public void NonePlanHasNoSteps() => BootstrapPlans.None().Steps.Should().BeEmpty();
+
+	// --- The order of the steps is checked by what they require ---
+
+	[Test]
+	public void AnIndexTemplateStepBeforeTheComponentTemplatesIsRefused()
+	{
+		var act = () => StepPlan.Create(BootstrapKeys.Available, [new IndexTemplateStep(), new ComponentTemplateStep()]);
+
+		act.Should().Throw<ArgumentException>().WithMessage("*channel hash*");
 	}
 
 	[Test]
-	public void DataStreamBootstrapWithRetentionHasLifecycleStep()
+	public void TheOrderOfTheIlmPolicyAndTheComponentTemplatesIsFree()
 	{
-		var bootstrap = BootstrapStrategies.DataStream("90d");
-		var strategy = bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
+		var plan = StepPlan.Create(BootstrapKeys.Available, [new IlmPolicyStep("policy", null, null), new ComponentTemplateStep("policy"), new DataStreamTemplateStep("30d")]);
 
-		strategy.Steps.Should().HaveCount(3);
-		strategy.Steps[0].Should().BeOfType<ComponentTemplateStep>();
-		strategy.Steps[1].Should().BeOfType<DataStreamLifecycleStep>();
-		strategy.Steps[2].Should().BeOfType<DataStreamTemplateStep>();
-	}
-
-	[Test]
-	public void DataStreamWithIlmHasIlmAndComponentAndTemplateSteps()
-	{
-		var bootstrap = BootstrapStrategies.DataStreamWithIlm("my-policy");
-		var strategy = bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
-
-		strategy.Steps.Should().HaveCount(3);
-		strategy.Steps[0].Should().BeOfType<IlmPolicyStep>();
-		strategy.Steps[1].Should().BeOfType<ComponentTemplateStep>();
-		strategy.Steps[2].Should().BeOfType<DataStreamTemplateStep>();
-	}
-
-	[Test]
-	public void IndexBootstrapHasCorrectSteps()
-	{
-		var bootstrap = BootstrapStrategies.Index();
-		var strategy = bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
-
-		strategy.Steps.Should().HaveCount(3);
-		strategy.Steps[0].Should().BeOfType<ComponentTemplateStep>();
-		strategy.Steps[1].Should().BeOfType<IndexTemplateStep>();
-		strategy.Steps[2].Should().BeOfType<IndexMappingPatchStep>();
-	}
-
-	[Test]
-	public void IndexWithIlmHasIlmAndComponentAndTemplateSteps()
-	{
-		var bootstrap = BootstrapStrategies.IndexWithIlm("7-days");
-		var strategy = bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
-
-		strategy.Steps.Should().HaveCount(4);
-		strategy.Steps[0].Should().BeOfType<IlmPolicyStep>();
-		strategy.Steps[1].Should().BeOfType<ComponentTemplateStep>();
-		strategy.Steps[2].Should().BeOfType<IndexTemplateStep>();
-		strategy.Steps[3].Should().BeOfType<IndexMappingPatchStep>();
-	}
-
-	[Test]
-	public void NoneBootstrapHasSingleNoopStep()
-	{
-		var bootstrap = BootstrapStrategies.None();
-		var strategy = bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
-
-		strategy.Steps.Should().ContainSingle().Which.Should().BeOfType<NoopBootstrapStep>();
-	}
-
-	// --- ValidateStepOrdering ---
-
-	[Test]
-	public void ValidateStepOrderingThrowsWhenIlmAfterComponent()
-	{
-		var act = () => new DefaultBootstrapStrategy(
-			new ComponentTemplateStep(),
-			new IlmPolicyStep("policy", null, null),
-			new IndexTemplateStep()
-		);
-
-		act.Should().Throw<ArgumentException>()
-			.WithMessage("*IlmPolicyStep*precede*ComponentTemplateStep*");
-	}
-
-	[Test]
-	public void ValidateStepOrderingThrowsWhenComponentAfterIndexTemplate()
-	{
-		var act = () => new DefaultBootstrapStrategy(
-			new IndexTemplateStep(),
-			new ComponentTemplateStep()
-		);
-
-		act.Should().Throw<ArgumentException>()
-			.WithMessage("*ComponentTemplateStep*precede*IndexTemplateStep*");
-	}
-
-	[Test]
-	public void ValidateStepOrderingThrowsWhenLifecycleAfterDataStreamTemplate()
-	{
-		var act = () => new DefaultBootstrapStrategy(
-			new ComponentTemplateStep(),
-			new DataStreamTemplateStep(),
-			new DataStreamLifecycleStep("30d")
-		);
-
-		act.Should().Throw<ArgumentException>()
-			.WithMessage("*DataStreamLifecycleStep*precede*DataStreamTemplateStep*");
-	}
-
-	[Test]
-	public void ValidateStepOrderingAcceptsCorrectOrdering()
-	{
-		// Should not throw
-		var strategy = new DefaultBootstrapStrategy(
-			new IlmPolicyStep("policy", null, null),
-			new ComponentTemplateStep("policy"),
-			new DataStreamLifecycleStep("30d"),
-			new DataStreamTemplateStep()
-		);
-
-		strategy.Steps.Should().HaveCount(4);
+		plan.Steps.Should().HaveCount(3);
 	}
 
 	// --- MappingVersion propagation ---

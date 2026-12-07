@@ -3,7 +3,7 @@
 // See the LICENSE file in the project root for more information
 
 using System;
-using Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps;
+using Elastic.Ingest.Elasticsearch.Steps;
 using Elastic.Mapping;
 using static Elastic.Ingest.Elasticsearch.IngestChannelStatics;
 
@@ -33,12 +33,11 @@ public static class IngestStrategies
 	/// <summary>
 	/// Creates a data stream ingest strategy with optional custom bootstrap.
 	/// </summary>
-	public static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, IBootstrapStrategy? bootstrap = null) where TEvent : class =>
+	public static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, StepPlan? bootstrap = null) where TEvent : class =>
 		new IngestStrategy<TEvent>(
 			tc,
-			bootstrap ?? BootstrapStrategies.DataStream(),
+			bootstrap ?? BootstrapPlans.DataStream(),
 			IngestTarget.ForDataStream<TEvent>(tc.ResolveDataStreamName(), DefaultBulkPathAndQuery),
-			new AlwaysCreateProvisioning(),
 			new NoAliasStrategy()
 		);
 
@@ -46,7 +45,7 @@ public static class IngestStrategies
 	/// Creates a data stream ingest strategy with data stream lifecycle retention.
 	/// </summary>
 	public static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, string retention) where TEvent : class =>
-		DataStream<TEvent>(tc, BootstrapStrategies.DataStream(retention));
+		DataStream<TEvent>(tc, BootstrapPlans.DataStream(retention));
 
 	/// <summary>
 	/// Creates an index ingest strategy with optional custom bootstrap.
@@ -60,12 +59,12 @@ public static class IngestStrategies
 	/// </summary>
 	public static IIngestStrategy<TEvent> Index<TEvent>(
 		ElasticsearchTypeContext tc,
-		IBootstrapStrategy? bootstrap = null,
+		StepPlan? bootstrap = null,
 		DateTimeOffset? batchTimestamp = null,
 		string? indexNameOverride = null
 	) where TEvent : class
 	{
-		bootstrap ??= BootstrapStrategies.Index();
+		bootstrap ??= BootstrapPlans.Index();
 
 		string indexFormat;
 		if (indexNameOverride != null)
@@ -77,10 +76,9 @@ public static class IngestStrategies
 		}
 
 		var target = IngestTarget.ForIndex<TEvent>(tc, indexFormat, DefaultBulkPathAndQuery);
-		IIndexProvisioningStrategy provisionStrategy = tc.GetContentHash != null ? new HashBasedReuseProvisioning() : new AlwaysCreateProvisioning();
 		var resolveAliasStrategy = ResolveAliasStrategy(tc);
 
-		return new IngestStrategy<TEvent>(tc, bootstrap, target, provisionStrategy, resolveAliasStrategy);
+		return new IngestStrategy<TEvent>(tc, bootstrap, target, resolveAliasStrategy);
 	}
 
 	/// <summary>
@@ -90,9 +88,8 @@ public static class IngestStrategies
 	public static IIngestStrategy<TEvent> WiredStream<TEvent>(ElasticsearchTypeContext tc) where TEvent : class =>
 		new IngestStrategy<TEvent>(
 			tc,
-			BootstrapStrategies.None(),
+			BootstrapPlans.None(),
 			IngestTarget.ForWiredStream<TEvent>(DefaultBulkPathAndQuery, tc.WiredStreamIngestEndpoint),
-			new AlwaysCreateProvisioning(),
 			new NoAliasStrategy()
 		);
 

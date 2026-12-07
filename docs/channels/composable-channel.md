@@ -4,7 +4,7 @@ navigation_title: Configuration
 
 # Channel configuration
 
-`IngestChannel<T>` supports two configuration modes: auto-configuration from `ElasticsearchTypeContext`, and manual configuration with explicit strategies via the `IngestStrategies` and `BootstrapStrategies` factory methods.
+`IngestChannel<T>` supports two configuration modes: auto-configuration from `ElasticsearchTypeContext`, and manual configuration with explicit strategies via the `IngestStrategies` and `BootstrapPlans` factory methods.
 
 ## Why
 
@@ -21,15 +21,15 @@ using var channel = new IngestChannel<Product>(options);
 
 Auto-resolution rules:
 
-| Entity target | Ingest | Bootstrap | Provisioning | Alias |
-|---|---|---|---|---|
-| `DataStream` | data stream `IngestTarget` | Component + data stream templates | Always create | No alias |
-| `Index` | index `IngestTarget` | Component + index templates | Hash-based reuse (if `[ContentHash]` present) | Latest + search (if aliases configured) |
-| `WiredStream` | wired stream `IngestTarget` | No-op | Always create | No alias |
+| Entity target | Ingest | Bootstrap | Alias |
+|---|---|---|---|
+| `DataStream` | data stream `IngestTarget` | Component + data stream templates | No alias |
+| `Index` | index `IngestTarget` | Component + index templates | Latest + search (if aliases configured) |
+| `WiredStream` | wired stream `IngestTarget` | No steps | No alias |
 
 ## Manual configuration
 
-Use the `IngestStrategies` and `BootstrapStrategies` factory methods for full control:
+Use the `IngestStrategies` and `BootstrapPlans` factory methods for full control:
 
 ```csharp
 // Data stream with 30-day retention
@@ -41,14 +41,14 @@ var options = new IngestChannelOptions<LogEntry>(transport, strategy,
 // Data stream with ILM
 var strategy = IngestStrategies.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context,
-    BootstrapStrategies.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
+    BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy,
     LoggingContext.LogEntry.Context);
 
 // Index with ILM
 var strategy = IngestStrategies.Index<Product>(
     CatalogContext.Product.Context,
-    BootstrapStrategies.IndexWithIlm("my-policy"));
+    BootstrapPlans.IndexWithIlm("my-policy"));
 var options = new IngestChannelOptions<Product>(transport, strategy,
     CatalogContext.Product.Context);
 ```
@@ -130,9 +130,8 @@ To use manual rollover, compose a strategy that includes `ManualRolloverStrategy
 ```csharp
 var strategy = new IngestStrategy<LogEntry>(
     LoggingContext.LogEntry.Context,
-    BootstrapStrategies.DataStream(),
+    BootstrapPlans.DataStream(),
     IngestTarget.ForDataStream<LogEntry>("logs-myapp-production", "_bulk"),
-    new AlwaysCreateProvisioning(),
     new NoAliasStrategy(),
     new ManualRolloverStrategy()
 );

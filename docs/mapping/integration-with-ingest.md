@@ -54,7 +54,6 @@ From this declaration, the channel auto-resolves:
 | Entity target | `Index` | `[Index<T>]` used |
 | Bulk operation | `index` (upsert) | `[Id]` present |
 | Bootstrap | Component + index templates | Index target |
-| Provisioning | Hash-based reuse | `[ContentHash]` present |
 | Alias | Write + search aliases | `WriteAlias` / `ReadAlias` set |
 | Index naming | `products-2026.07.23.120000` | `DatePattern` set |
 
@@ -65,7 +64,7 @@ flowchart TD
     A["Index / DataStream / WiredStream"] --> B["EntityTarget"]
     C["Id attribute"] --> D["Bulk uses index ops\n(upserts enabled)"]
     E["Timestamp attribute"] --> F["Date-pattern index naming"]
-    G["ContentHash attribute"] --> H["Hash-based provisioning\n(skip unchanged)"]
+    G["ContentHash attribute"] --> H["Hash-based updates\n(skip unchanged)"]
     I["BatchIndexDate attribute"] --> J["Batch date stamping"]
     K["WriteAlias / ReadAlias"] --> L["Alias strategy"]
     M["ConfigureAnalysis"] --> N["Settings component template"]
@@ -117,7 +116,7 @@ The source generator populates an `ElasticsearchTypeContext` record at compile t
 | `EntityTarget` | Index vs DataStream vs WiredStream |
 | `GetId()` | Bulk header `_id` field |
 | `GetTimestamp()` | Date-pattern index naming |
-| `GetContentHash()` | Hash-based reuse provisioning |
+| `GetContentHash()` | Hash-based updates of unchanged documents |
 | `SetBatchIndexDate()` | Stamp batch date on documents |
 | `SetLastUpdated()` | Stamp current time on documents |
 | `ConfigureAnalysis` | Runtime analysis merge into settings |
@@ -135,7 +134,6 @@ When you call `channel.BootstrapElasticsearchAsync()`:
 5. Checks the hash. If the template already exists with the same hash, skips the update
 6. Creates or updates the component template
 7. Creates or updates the index template
-8. Provisions the index according to the provisioning strategy
 
 ## Package dependency
 

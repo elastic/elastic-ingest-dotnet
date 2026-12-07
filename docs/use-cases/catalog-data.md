@@ -162,12 +162,10 @@ Because the index declarations include `WriteAlias`, `ReadAlias`, `DatePattern`,
 | Behavior | Strategy |
 |----------|----------|
 | Ingest | index `IngestTarget` -- uses `[Id]` for upserts |
-| Bootstrap | `DefaultBootstrapStrategy` with component + index templates |
-| Provisioning | `HashBasedReuseProvisioning` -- reuses index if content hash matches |
+| Bootstrap | `BootstrapPlans.Index()`: component + index templates |
 | Alias | `LatestAndSearchAliasStrategy` -- manages write and search aliases |
 
 ## Related
 
 - [Incremental sync](../orchestration/incremental-sync.md): detailed orchestration workflow with mermaid diagrams
-- [Provisioning strategies](../strategies/provisioning.md): how hash-based reuse works
 - [Alias strategies](../strategies/alias.md): how alias swapping works

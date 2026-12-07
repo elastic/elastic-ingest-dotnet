@@ -86,7 +86,6 @@ From `[Index<Product>]` and the document attributes, the channel auto-resolved:
 | Entity target | `EntityTarget.Index` | `[Index<T>]` attribute used |
 | Ingest | index `IngestTarget` | `[Id]` present: uses `index` operations (upserts) |
 | Bootstrap | `ComponentTemplateStep` + `IndexTemplateStep` | Index target needs component and index templates |
-| Provisioning | `AlwaysCreateProvisioning` | No `[ContentHash]` on the document |
 | Alias | `NoAliasStrategy` | No `WriteAlias`/`ReadAlias` configured |
 
 Different attribute parameters resolve to different strategies. See [mapping context](mapping-context.md) for the full resolution table, or [index management](../index-management/index.md) for more control over indices, data streams, and lifecycle.
