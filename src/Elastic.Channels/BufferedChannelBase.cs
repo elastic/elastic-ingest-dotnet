@@ -820,6 +820,34 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		return pull.Result();
 	}
 
+	/// <summary>
+	/// <see cref="IngestAllAsync(IEnumerable{TEvent},int?,Action{IngestProgress},CancellationToken)"/> as a stream: one <see cref="IngestProgress"/>
+	/// after every batch settled, the last one is the end state, equal to the <see cref="IngestAllResult"/> the other method returns.
+	/// The run starts when enumeration starts. Stopping enumeration, or cancelling <paramref name="ctx"/>, cancels it; a fault is thrown
+	/// once the updates before it have been read.
+	/// </summary>
+	/// <param name="source">The finite sequence to export.</param>
+	/// <param name="maxConcurrency">Maximum batches in flight, defaults to <see cref="MaxConcurrency"/>.</param>
+	/// <param name="ctx">Cancels the run.</param>
+	public IAsyncEnumerable<IngestProgress> IngestAllStreamAsync(IEnumerable<TEvent> source, int? maxConcurrency = null, CancellationToken ctx = default) =>
+		UpdateStream.RunAsync<IngestProgress>(
+			async (report, ct) => Final(await IngestAllAsync(source, maxConcurrency, p => report(p), ct).ConfigureAwait(false)),
+			ctx
+		);
+
+	/// <inheritdoc cref="IngestAllStreamAsync(IEnumerable{TEvent},int?,CancellationToken)"/>
+	public IAsyncEnumerable<IngestProgress> IngestAllStreamAsync(
+		IAsyncEnumerable<TEvent> source,
+		int? maxConcurrency = null,
+		CancellationToken ctx = default
+	) =>
+		UpdateStream.RunAsync<IngestProgress>(
+			async (report, ct) => Final(await IngestAllAsync(source, maxConcurrency, p => report(p), ct).ConfigureAwait(false)),
+			ctx
+		);
+
+	private static IngestProgress Final(IngestAllResult r) => new(r.Read, r.Batches, r.Batches, r.Read, r.RetriesExhausted);
+
 	// injectable so tests can prove every pulled batch array is returned
 	internal ArrayPool<TEvent> PullPool { get; set; } = ArrayPool<TEvent>.Shared;
 

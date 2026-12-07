@@ -347,6 +347,18 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     static bool operator ==(BulkIngestFailure left, BulkIngestFailure right)
     static bool operator !=(BulkIngestFailure left, BulkIngestFailure right)
 
+  readonly struct BulkIngestUpdate : IEquatable<BulkIngestUpdate>
+    BulkIngestUpdate(IngestProgress Progress, IReadOnlyList<BulkIngestFailure> Failures)
+    IReadOnlyList<BulkIngestFailure> Failures { get; init; }
+    IngestProgress Progress { get; init; }
+    void Deconstruct(out IngestProgress Progress, out IReadOnlyList<BulkIngestFailure> Failures)
+    bool Equals(BulkIngestUpdate other)
+    override bool Equals(object obj)
+    override int GetHashCode()
+    override string ToString()
+    static bool operator ==(BulkIngestUpdate left, BulkIngestUpdate right)
+    static bool operator !=(BulkIngestUpdate left, BulkIngestUpdate right)
+
   enum BulkRefresh
     False = 0
     True = 1
@@ -399,6 +411,8 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     BulkSender(BulkSenderOptions<TItem, TBody> options)
     Task<BulkIngestAllResult> IngestAllAsync(IAsyncEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
     Task<BulkIngestAllResult> IngestAllAsync(IEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
+    IAsyncEnumerable<BulkIngestUpdate> IngestAllStreamAsync(IAsyncEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
+    IAsyncEnumerable<BulkIngestUpdate> IngestAllStreamAsync(IEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
     Task<BulkResponse> SendAsync(IEnumerable<TItem> items, CancellationToken ct = default)
     Task<BulkResponse> SendAsync(ReadOnlySpan<TItem> items, CancellationToken ct = default)
 
