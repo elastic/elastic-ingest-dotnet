@@ -167,7 +167,10 @@ public class IngestAllTests
 
 		// each export waits 100ms for its token, the call is cancelled while the first two are in flight
 		var run = Task.Run(() => channel.IngestAllAsync(Events(1_000), 2, cts.Token));
-		await Task.Delay(30);
+		// cancel once an export is in flight, not after a guessed delay: a slow machine starts its first export late
+		var deadline = DateTime.UtcNow.AddSeconds(10);
+		while (channel.InflightExportOperations == 0 && DateTime.UtcNow < deadline)
+			await Task.Delay(1);
 		cts.Cancel();
 
 		var act = () => run;
