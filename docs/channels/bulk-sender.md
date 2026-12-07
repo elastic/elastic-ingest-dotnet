@@ -85,7 +85,7 @@ var sender = new BulkSender<ChangeRecord, JsonElement>(new()
 
 ### Retry is opt-in
 
-The default is `BulkRetryPolicy.None`: exactly one request. `BulkRetryPolicy.Default` retries items that failed with 429, 502, 503 or 504 up to three times, two seconds apart. Everything is replaceable:
+The default is `BulkRetryPolicy.None`: exactly one request. `BulkRetryPolicy.Default` retries items that failed with 429, 502, 503 or 504 up to three times, backing off 2, 4 and 6 seconds (the same as a channel's `ExportBackoffPeriod`). Everything is replaceable:
 
 ```csharp
 Retry = BulkRetryPolicy.Default with
