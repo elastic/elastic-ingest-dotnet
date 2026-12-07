@@ -285,4 +285,37 @@ public class IngestAllTests
 				? throw new InvalidOperationException("push back")
 				: Task.FromResult(new NoopBufferedChannel.NoopResponse());
 	}
+	[Test]
+	public async Task BatchesAreExportedInParallelNotOneAfterTheOtherOnTheReader()
+	{
+		// an export that blocks its thread, the way serializing a batch does before the export first waits: started on the thread that reads the
+		// source, eight of them take eight times as long, on the thread pool four at a time they take two rounds
+		using var channel = new BlockingChannel(TimeSpan.FromMilliseconds(150), concurrency: 4);
+		var clock = System.Diagnostics.Stopwatch.StartNew();
+		await channel.IngestAllAsync(Events(80), 4);
+		clock.Elapsed.Should().BeLessThan(TimeSpan.FromMilliseconds(900), "eight blocking exports ran four at a time");
+		channel.Calls.Should().Be(8);
+	}
+
+	private sealed class BlockingChannel : BufferedChannelBase<BlockingChannel.Opts, NoopBufferedChannel.NoopEvent, NoopBufferedChannel.NoopResponse>
+	{
+		private readonly TimeSpan _block;
+		private int _calls;
+
+		public BlockingChannel(TimeSpan block, int concurrency) : base(new Opts
+		{
+			BufferOptions = new BufferOptions { OutboundBufferMaxSize = 10, ExportMaxConcurrency = concurrency, ExportMaxRetries = 0 }
+		}) => _block = block;
+
+		public int Calls => Volatile.Read(ref _calls);
+
+		public sealed class Opts : ChannelOptionsBase<NoopBufferedChannel.NoopEvent, NoopBufferedChannel.NoopResponse>;
+
+		protected override Task<NoopBufferedChannel.NoopResponse> ExportAsync(ArraySegment<NoopBufferedChannel.NoopEvent> buffer, CancellationToken ctx = default)
+		{
+			_ = Interlocked.Increment(ref _calls);
+			Thread.Sleep(_block);
+			return Task.FromResult(new NoopBufferedChannel.NoopResponse());
+		}
+	}
 }

@@ -145,6 +145,8 @@ public sealed partial class BulkSender<TItem, TBody>
 		private async Task<BulkResponse> SendAsync(PumpBatch<TItem> batch)
 		{
 			_ct.ThrowIfCancellationRequested();
+			// off the thread that reads the source: serializing the batch is synchronous, started inline it would happen on the reader, one batch after the other
+			await Task.Yield();
 			return await StartSendAsync(batch).ConfigureAwait(false);
 		}
 

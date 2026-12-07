@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using CsCheck;
 using Elastic.Channels.Buffers;
@@ -174,14 +175,25 @@ public class PooledBufferRetentionTests
 		}
 	}
 
-	private static int AliveAfterCollection(List<WeakReference> tracked)
+	// An export that went to the thread pool may still be unwinding on its thread when the call returns, and that thread's frames can hold the
+	// last event for a moment, and the continuation of this test even runs on top of those frames: a leak never goes away, so wait
+	// (asynchronously, so the frames unwind) for up to two seconds before counting what is alive.
+	private static async Task<int> AliveAfterCollectionAsync(List<WeakReference> tracked)
 	{
-		for (var i = 0; i < 3; i++)
+		var alive = 0;
+		for (var round = 0; round < 40; round++)
 		{
-			GC.Collect();
-			GC.WaitForPendingFinalizers();
+			for (var i = 0; i < 3; i++)
+			{
+				GC.Collect();
+				GC.WaitForPendingFinalizers();
+			}
+			alive = tracked.Count(w => w.IsAlive);
+			if (alive == 0)
+				break;
+			await Task.Delay(50).ConfigureAwait(false);
 		}
-		return tracked.Count(w => w.IsAlive);
+		return alive;
 	}
 
 	[MethodImpl(MethodImplOptions.NoInlining)]
@@ -211,7 +223,7 @@ public class PooledBufferRetentionTests
 		await Gen.Select(Gen.Int[0, 80], Gen.Int[1, 16], Gen.Int[1, 3]).SampleAsync(async x =>
 		{
 			var tracked = await PushAsync(x.Item1, x.Item2, x.Item3);
-			AliveAfterCollection(tracked).Should().Be(0);
+			(await AliveAfterCollectionAsync(tracked)).Should().Be(0);
 		}, iter: 40);
 	}
 
@@ -221,7 +233,7 @@ public class PooledBufferRetentionTests
 		await Gen.Select(Gen.Int[0, 80], Gen.Int[1, 16], Gen.Int[1, 3], Gen.Int[1, 3], Gen.Int[-1, 80]).SampleAsync(async x =>
 		{
 			var tracked = await PullAsync(x.Item1, x.Item2, x.Item3, x.Item4, x.Item5);
-			AliveAfterCollection(tracked).Should().Be(0);
+			(await AliveAfterCollectionAsync(tracked)).Should().Be(0);
 		}, iter: 40);
 	}
 }
