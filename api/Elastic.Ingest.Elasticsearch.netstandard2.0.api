@@ -440,52 +440,7 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     ExecutedPipelines = 8
     Outcome = 16
 
-namespace Elastic.Ingest.Elasticsearch.Catalog
-  class CatalogIndexChannelOptionsBase<TDocument> : IndexChannelOptions<TDocument>
-    CatalogIndexChannelOptionsBase(ITransport transport)
-    string ActiveSearchAlias { get; set; }
-    override string IndexFormat { get; set; }
-
-  class CatalogIndexChannelOptions<TDocument> : CatalogIndexChannelOptionsBase<TDocument>
-    CatalogIndexChannelOptions(ITransport transport)
-    Func<string>? GetMapping { get; init; }
-    Func<string>? GetMappingSettings { get; init; }
-
-  class CatalogIndexChannel<TDocument> : CatalogIndexChannel<TDocument, CatalogIndexChannelOptions<TDocument>> where TDocument : class
-    CatalogIndexChannel(CatalogIndexChannelOptions<TDocument> options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners = null)
-    protected override string? GetMappingSettings()
-    protected override string? GetMappings()
-
-  abstract class CatalogIndexChannel<TDocument, TChannelOptions> : IndexChannel<TDocument, TChannelOptions> where TDocument : class where TChannelOptions : CatalogIndexChannelOptionsBase<TDocument>
-    CatalogIndexChannel(TChannelOptions options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners = null)
-    protected override bool AlwaysBootstrapComponentTemplates { get; }
-    protected override string BulkPathAndQuery { get; }
-    string IndexName { get; }
-    protected override string RefreshTargets { get; }
-    virtual bool TryReuseIndex { get; }
-    Task<bool> ApplyActiveSearchAliasAsync(string? indexPointingToLatestAlias = null, CancellationToken ctx = default)
-    Task<bool> ApplyAliasesAsync(CancellationToken ctx = default)
-    Task<bool> ApplyLatestAliasAsync(CancellationToken ctx = default)
-    override bool BootstrapElasticsearch(BootstrapMethod bootstrapMethod)
-    override Task<bool> BootstrapElasticsearchAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
-    protected override BulkAction CreateBulkOperationHeader(TDocument document)
-
 namespace Elastic.Ingest.Elasticsearch.DataStreams
-  class DataStreamChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent>
-    DataStreamChannelOptions(ITransport transport)
-    DataStreamName DataStream { get; set; }
-
-  class DataStreamChannel<TEvent> : IngestChannelBase<TEvent, DataStreamChannelOptions<TEvent>> where TEvent : class
-    DataStreamChannel(DataStreamChannelOptions<TEvent> options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners)
-    DataStreamChannel(DataStreamChannelOptions<TEvent> options)
-    protected override string BulkPathAndQuery { get; }
-    protected override string RefreshTargets { get; }
-    protected override string TemplateName { get; }
-    protected override string TemplateWildcard { get; }
-    protected override BulkAction CreateBulkOperationHeader(TEvent document)
-    protected override (string, string) GetDefaultIndexTemplate(string name, string match, string mappingsName, string settingsName, string hash)
-    protected List<string> GetInferredComponentTemplates()
-
   record DataStreamName : IEquatable<DataStreamName>
     protected DataStreamName(DataStreamName original)
     DataStreamName(string type, string dataSet = "generic", string namespace = "default")
@@ -717,60 +672,10 @@ namespace Elastic.Ingest.Elasticsearch.Indices
     static bool operator ==(HashedBulkUpdate? left, HashedBulkUpdate? right)
     static bool operator !=(HashedBulkUpdate? left, HashedBulkUpdate? right)
 
-  class IndexChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent>
-    IndexChannelOptions(ITransport transport)
-    Func<TEvent, string>? BulkOperationIdLookup { get; set; }
-    Func<TEvent, string, bool>? BulkUpsertLookup { get; set; }
-    virtual string IndexFormat { get; set; }
-    TimeSpan? IndexOffset { get; set; }
-    OperationMode OperationMode { get; set; }
-    Func<TEvent, string, HashedBulkUpdate>? ScriptedHashBulkUpsertLookup { get; set; }
-    Func<TEvent, DateTimeOffset?>? TimestampLookup { get; set; }
-
-  class IndexChannel<TEvent> : IndexChannel<TEvent, IndexChannelOptions<TEvent>> where TEvent : class
-    IndexChannel(IndexChannelOptions<TEvent> options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners)
-    IndexChannel(IndexChannelOptions<TEvent> options)
-
-  class IndexChannel<TEvent, TChannelOptions> : IngestChannelBase<TEvent, TChannelOptions> where TEvent : class where TChannelOptions : IndexChannelOptions<TEvent>
-    IndexChannel(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, BulkResponse>>? callbackListeners)
-    IndexChannel(TChannelOptions options)
-    protected override string BulkPathAndQuery { get; }
-    protected override string RefreshTargets { get; }
-    protected override string TemplateName { get; }
-    protected override string TemplateWildcard { get; }
-    protected override BulkAction CreateBulkOperationHeader(TEvent document)
-    protected override (string, string) GetDefaultIndexTemplate(string name, string match, string mappingsName, string settingsName, string hash)
-
   enum OperationMode
     Auto = 0
     Index = 1
     Create = 2
-
-namespace Elastic.Ingest.Elasticsearch.Semantic
-  class SemanticIndexChannelOptions<TDocument> : CatalogIndexChannelOptionsBase<TDocument>
-    SemanticIndexChannelOptions(ITransport transport)
-    Func<string, string, string>? GetMapping { get; init; }
-    Func<string, string, string>? GetMappingSettings { get; init; }
-    override string IndexFormat { get; set; }
-    int IndexNumThreads { get; init; }
-    TimeSpan? InferenceCreateTimeout { get; init; }
-    string? InferenceId { get; init; }
-    string? SearchInferenceId { get; init; }
-    int SearchNumThreads { get; init; }
-    bool TryReuseIndex { get; set; }
-    bool UsePreexistingInferenceIds { get; init; }
-
-  class SemanticIndexChannel<TDocument> : CatalogIndexChannel<TDocument, SemanticIndexChannelOptions<TDocument>> where TDocument : class
-    SemanticIndexChannel(SemanticIndexChannelOptions<TDocument> options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners)
-    SemanticIndexChannel(SemanticIndexChannelOptions<TDocument> options)
-    protected override bool AlwaysBootstrapComponentTemplates { get; }
-    string InferenceId { get; }
-    string SearchInferenceId { get; }
-    override bool TryReuseIndex { get; }
-    override bool BootstrapElasticsearch(BootstrapMethod bootstrapMethod)
-    override Task<bool> BootstrapElasticsearchAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
-    protected override string? GetMappingSettings()
-    protected override string? GetMappings()
 
 namespace Elastic.Ingest.Elasticsearch.Serialization
   enum BulkFailureStoreStatus
@@ -798,8 +703,6 @@ namespace Elastic.Ingest.Elasticsearch.Serialization
     string? Routing { get; init; }
 
   static class BulkRequestDataFactory
-    static BulkAction CreateBulkActionForIndex<TEvent>(TEvent event, string channelHash, IndexChannelOptions<TEvent> options, bool skipIndexName = false)
-    static BulkOperationHeader CreateBulkOperationHeaderForIndex<TEvent>(TEvent event, string channelHash, IndexChannelOptions<TEvent> options, bool skipIndexName = false)
     static Task WriteBufferToStreamAsync<TEvent>(ArraySegment<TEvent> page, Stream stream, IngestChannelOptionsBase<TEvent> options, Func<TEvent, BulkAction> createActionFactory, CancellationToken ctx = default)
     static Task WriteBufferToStreamAsync<TEvent>(ArraySegment<TEvent> page, Stream stream, IngestChannelOptionsBase<TEvent> options, Func<TEvent, BulkOperationHeader> createHeaderFactory, CancellationToken ctx = default)
 
@@ -928,14 +831,6 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     static IBootstrapStrategy IndexWithIlm(string ilmPolicyName, string? hotMaxAge = null, string? deleteMinAge = null, bool patchExistingMappings = true)
     static IBootstrapStrategy None()
 
-  class CatalogIngestStrategy<TDocument> : IDocumentIngestStrategy<TDocument>
-    CatalogIngestStrategy(string indexName, string baseBulkPathAndQuery, IndexChannelOptions<TDocument> options)
-    string IndexName { get; }
-    string RefreshTargets { get; }
-    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
-    string GetBulkUrl(string baseBulkPathAndQuery)
-    void UpdateIndexName(string indexName, string baseBulkPathAndQuery)
-
   class DataStreamIngestStrategy<TDocument> : IDocumentIngestStrategy<TDocument>
     DataStreamIngestStrategy(string dataStreamName, string baseBulkPathAndQuery)
     string RefreshTargets { get; }
@@ -996,12 +891,6 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
   interface IRolloverStrategy
     bool Rollover(RolloverContext context)
     Task<bool> RolloverAsync(RolloverContext context, CancellationToken ctx = default)
-
-  class IndexIngestStrategy<TDocument> : IDocumentIngestStrategy<TDocument>
-    IndexIngestStrategy(IndexChannelOptions<TDocument> options, string baseBulkPathAndQuery)
-    string RefreshTargets { get; }
-    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash)
-    string GetBulkUrl(string baseBulkPathAndQuery)
 
   static class IngestStrategies
     static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, IBootstrapStrategy? bootstrap = null) where TEvent : class

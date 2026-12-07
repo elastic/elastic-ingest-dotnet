@@ -68,5 +68,5 @@ else if (args.Contains("--bulk-sender"))
 	BenchmarkRunner.Run<BulkSenderBenchmarks>(config);
 }
 else
-	BenchmarkRunner.Run<BulkRequestCreationWithTemplatedIndexNameBenchmarks>(config);
+	BenchmarkRunner.Run<BulkRequestCreationForDataStreamBenchmarks>(config);
 #endif

@@ -89,4 +89,3 @@ var orchestrator = new IncrementalSyncOrchestrator<Article>(transport, primary, 
 
 - The base mapping is an embedded copy of registry version 4. A later change to `ai-index@mappings` on the cluster is composed in, but only reaches a generated mapping when the library is updated.
 - The data stream defaults of AI indices (90 day retention, `@timestamp` descending sort) are not applied. Configure retention through the bootstrap strategy.
-- Legacy channels (`IndexChannel`, `DataStreamChannel`) do not read the option. Use `IngestChannel` or the orchestrators.

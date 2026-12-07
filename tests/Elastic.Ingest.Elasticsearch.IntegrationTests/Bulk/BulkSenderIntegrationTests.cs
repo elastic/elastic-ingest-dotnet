@@ -163,8 +163,8 @@ public class BulkSenderIntegrationTests(IngestionCluster cluster) : IntegrationT
 		var index = $"{Prefix}-channel-identity";
 		await CleanupPrefixAsync(index);
 
-		var options = new IndexChannelOptions<BulkItDocClass>(Transport) { IndexFormat = index, ReturnItemIdentity = Track.Id | Track.Index };
-		using var channel = new IndexChannel<BulkItDocClass>(options);
+		var options = new IngestChannelOptions<BulkItDocClass>(Transport, TypeContexts.Index<BulkItDocClass>(index)) { ReturnItemIdentity = Track.Id | Track.Index };
+		using var channel = new IngestChannel<BulkItDocClass>(options);
 		var response = await channel.DirectWriteAsync(new BulkItDocClass { Id = "x", Name = "n1" }, new BulkItDocClass { Id = "y", Name = "n2" });
 
 		response.AllItemsPersisted().Should().BeTrue();
@@ -215,13 +215,11 @@ public class BulkSenderIntegrationTests(IngestionCluster cluster) : IntegrationT
 		var index = $"{Prefix}-channel";
 		await CleanupPrefixAsync(index);
 
-		var options = new IndexChannelOptions<BulkItDocClass>(Transport)
+		var options = new IngestChannelOptions<BulkItDocClass>(Transport, TypeContexts.Index<BulkItDocClass>(index, d => d.Id))
 		{
-			IndexFormat = index,
-			BulkOperationIdLookup = static d => d.Id,
 			BufferOptions = new BufferOptions { OutboundBufferMaxSize = 100, ExportMaxConcurrency = 2 }
 		};
-		using var channel = new IndexChannel<BulkItDocClass>(options);
+		using var channel = new IngestChannel<BulkItDocClass>(options);
 
 		var docs = Enumerable.Range(0, 1_050).Select(i => new BulkItDocClass { Id = $"d{i}", Name = $"n{i}" }).ToArray();
 		var result = await channel.IngestAllAsync(docs);

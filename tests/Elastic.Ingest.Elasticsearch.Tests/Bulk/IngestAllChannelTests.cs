@@ -24,10 +24,10 @@ public class IngestAllChannelTests
 	private static TestDocument[] Documents(int n) =>
 		Enumerable.Range(0, n).Select(i => new TestDocument { Timestamp = DateTimeOffset.UnixEpoch.AddSeconds(i) }).ToArray();
 
-	private static IndexChannel<TestDocument> Channel(ScriptedTransport t, int batch, int concurrency = 1, int retries = 1, TimeSpan? lifetime = null, FakeTimeProvider time = null) =>
-		new(new IndexChannelOptions<TestDocument>(t.Transport)
+	private static IngestChannel<TestDocument> Channel(ScriptedTransport t, int batch, int concurrency = 1, int retries = 1, TimeSpan? lifetime = null, FakeTimeProvider time = null) =>
+		new(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			BufferOptions = new BufferOptions
 			{
 				OutboundBufferMaxSize = batch,
@@ -88,9 +88,9 @@ public class IngestAllChannelTests
 		var t = ScriptedTransport.AlwaysSucceeds();
 		// The one test here on the system clock: it needs the inbound reader's own timers to run against real threads, a fake clock
 		// moved from the test either outruns those threads or never reaches them. Nothing asserts how long anything takes.
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(t.Transport)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			BufferOptions = new BufferOptions
 			{
 				OutboundBufferMaxSize = 5,

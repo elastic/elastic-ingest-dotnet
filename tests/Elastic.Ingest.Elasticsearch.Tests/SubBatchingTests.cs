@@ -49,14 +49,14 @@ public class SubBatchingTests
 			WaitHandle = wh,
 			ExportMaxRetries = 0,
 		};
-		var opts = new IndexChannelOptions<TestDocument>(client)
+		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
 			BufferOptions = bo,
 			ExportItemsAttemptCallback = (_, _) => Interlocked.Increment(ref exportAttempts),
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
 			ServerRejectionCallback = _ => Interlocked.Increment(ref rejections),
 		};
-		using var channel = new IndexChannel<TestDocument>(opts);
+		using var channel = new IngestChannel<TestDocument>(opts);
 
 		for (var i = 0; i < 3; i++) channel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
 		wh.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
@@ -95,14 +95,14 @@ public class SubBatchingTests
 			ExportMaxRetries = 0,
 			OutboundBufferMaxBytes = 1, // every ~100-byte event exceeds 1 byte → own sub-batch
 		};
-		var opts = new IndexChannelOptions<TestDocument>(client)
+		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
 			BufferOptions = bo,
 			ExportItemsAttemptCallback = (_, _) => Interlocked.Increment(ref exportAttempts),
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
 			ServerRejectionCallback = _ => Interlocked.Increment(ref rejections),
 		};
-		using var channel = new IndexChannel<TestDocument>(opts);
+		using var channel = new IngestChannel<TestDocument>(opts);
 
 		for (var i = 0; i < 3; i++) channel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
 		wh.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
@@ -136,13 +136,13 @@ public class SubBatchingTests
 			ExportMaxRetries = 0,
 			OutboundBufferMaxBytes = 1,  // real events are ~100 bytes → all "oversized"
 		};
-		var opts = new IndexChannelOptions<TestDocument>(client)
+		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
 			BufferOptions = bo,
 			ItemExceedsBytesBudgetCallback = (_, _) => Interlocked.Increment(ref oversizedCount),
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
 		};
-		using var channel = new IndexChannel<TestDocument>(opts);
+		using var channel = new IngestChannel<TestDocument>(opts);
 
 		channel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
 		wh.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
@@ -182,13 +182,13 @@ public class SubBatchingTests
 			ExportBackoffPeriod = _ => TimeSpan.FromMilliseconds(1),
 			OutboundBufferMaxBytes = 1,
 		};
-		var opts = new IndexChannelOptions<TestDocument>(client)
+		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
 			BufferOptions = bo,
 			ServerRejectionCallback = _ => Interlocked.Increment(ref rejections),
 			ExportRetryCallback = _ => Interlocked.Increment(ref retries),
 		};
-		using var channel = new IndexChannel<TestDocument>(opts);
+		using var channel = new IngestChannel<TestDocument>(opts);
 
 		channel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
 		channel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
@@ -222,17 +222,17 @@ public class SubBatchingTests
 			OutboundBufferMaxLifetime = TimeSpan.FromSeconds(30),
 			WaitHandle = wh,
 			ExportMaxRetries = 0,
-			// A TestDocument serializes to ~100 bytes of NDJSON (action header + source).
-			// 150-byte budget: 1 event fits, 2 events don't → 1 event per sub-batch.
-			OutboundBufferMaxBytes = 150,
+			// A TestDocument serializes to ~65 bytes of NDJSON (action header + source), see ActualEventByteSizeIsWithinExpectedRange.
+			// 90-byte budget: 1 event fits, 2 events don't → 1 event per sub-batch.
+			OutboundBufferMaxBytes = 90,
 		};
-		var opts = new IndexChannelOptions<TestDocument>(client)
+		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
 			BufferOptions = bo,
 			ServerRejectionCallback = _ => Interlocked.Increment(ref rejections),
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
 		};
-		using var channel = new IndexChannel<TestDocument>(opts);
+		using var channel = new IngestChannel<TestDocument>(opts);
 
 		channel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
 		channel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
@@ -270,13 +270,13 @@ public class SubBatchingTests
 			ExportMaxRetries = 0,
 			OutboundBufferMaxBytes = 1,
 		};
-		var opts = new IndexChannelOptions<TestDocument>(client)
+		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
 			BufferOptions = bo,
 			ExportItemsAttemptCallback = (_, _) => Interlocked.Increment(ref exportAttempts),
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
 		};
-		using var channel = new IndexChannel<TestDocument>(opts);
+		using var channel = new IngestChannel<TestDocument>(opts);
 
 		for (var i = 0; i < 4; i++) channel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
 		wh.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
@@ -319,13 +319,13 @@ public class SubBatchingTests
 			ExportMaxRetries = 0,
 			OutboundBufferMaxBytes = 1,
 		};
-		var opts = new IndexChannelOptions<TestDocument>(client)
+		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
 			BufferOptions = bo,
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
 			ServerRejectionCallback = list => rejectedItems = list,
 		};
-		using var channel = new IndexChannel<TestDocument>(opts);
+		using var channel = new IngestChannel<TestDocument>(opts);
 
 		// Write 4 events with distinct, verifiable timestamps.
 		for (var i = 0; i < 4; i++)
@@ -367,14 +367,13 @@ public class SubBatchingTests
 			ExportMaxRetries = 0,
 			OutboundBufferMaxBytes = 1,
 		};
-		var opts = new DataStreamChannelOptions<TestDocument>(client)
+		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.DataStreamContext<TestDocument>("logs"))
 		{
 			BufferOptions = bo,
-			DataStream = new DataStreamName("logs"),
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
 			ServerRejectionCallback = _ => Interlocked.Increment(ref rejections),
 		};
-		using var channel = new DataStreamChannel<TestDocument>(opts);
+		using var channel = new IngestChannel<TestDocument>(opts);
 
 		for (var i = 0; i < 3; i++)
 			channel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
@@ -413,12 +412,12 @@ public class SubBatchingTests
 			ExportMaxRetries = 0,
 			OutboundBufferMaxBytes = 1,
 		};
-		var opts = new IndexChannelOptions<TestDocument>(client)
+		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
 			BufferOptions = bo,
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
 		};
-		using var channel = new IndexChannel<TestDocument>(opts);
+		using var channel = new IngestChannel<TestDocument>(opts);
 
 		// Round 1
 		channel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
@@ -450,7 +449,7 @@ public class SubBatchingTests
 		var measureClient = TestSetup.CreateClient(v => v
 			.ClientCalls(c => c.BulkResponse(201))
 		);
-		var measureOpts = new IndexChannelOptions<TestDocument>(measureClient)
+		var measureOpts = new IngestChannelOptions<TestDocument>(measureClient, TestSetup.IndexContext<TestDocument>())
 		{
 			BufferOptions = new BufferOptions
 			{
@@ -462,7 +461,7 @@ public class SubBatchingTests
 			ExportResponseCallback = (r, _) =>
 				actualBytesPerEvent = (r as BulkResponse).ApiCallDetails.RequestBodyInBytes?.Length ?? 0,
 		};
-		using (var measureChannel = new IndexChannel<TestDocument>(measureOpts))
+		using (var measureChannel = new IngestChannel<TestDocument>(measureOpts))
 		{
 			measureChannel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
 			measureWh.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
@@ -482,7 +481,7 @@ public class SubBatchingTests
 		);
 		var totalItems = 0;
 		var splitWh = new CountdownEvent(1);
-		var splitOpts = new IndexChannelOptions<TestDocument>(splitClient)
+		var splitOpts = new IngestChannelOptions<TestDocument>(splitClient, TestSetup.IndexContext<TestDocument>())
 		{
 			BufferOptions = new BufferOptions
 			{
@@ -494,7 +493,7 @@ public class SubBatchingTests
 			},
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
 		};
-		using var splitChannel = new IndexChannel<TestDocument>(splitOpts);
+		using var splitChannel = new IngestChannel<TestDocument>(splitOpts);
 
 		splitChannel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
 		splitChannel.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });

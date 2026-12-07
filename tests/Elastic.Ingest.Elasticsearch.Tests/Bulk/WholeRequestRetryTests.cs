@@ -25,9 +25,9 @@ public class WholeRequestRetryTests
 	{
 		var reported = new ConcurrentBag<TestDocument>();
 		var t = new ScriptedTransport((attempt, r) => attempt < failures ? ScriptedResponse.Http(status) : Succeeded(r));
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(t.Transport)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			DisableDiagnostics = true,
 			BufferOptions = new BufferOptions
 			{

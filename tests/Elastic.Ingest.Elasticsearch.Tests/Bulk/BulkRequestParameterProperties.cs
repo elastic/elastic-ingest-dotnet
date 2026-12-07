@@ -122,9 +122,9 @@ public class BulkRequestParameterProperties
 		{
 			var (track, pipeline, requireDataStream, include, list, extras) = x;
 			var t = ScriptedTransport.AlwaysSucceeds();
-			using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(t.Transport)
+			using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 			{
-				IndexFormat = "my-index",
+				
 				ReturnItemIdentity = track,
 				Pipeline = pipeline,
 				RequireDataStream = requireDataStream,
@@ -168,7 +168,7 @@ public class BulkRequestParameterProperties
 			var t = ScriptedTransport.AlwaysSucceeds();
 			var sender = () => Sender(t, pipeline: blank);
 			sender.Should().Throw<ArgumentException>("a blank id would send 'pipeline=' and fail every request");
-			var channelOptions = () => new IndexChannelOptions<TestDocument>(t.Transport) { Pipeline = blank };
+			var channelOptions = () => new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>()) { Pipeline = blank };
 			channelOptions.Should().Throw<ArgumentException>();
 		}, iter: 100);
 
@@ -182,15 +182,15 @@ public class BulkRequestParameterProperties
 		var t = ScriptedTransport.AlwaysSucceeds();
 		foreach (var timeout in new[] { TimeSpan.Zero, TimeSpan.FromSeconds(-1), TimeSpan.FromTicks(5) })
 		{
-			var channel = () => new IndexChannelOptions<TestDocument>(t.Transport) { ServerTimeout = timeout };
+			var channel = () => new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>()) { ServerTimeout = timeout };
 			channel.Should().Throw<ArgumentOutOfRangeException>();
 		}
 		foreach (var shards in new[] { "", "-1", "two", "ALL", "1.5", " 1" })
 		{
-			var channel = () => new IndexChannelOptions<TestDocument>(t.Transport) { WaitForActiveShards = shards };
+			var channel = () => new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>()) { WaitForActiveShards = shards };
 			channel.Should().Throw<ArgumentException>(shards);
 		}
-		var routing = () => new IndexChannelOptions<TestDocument>(t.Transport) { Routing = "" };
+		var routing = () => new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>()) { Routing = "" };
 		routing.Should().Throw<ArgumentException>();
 	}
 
@@ -206,7 +206,7 @@ public class BulkRequestParameterProperties
 			{
 				Transport = t.Transport, BodyTypeInfo = BulkTestContext.Default.Doc, Action = static x => x.Item1, Body = static x => x.Item2, ReturnItemIdentity = track
 			};
-			var channel = () => new IndexChannelOptions<TestDocument>(t.Transport) { ReturnItemIdentity = track };
+			var channel = () => new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>()) { ReturnItemIdentity = track };
 			if (valid)
 			{
 				sender.Should().NotThrow();

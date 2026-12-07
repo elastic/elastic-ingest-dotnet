@@ -3,8 +3,9 @@
 // See the LICENSE file in the project root for more information
 
 using System.Text.Json.Serialization;
+using Elastic.Ingest.Elasticsearch;
 using Elastic.Ingest.Elasticsearch.Bulk;
-using Elastic.Ingest.Elasticsearch.DataStreams;
+using Elastic.Mapping;
 using Elastic.Transport;
 
 var cancellationTokenSource = new CancellationTokenSource();
@@ -20,7 +21,14 @@ var invoker = new InMemoryRequestInvoker();
 var pool = new StaticNodePool([new Node(new Uri("http://localhost:9200"))]);
 var configuration = new TransportConfiguration(pool, invoker);
 var transport = new DistributedTransport(configuration);
-var options = new DataStreamChannelOptions<MyDocument>(transport)
+// the channel writes where the type context says: the data stream logs-smoketest-default
+var typeContext = new ElasticsearchTypeContext(
+	() => "{}", () => "{}", () => "{}", "hash", "settings-hash", "mappings-hash",
+	new IndexStrategy { Type = "logs", Dataset = "smoketest", Namespace = "default" },
+	new SearchStrategy(),
+	EntityTarget.DataStream,
+	MappedType: typeof(MyDocument));
+var options = new IngestChannelOptions<MyDocument>(transport, typeContext)
 {
 	SerializerContext = ExampleJsonSerializerContext.Default,
 	ExportBufferCallback = () => Console.Write('.'),
@@ -29,7 +37,7 @@ var options = new DataStreamChannelOptions<MyDocument>(transport)
 	BufferOptions = { ExportMaxConcurrency = 1, OutboundBufferMaxSize = numDocs / 10 }
 };
 
-var channel = new DataStreamChannel<MyDocument>(options);
+var channel = new IngestChannel<MyDocument>(options);
 await PushToChannel(channel);
 await channel.WaitForDrainAsync();
 Console.WriteLine();
@@ -52,7 +60,7 @@ Console.WriteLine($"channel.IngestAllAsync read {pulled.Read} in {pulled.Batches
 
 
 
-async Task PushToChannel(DataStreamChannel<MyDocument> c)
+async Task PushToChannel(IngestChannel<MyDocument> c)
 {
 	var random = new Random();
 	ArgumentNullException.ThrowIfNull(c);

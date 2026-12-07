@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using Elastic.Channels;
 using Elastic.Ingest.Elasticsearch;
-using Elastic.Ingest.Elasticsearch.Semantic;
+using Elastic.Mapping;
 using Elastic.Transport;
 using Elastic.Transport.Products.Elasticsearch;
 
@@ -47,7 +47,7 @@ async Task DoWork()
 }
 
 
-async Task PushToChannel(SemanticIndexChannel<MyDocument> c)
+async Task PushToChannel(IngestChannel<MyDocument> c)
 {
 	var random = new Random();
 	ArgumentNullException.ThrowIfNull(c);
@@ -66,10 +66,6 @@ async Task PushToChannel(SemanticIndexChannel<MyDocument> c)
 		: $"---> Drained channel {c.InflightEvents} pending buffers.");
 	await c.RefreshAsync();
 
-	await c.ApplyAliasesAsync();
-	await c.ApplyLatestAliasAsync();
-	await c.ApplyActiveSearchAliasAsync();
-
 	async Task DoChannelWrite(int i, CancellationToken cancellationToken)
 	{
 		var message = $"Logging information {i} - Random value: {random.NextDouble()}";
@@ -81,15 +77,25 @@ async Task PushToChannel(SemanticIndexChannel<MyDocument> c)
 	}
 }
 
-SemanticIndexChannel<MyDocument> SetupElasticsearchChannel()
+IngestChannel<MyDocument> SetupElasticsearchChannel()
 {
 	var apiKey = Environment.GetEnvironmentVariable("ELASTIC_API_KEY") ?? throw new Exception();
 	var url = Environment.GetEnvironmentVariable("ELASTIC_URL") ?? throw new Exception();
 
 	var configuration = new ElasticsearchConfiguration(new Uri(url), new ApiKey(apiKey));
 	var transport = new DistributedTransport(configuration);
-	var c = new SemanticIndexChannel<MyDocument>(
-		new SemanticIndexChannelOptions<MyDocument>(transport)
+	// where the documents go and what the index looks like: one type context, no inference endpoint to create
+	var typeContext = new ElasticsearchTypeContext(
+		() => "{}",
+		() => """{ "properties": { "message": { "type": "text" } } }""",
+		() => "{}",
+		"hash", "settings-hash", "mappings-hash",
+		new IndexStrategy { WriteTarget = "playground", DatePattern = "yyyy.MM.dd.HHmmss" },
+		new SearchStrategy { ReadAlias = "playground-search" },
+		EntityTarget.Index,
+		MappedType: typeof(MyDocument));
+	var c = new IngestChannel<MyDocument>(
+		new IngestChannelOptions<MyDocument>(transport, typeContext)
 		{
 			BufferOptions = bufferOptions,
 			CancellationToken = cancellationTokenSource.Token,
@@ -97,25 +103,7 @@ SemanticIndexChannel<MyDocument> SetupElasticsearchChannel()
 			ExportResponseCallback = (c, _) =>
 			{
 				Console.WriteLine($"{c.ApiCallDetails.HttpMethod} Response: {c.ApiCallDetails.HttpStatusCode}");
-			},
-			InferenceCreateTimeout = TimeSpan.FromMinutes(5),
-			// language=json
-			GetMapping = (inferenceId, searchInferenceId) =>
-				$$"""
-				{
-				  "properties": {
-				    "message": {
-				        "type": "text",
-				        "fields": {
-				            "semantic": {
-				                "type": "semantic_text"
-				                "inference_id": "{{inferenceId}}"
-				            }
-				        }
-				    }
-				  }
-				}
-				"""
+			}
 		});
 
 	return c;

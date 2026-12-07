@@ -12,7 +12,7 @@ public class BulkRequestCreationForDataStreamBenchmarks : IDisposable
 {
 	private static readonly int DocumentsToIndex = 1_000;
 
-	private DataStreamChannelOptions<StockData>? _options;
+	private IngestChannelOptions<StockData>? _options;
 	private ITransport? _transport;
 	private TransportConfiguration? _transportConfiguration;
 	private StockData[] _data = Array.Empty<StockData>();
@@ -29,7 +29,7 @@ public class BulkRequestCreationForDataStreamBenchmarks : IDisposable
 
 		_transport = new DistributedTransport(_transportConfiguration);
 
-		_options = new DataStreamChannelOptions<StockData>(_transport)
+		_options = new IngestChannelOptions<StockData>(_transport, BenchContext.DataStream<StockData>())
 		{
 			BufferOptions = new Channels.BufferOptions
 			{

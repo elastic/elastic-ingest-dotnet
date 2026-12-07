@@ -3,7 +3,7 @@
 // See the LICENSE file in the project root for more information
 
 using Elastic.Channels;
-using Elastic.Ingest.Elasticsearch.Indices;
+using Elastic.Ingest.Elasticsearch;
 using Performance.Common;
 using Elastic.Transport;
 using JetBrains.Profiler.Api;
@@ -33,11 +33,10 @@ var transport = new DistributedTransport(configuration);
 
 MemoryProfiler.GetSnapshot("Before");
 
-var channelOptions = new IndexChannelOptions<StockData>(transport)
+var channelOptions = new IngestChannelOptions<StockData>(transport, BenchContext.Index<StockData>("stock-data-v8"))
 {
 	BufferOptions = new BufferOptions { OutboundBufferMaxSize = 5_000 },
 	DisableDiagnostics = disableDiagnostics,
-	IndexFormat = "stock-data-v8",
 	OutboundChannelExitedCallback = () =>
 	{
 		waitHandle.Set();
@@ -52,7 +51,7 @@ var channelOptions = new IndexChannelOptions<StockData>(transport)
 #endif
 };
 
-var indexChannel = new IndexChannel<StockData>(channelOptions);
+var indexChannel = new IngestChannel<StockData>(channelOptions);
 
 MemoryProfiler.GetSnapshot("Before write");
 

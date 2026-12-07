@@ -23,9 +23,9 @@ public class IngestAllDrainTests
 	{
 		var t = ScriptedTransport.AlwaysSucceeds();
 		// the inbound reader runs its own timers on real threads, nothing here asserts how long anything takes
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(t.Transport)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			BufferOptions = new BufferOptions { OutboundBufferMaxSize = 5, OutboundBufferMaxLifetime = TimeSpan.FromMilliseconds(50) }
 		});
 

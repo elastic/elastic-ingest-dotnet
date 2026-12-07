@@ -1,14 +1,16 @@
 ---
-navigation_title: Legacy channels
+navigation_title: Removed channels
 ---
 
-# Legacy channel migration
+# Removed channels: migrating to 1.0
 
-The specialized channel types (`DataStreamChannel`, `IndexChannel`, `CatalogChannel`, and semantic channel patterns) are superseded by `IngestChannel<T>` with composable strategies. This page shows how to migrate each legacy pattern.
+`IndexChannel<T>`, `DataStreamChannel<T>`, `CatalogIndexChannel<T>` and `SemanticIndexChannel<T>` (with their options, `IndexIngestStrategy` and `CatalogIngestStrategy`) are removed in 1.0. `IngestChannel<T>` with an `ElasticsearchTypeContext` is the one channel for the Elasticsearch targets. This page shows how to move each one.
+
+The channel writes where its type context says. The context comes from the mapping source generator (`[ElasticsearchMappingContext]` with `[Index<T>]` or `[DataStream<T>]`), or from an `ElasticsearchTypeContext` you build yourself.
 
 ## DataStreamChannel -> IngestChannel
 
-**Before (deprecated):**
+**Before:**
 
 ```csharp
 var channel = new DataStreamChannel<LogEvent>(
@@ -23,29 +25,26 @@ var channel = new DataStreamChannel<LogEvent>(
 
 ```csharp
 [ElasticsearchMappingContext]
-[DataStream<LogEvent>(
-    Type = "logs",
-    Dataset = "myapp",
-    Namespace = "default"
-)]
+[DataStream<LogEvent>(Type = "logs", Dataset = "myapp", Namespace = "default")]
 public static partial class LogContext;
 
 var options = new IngestChannelOptions<LogEvent>(transport, LogContext.LogEvent.Context);
 using var channel = new IngestChannel<LogEvent>(options);
 ```
 
-The channel auto-selects `DataStreamIngestStrategy` and creates data stream templates during bootstrap.
+The channel creates the data stream templates during bootstrap.
 
-## IndexChannel -> IngestChannel
+## IndexChannel and CatalogIndexChannel -> IngestChannel
 
-**Before (deprecated):**
+**Before:**
 
 ```csharp
 var channel = new IndexChannel<Product>(
     new IndexChannelOptions<Product>(transport)
     {
         IndexFormat = "products-{0:yyyy.MM.dd}",
-        TimestampLookup = p => p.UpdatedAt
+        TimestampLookup = p => p.UpdatedAt,
+        BulkOperationIdLookup = p => p.Sku
     }
 );
 ```
@@ -54,65 +53,33 @@ var channel = new IndexChannel<Product>(
 
 ```csharp
 [ElasticsearchMappingContext]
-[Index<Product>(
-    Name = "products",
-    DatePattern = "yyyy.MM.dd"
-)]
+[Index<Product>(Name = "products", DatePattern = "yyyy.MM.dd")]
 public static partial class ProductContext;
 
 var options = new IngestChannelOptions<Product>(transport, ProductContext.Product.Context);
 using var channel = new IngestChannel<Product>(options);
 ```
 
-The `[Timestamp]` attribute on your document type replaces `TimestampLookup`. The `DatePattern` replaces the format string.
+| Was | Is |
+|---|---|
+| `IndexFormat` | `Name` and `DatePattern` of `[Index<T>]` |
+| `BulkOperationIdLookup` | `[Id]` on the document: an `index` operation with that `_id` instead of `create` |
+| `ScriptedHashBulkUpsertLookup` | `[ContentHash]` on the document: the scripted hash upsert, and hash based reuse of the index |
+| catalog aliases | `WriteAlias` and `ReadAlias` of `[Index<T>]` |
 
-## CatalogChannel -> IngestChannel
+Without `[Id]` the channel sends `create` operations.
 
-**Before (deprecated):**
+## What 1.0 does not carry over
 
-```csharp
-var options = new IngestChannelOptions<Product>(transport, MyContext.Product);
-options.IngestStrategy = new CatalogIngestStrategy<Product>(
-    MyContext.Product, "products", options.BulkPathAndQuery
-);
-var channel = new IngestChannel<Product>(options);
-```
+- `TimestampLookup` and `IndexOffset`: the index name no longer follows a per document timestamp. A date pattern rolls the index per run (see the orchestrators).
+- `BulkUpsertLookup` (a partial `update` per document) and `OperationMode`: a document is created, or indexed when it has an `[Id]`.
+- A format lambda for the index name: the name is the context's `WriteTarget` with its date pattern.
 
-**After:**
+If you need one of these, open an issue with the use case.
 
-```csharp
-[ElasticsearchMappingContext]
-[Index<Product>(
-    Name = "products",
-    WriteAlias = "products",
-    ReadAlias = "products-search",
-    DatePattern = "yyyy.MM.dd.HHmmss"
-)]
-public static partial class CatalogContext;
+## SemanticIndexChannel -> IngestChannel
 
-var options = new IngestChannelOptions<Product>(transport, CatalogContext.Product.Context);
-using var channel = new IngestChannel<Product>(options);
-```
-
-With `[Id]` on the document, the `TypeContextIndexIngestStrategy` uses `index` operations (upserts) automatically. Add `[ContentHash]` for hash-based provisioning, and configure `WriteAlias`/`ReadAlias` for alias management.
-
-## Semantic channel -> IngestChannel
-
-**Before (deprecated):**
-
-```csharp
-var options = new IngestChannelOptions<Article>(transport, MyContext.Article);
-options.BootstrapStrategy = new DefaultBootstrapStrategy(
-    new InferenceEndpointStep("my-elser-endpoint", numThreads: 2),
-    new ComponentTemplateStep(),
-    new DataStreamTemplateStep()
-);
-var channel = new IngestChannel<Article>(options);
-```
-
-**After:**
-
-The semantic channel was already using `IngestChannel<T>` with `InferenceEndpointStep`. Use the `IngestStrategies` factory and pass a custom bootstrap strategy:
+The channel created the inference endpoint itself before it bootstrapped. In 1.0 you create it with `InferenceEndpointStep` in the bootstrap strategy:
 
 ```csharp
 var bootstrap = new DefaultBootstrapStrategy(
@@ -120,20 +87,11 @@ var bootstrap = new DefaultBootstrapStrategy(
     new ComponentTemplateStep(),
     new IndexTemplateStep()
 );
-var strategy = IngestStrategies.Index<Article>(
-    MyContext.Article.Context, bootstrap);
-var options = new IngestChannelOptions<Article>(transport, strategy,
-    MyContext.Article.Context);
+var strategy = IngestStrategies.Index<Article>(MyContext.Article.Context, bootstrap);
+var options = new IngestChannelOptions<Article>(transport, strategy, MyContext.Article.Context);
 using var channel = new IngestChannel<Article>(options);
 ```
 
-## Key differences
+## Bootstrap in a constructor
 
-| Feature | Legacy channels | IngestChannel&lt;T&gt; |
-|---------|----------------|-------------------------------|
-| Strategy configuration | Built-in, fixed | Composable, pluggable |
-| Auto-configuration | None | From `ElasticsearchTypeContext` |
-| Provisioning | Manual | Hash-based reuse (automatic) |
-| Alias management | Manual | `LatestAndSearchAliasStrategy` (automatic) |
-| Rollover | Not supported | `ManualRolloverStrategy` |
-| Orchestration | Not supported | `IncrementalSyncOrchestrator` |
+A logging integration that bootstrapped from the channel's constructor can set `BootstrapMode = BootstrapMode.BeforeFirstExport`: the constructor starts nothing, and the export loop bootstraps once before the first export while writes buffer.

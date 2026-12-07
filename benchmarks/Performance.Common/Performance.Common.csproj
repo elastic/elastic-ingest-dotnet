@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Elastic.Mapping\Elastic.Mapping.csproj" />
+  </ItemGroup>
+
 </Project>

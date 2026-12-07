@@ -11,7 +11,7 @@ namespace Elastic.Ingest.Elasticsearch.Strategies;
 
 /// <summary>
 /// Provisioning strategy that reuses an existing index when the template hash matches.
-/// Extracted from CatalogIndexChannel's TryReuseIndex logic.
+/// Reuses the index behind the write alias when its template hash is the one the channel renders.
 /// </summary>
 public class HashBasedReuseProvisioning : IIndexProvisioningStrategy
 {

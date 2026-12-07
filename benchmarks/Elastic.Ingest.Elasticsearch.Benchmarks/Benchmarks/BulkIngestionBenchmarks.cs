@@ -14,7 +14,7 @@ public class BulkIngestionBenchmarks : IDisposable
 
 	private readonly ManualResetEvent _waitHandle = new(false);
 	private StockData[] _data = Array.Empty<StockData>();
-	private IndexChannelOptions<StockData>? _options;
+	private IngestChannelOptions<StockData>? _options;
 
 #if DEBUG
 	private long _responses;
@@ -40,7 +40,7 @@ public class BulkIngestionBenchmarks : IDisposable
 				new InMemoryRequestInvoker(StockData.CreateSampleDataSuccessWithFilterPathResponseBytes(MaxExportSize))));
 
 #pragma warning disable CS0618 // Type or member is obsolete
-		_options = new IndexChannelOptions<StockData>(transport)
+		_options = new IngestChannelOptions<StockData>(transport, BenchContext.Index<StockData>("stock-data-v8"))
 		{
 			BufferOptions = new Channels.BufferOptions
 			{
@@ -48,7 +48,6 @@ public class BulkIngestionBenchmarks : IDisposable
 			},
 			DisableDiagnostics = DisableDiagnostics,
 			UseReadOnlyMemory = UseReadOnlyMemory,
-			IndexFormat = "stock-data-v8",
 			OutboundChannelExitedCallback = () => _waitHandle.Set(),
 #if DEBUG
 			ExportResponseCallback = (response, a) =>
@@ -65,7 +64,7 @@ public class BulkIngestionBenchmarks : IDisposable
 	[Benchmark]
 	public void BulkAll()
 	{
-		var channel = new IndexChannel<StockData>(_options!);
+		var channel = new IngestChannel<StockData>(_options!);
 
 		channel.TryWriteMany(_data);
 		channel.TryComplete();

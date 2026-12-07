@@ -14,7 +14,7 @@ Channels are designed for high-throughput fire-and-forget ingestion: documents a
 
 ## Usage
 
-`DirectWriteAsync` is available on all Elasticsearch channel types: `IndexChannel`, `DataStreamChannel`, `IngestChannel`, `CatalogIndexChannel`, and `SemanticIndexChannel`.
+`DirectWriteAsync` is available on `IngestChannel<T>`, for an index and a data stream target.
 
 ### Single document
 

@@ -153,7 +153,3 @@ await foreach (var progress in reindex.MonitorAsync())
 ## Documentation
 
 Full documentation: **<https://elastic.github.io/elastic-ingest-dotnet/>**
-
-## Legacy channels
-
-`DataStreamChannel<>` and `IndexChannel<>` still exist for backward compatibility but `IngestChannel<T>` with composable strategies is the recommended API for all new code.

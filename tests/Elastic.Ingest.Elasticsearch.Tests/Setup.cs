@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using Elastic.Channels;
-using Elastic.Ingest.Elasticsearch.Indices;
+using Elastic.Mapping;
 using Elastic.Transport;
 using Elastic.Transport.VirtualizedCluster;
 using Elastic.Transport.VirtualizedCluster.Components;
@@ -41,6 +41,28 @@ public static class TestSetup
 
 	public static ITransport SharedTransport => LazySharedTransport.Value;
 
+	/// <summary>The type context a test document is indexed with: one index, <c>testdocument</c>.</summary>
+	public static ElasticsearchTypeContext IndexContext<T>(string writeTarget = "testdocument") => new(
+		() => "{}", () => "{}", () => "{}", "hash", "settings-hash", "mappings-hash",
+		new IndexStrategy { WriteTarget = writeTarget },
+		new SearchStrategy(),
+		EntityTarget.Index,
+		MappedType: typeof(T));
+
+	/// <summary>Options of a channel that writes <typeparamref name="T"/> to a fixed index.</summary>
+	public static IngestChannelOptions<T> IndexOptions<T>(ITransport transport, string writeTarget = "testdocument") where T : class =>
+		new(transport, IndexContext<T>(writeTarget));
+
+	/// <summary>The type context of a data stream <c>{type}-{dataset}-{namespace}</c>.</summary>
+	public static ElasticsearchTypeContext DataStreamContext<T>(string type = "logs", string dataset = "generic", string @namespace = "default") => new(
+		() => "{}", () => "{}", () => "{}", "hash", "settings-hash", "mappings-hash",
+		new IndexStrategy { Type = type, Dataset = dataset, Namespace = @namespace },
+		new SearchStrategy(),
+		EntityTarget.DataStream,
+		MappedType: typeof(T));
+
+	public static IngestChannelOptions<TestDocument> IndexOptions(ITransport transport) => IndexOptions<TestDocument>(transport);
+
 	public static ITransport CreateClient(Func<VirtualCluster, VirtualCluster> setup) =>
 		setup(Virtual.Elasticsearch.Bootstrap(numberOfNodes: 1).Ping(c => c.SucceedAlways()))
 			.StaticNodePool()
@@ -70,7 +92,7 @@ public static class TestSetup
 				ExportMaxRetries = 3,
 				ExportBackoffPeriod = _ => TimeSpan.FromMilliseconds(1),
 			};
-			ChannelOptions = new IndexChannelOptions<TestDocument>(transport)
+			ChannelOptions = new IngestChannelOptions<TestDocument>(transport, TestSetup.IndexContext<TestDocument>())
 			{
 				BufferOptions = BufferOptions,
 #pragma warning disable CS0618
@@ -83,14 +105,14 @@ public static class TestSetup
 				ExportRetryCallback = (_) => Interlocked.Increment(ref _retries),
 				ExportExceptionCallback= (e) => LastException = e
 			};
-			Channel = new IndexChannel<TestDocument>(ChannelOptions);
+			Channel = new IngestChannel<TestDocument>(ChannelOptions);
 		}
 
-		public IndexChannel<TestDocument> Channel { get; }
+		public IngestChannel<TestDocument> Channel { get; }
 
 		public ITransport Transport { get; }
 
-		public IndexChannelOptions<TestDocument> ChannelOptions { get; }
+		public IngestChannelOptions<TestDocument> ChannelOptions { get; }
 
 		public BufferOptions BufferOptions { get; }
 
