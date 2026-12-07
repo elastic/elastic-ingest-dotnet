@@ -134,4 +134,40 @@ public class IncrementalSyncCharacterizationTests
 		d.Content(PrimaryRead).Should().BeEmpty("every document is older than this run");
 		d.Content(SecondaryRead).Should().BeEmpty();
 	}
+
+	// ---- SM6: a completion that changed the cluster resumes where it stopped ------------------------------------------------------
+
+	[Test]
+	public async Task ACompletionThatFailedAfterItChangedTheClusterResumesWithoutRepeatingFinishedSteps()
+	{
+		var d = Driver(out var c);
+		await d.RunAsync(Docs("a", "b", "c"));
+		using var orchestrator = new IncrementalSyncOrchestrator<ModelDocument>(c.Transport, Primary(), Secondary())
+		{
+			FixedBatchTimestamp = d.NextBatch,
+			ConfigurePrimary = o => o.SerializerContext = ModelContext.Default,
+			ConfigureSecondary = o => o.SerializerContext = ModelContext.Default,
+		};
+		await orchestrator.StartAsync(BootstrapMethod.Failure);
+		foreach (var doc in Docs("b", "c", "d"))
+			orchestrator.TryWrite(new ModelDocument { Id = doc.Id, Content = doc.Content });
+		var before = c.Requests.Count;
+		// the cleanup of the primary comes after both reindexes: it fails once
+		var failed = false;
+		c.Faults = r => !failed && r.Method == "POST" && r.Path.EndsWith("_delete_by_query", System.StringComparison.Ordinal) ? Fail() : null;
+		ModelFault Fail() { failed = true; return new ModelFault.Status(500); }
+
+		var first = async () => await orchestrator.CompleteAsync(System.TimeSpan.FromSeconds(30));
+		await first.Should().ThrowAsync<System.Exception>();
+
+		var write = () => orchestrator.TryWrite(new ModelDocument { Id = "e", Content = "e" });
+		write.Should().Throw<System.InvalidOperationException>("the completion changed the cluster, so the run can no longer take documents");
+
+		(await orchestrator.CompleteAsync(System.TimeSpan.FromSeconds(30))).Should().BeTrue();
+
+		var reindexes = c.Requests.Skip(before).Count(r => r.Method == "POST" && r.Path == "_reindex");
+		reindexes.Should().Be(2, "the reindex of the updates and the reindex of the deletes ran once each, the resume did not repeat them");
+		d.Content(PrimaryRead).Keys.Should().Equal("b", "c", "d");
+		d.Content(SecondaryRead).Keys.Should().Equal("b", "c", "d");
+	}
 }

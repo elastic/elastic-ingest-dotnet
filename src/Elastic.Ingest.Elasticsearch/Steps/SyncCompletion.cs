@@ -14,7 +14,7 @@ using Elastic.Transport;
 namespace Elastic.Ingest.Elasticsearch.Steps;
 
 /// <summary>A step of a completion that is a piece of code with a name. It changes the cluster, and needs nothing from the context.</summary>
-internal sealed class SyncStep(string name, Func<CancellationToken, Task> run) : IIngestStep
+internal sealed class SyncStep(string name, Func<CancellationToken, Task> run, CompletionJournal? journal = null) : IIngestStep
 {
 	public string Name => name;
 
@@ -22,11 +22,22 @@ internal sealed class SyncStep(string name, Func<CancellationToken, Task> run) :
 
 	public IReadOnlyCollection<ContextKey> Provides { get; } = [];
 
-	public bool MutatesCluster => true;
+	public bool MutatesCluster => journal != null;
 
 	public async Task<StepOutcome> RunAsync(IngestContext context, CancellationToken ctx = default)
 	{
+		if (journal == null)
+		{
+			await run(ctx).ConfigureAwait(false);
+			return StepOutcome.Succeeded();
+		}
+
+		// a step that changed the cluster and finished is not repeated when the completion resumes
+		if (journal.IsDone(name))
+			return StepOutcome.Skipped("done before the completion was interrupted");
+		journal.Mutated = true;
 		await run(ctx).ConfigureAwait(false);
+		journal.MarkDone(name);
 		return StepOutcome.Succeeded();
 	}
 }
@@ -133,7 +144,10 @@ internal sealed class SyncCompletion<TEvent> where TEvent : class
 	public Action<string, ReindexProgress>? OnReindexProgress { get; init; }
 	public Action<string, DeleteByQueryProgress>? OnDeleteByQueryProgress { get; init; }
 
-	private string? _secondaryTarget;
+	/// <summary>What the completion has done so far, kept across attempts.</summary>
+	public required CompletionJournal Journal { get; init; }
+
+	private string? _secondaryTarget { get => Journal.SecondaryTarget; set => Journal.SecondaryTarget = value; }
 
 	/// <summary>The completion of an incremental sync: Reindex mode also deletes what the run did not send.</summary>
 	public StepPlan IncrementalPlan(IngestSyncStrategy strategy) =>
@@ -187,71 +201,89 @@ internal sealed class SyncCompletion<TEvent> where TEvent : class
 		new(name, async ctx => TaskFailure.Require(await Secondary.RefreshAsync(ctx).ConfigureAwait(false), "refresh of the secondary"));
 
 	private SyncStep SwapPrimary(string name = "swap-primary") =>
-		new(name, async ctx => TaskFailure.Require(await Primary.ApplyAliasesAsync(PrimaryIndexName, ctx).ConfigureAwait(false), "alias switch of the primary"));
+		new(
+			name,
+			async ctx => TaskFailure.Require(await Primary.ApplyAliasesAsync(PrimaryIndexName, ctx).ConfigureAwait(false), "alias switch of the primary"),
+			Journal
+		);
 
 	private SyncStep SwapSecondary(string name = "swap-secondary") =>
 		new(
 			name,
-			async ctx => TaskFailure.Require(await Secondary.ApplyAliasesAsync(SecondaryIndexName, ctx).ConfigureAwait(false), "alias switch of the secondary")
+			async ctx => TaskFailure.Require(await Secondary.ApplyAliasesAsync(SecondaryIndexName, ctx).ConfigureAwait(false), "alias switch of the secondary"),
+			Journal
 		);
 
 	// the secondary may have been removed since the start: it is then created before the reindex
 	private SyncStep EnsureSecondaryTarget() =>
-		new("ensure-secondary-target", async ctx =>
-		{
-			var secondaryTarget = SecondaryReindexTarget;
-			if (!await Probe.ExistsAsync(Transport, SecondaryWriteAlias, ctx).ConfigureAwait(false))
+		new(
+			"ensure-secondary-target",
+			async ctx =>
 			{
-				await Secondary.BootstrapElasticsearchAsync(BootstrapMethod.Failure, ctx).ConfigureAwait(false);
-				secondaryTarget = SecondaryWriteAlias;
-				await Transport.PutAsync<StringResponse>(secondaryTarget, PostData.String("{}"), ctx).ConfigureAwait(false);
-			}
+				var secondaryTarget = SecondaryReindexTarget;
+				if (!await Probe.ExistsAsync(Transport, SecondaryWriteAlias, ctx).ConfigureAwait(false))
+				{
+					await Secondary.BootstrapElasticsearchAsync(BootstrapMethod.Failure, ctx).ConfigureAwait(false);
+					secondaryTarget = SecondaryWriteAlias;
+					await Transport.PutAsync<StringResponse>(secondaryTarget, PostData.String("{}"), ctx).ConfigureAwait(false);
+				}
 
-			_secondaryTarget = string.IsNullOrEmpty(secondaryTarget) ? SecondaryWriteAlias : secondaryTarget;
-		});
+				_secondaryTarget = string.IsNullOrEmpty(secondaryTarget) ? SecondaryWriteAlias : secondaryTarget;
+			},
+			Journal
+		);
 
 	// Strict "gt": documents whose last_updated equals the cutoff were reindexed in the previous batch, and reindexing them again would wipe their AI-enriched fields.
 	private SyncStep ReindexUpdates() =>
 		new(
 			"reindex-updates",
-			ctx => ReindexAsync("reindex-updates", PrimaryWriteAlias, _secondaryTarget!, RangeQuery(LastUpdatedField, "gt", ReindexCutoff), null, ctx)
+			ctx => ReindexAsync("reindex-updates", PrimaryWriteAlias, _secondaryTarget!, RangeQuery(LastUpdatedField, "gt", ReindexCutoff), null, ctx),
+			Journal
 		);
 
 	private SyncStep ReindexDeletes() =>
-		new("reindex-deletes", ctx =>
-		{
-			var query = RangeQuery(BatchIndexDateField, "lt", BatchTimestamp);
-			var body =
-				$$"""
+		new(
+			"reindex-deletes",
+			ctx =>
+			{
+				var query = RangeQuery(BatchIndexDateField, "lt", BatchTimestamp);
+				var body =
+					$$"""
 				{
 					"source": { "index": "{{PrimaryWriteAlias}}", "query": {{query}} },
 					"dest": { "index": "{{_secondaryTarget}}", "op_type": "index" },
 					"script": { "source": "ctx.op = 'delete'", "lang": "painless" }
 				}
 				""";
-			return ReindexAsync("reindex-deletes", PrimaryWriteAlias, _secondaryTarget!, null, body, ctx);
-		});
+				return ReindexAsync("reindex-deletes", PrimaryWriteAlias, _secondaryTarget!, null, body, ctx);
+			},
+			Journal
+		);
 
 	private SyncStep DeleteStale(string label, string alias) => DeleteStale(label, () => alias);
 
 	private SyncStep DeleteStale(string label, Func<string> alias) =>
-		new(label, async ctx =>
-		{
-			var dbq = new DeleteByQuery(
-				Transport,
-				new DeleteByQueryOptions
-				{
-					TimeProvider = Primary.Options.BufferOptions.TimeProvider,
-					Index = alias(),
-					QueryBody = RangeQuery(BatchIndexDateField, "lt", BatchTimestamp),
-				}
-			);
-			await foreach (var progress in dbq.MonitorAsync(ctx).ConfigureAwait(false))
+		new(
+			label,
+			async ctx =>
 			{
-				OnDeleteByQueryProgress?.Invoke(label, progress);
-				TaskFailure.ThrowIfFailed(label, progress.IsCompleted, progress.Error);
-			}
-		});
+				var dbq = new DeleteByQuery(
+					Transport,
+					new DeleteByQueryOptions
+					{
+						TimeProvider = Primary.Options.BufferOptions.TimeProvider,
+						Index = alias(),
+						QueryBody = RangeQuery(BatchIndexDateField, "lt", BatchTimestamp),
+					}
+				);
+				await foreach (var progress in dbq.MonitorAsync(ctx).ConfigureAwait(false))
+				{
+					OnDeleteByQueryProgress?.Invoke(label, progress);
+					TaskFailure.ThrowIfFailed(label, progress.IsCompleted, progress.Error);
+				}
+			},
+			Journal
+		);
 
 	private async Task ReindexAsync(string label, string source, string dest, string? query, string? body, CancellationToken ctx)
 	{
