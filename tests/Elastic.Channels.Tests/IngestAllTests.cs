@@ -220,4 +220,69 @@ public class IngestAllTests
 			return new NoopBufferedChannel.NoopResponse();
 		}
 	}
+	[Test]
+	public async Task ProgressIsReportedAfterEveryBatchOneAtATimeAndEndsEqualToTheResult()
+	{
+		await Gen.Select(Gen.Int[0, 200], Gen.Int[1, 20], Gen.Int[1, 5], Gen.Bool).SampleAsync(async x =>
+		{
+			var (n, batch, conc, useAsync) = x;
+			using var channel = new NoopBufferedChannel(new BufferOptions { OutboundBufferMaxSize = batch, ExportMaxConcurrency = conc });
+			var seen = new List<IngestProgress>();
+			var inside = 0;
+			var overlapped = false;
+			void OnProgress(IngestProgress p)
+			{
+				if (Interlocked.Increment(ref inside) > 1)
+					overlapped = true;
+				seen.Add(p);
+				Thread.Sleep(0);
+				Interlocked.Decrement(ref inside);
+			}
+
+			var result = useAsync
+				? await channel.IngestAllAsync(AsyncEvents(n), conc, OnProgress)
+				: await channel.IngestAllAsync(Events(n), conc, OnProgress);
+
+			overlapped.Should().BeFalse();
+			seen.Should().HaveCount((int)result.Batches);
+			seen.Select(p => p.BatchesSettled).Should().Equal(Enumerable.Range(1, seen.Count).Select(i => (long)i));
+			seen.Select(p => p.ItemsSettled).Should().BeInAscendingOrder();
+			if (seen.Count > 0)
+			{
+				seen[^1].Read.Should().Be(result.Read);
+				seen[^1].ItemsSettled.Should().Be(result.Read);
+				seen[^1].Failed.Should().Be(result.RetriesExhausted);
+			}
+		}, iter: 100);
+	}
+	[Test]
+	public async Task ProgressCountsTheItemsOfBatchesThatKeptFailingAsFailed()
+	{
+		using var channel = new FlakyChannel();
+		var seen = new List<IngestProgress>();
+		var result = await channel.IngestAllAsync(Events(100), 1, seen.Add);
+
+		result.Batches.Should().Be(10);
+		result.RetriesExhausted.Should().Be(50, "every second batch of ten throws");
+		seen.Select(p => p.Failed).Should().Equal(0L, 10L, 10L, 20L, 20L, 30L, 30L, 40L, 40L, 50L);
+		seen[^1].Succeeded.Should().Be(50);
+	}
+
+	private sealed class FlakyChannel : BufferedChannelBase<FlakyChannel.Opts, NoopBufferedChannel.NoopEvent, NoopBufferedChannel.NoopResponse>
+	{
+		private int _calls;
+
+		public FlakyChannel() : base(new Opts
+		{
+			BufferOptions = new BufferOptions { OutboundBufferMaxSize = 10, ExportMaxConcurrency = 1, ExportMaxRetries = 0 }
+		})
+		{ }
+
+		public sealed class Opts : ChannelOptionsBase<NoopBufferedChannel.NoopEvent, NoopBufferedChannel.NoopResponse>;
+
+		protected override Task<NoopBufferedChannel.NoopResponse> ExportAsync(ArraySegment<NoopBufferedChannel.NoopEvent> buffer, CancellationToken ctx = default) =>
+			Interlocked.Increment(ref _calls) % 2 == 0
+				? throw new InvalidOperationException("push back")
+				: Task.FromResult(new NoopBufferedChannel.NoopResponse());
+	}
 }

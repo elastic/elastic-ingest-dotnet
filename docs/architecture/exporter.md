@@ -40,7 +40,7 @@ flowchart LR
 | Concurrency | `MaxConcurrency` (own `_inflight` list; ignores `ExportConcurrencyTarget`, the push gate and the shared limiter's decisions) | `Environment.ProcessorCount` |
 | Retry | the channel's | `BulkRetryPolicy` of the sender, overridable per call |
 | Cancellation | stops reading; exports run on the channel's token (`ctx` is not passed on) | stops reading and cancels sends |
-| Failures | counts (`Exhausted`) | every failure with its position, unbounded |
+| Failures | counts (`Exhausted`) | every failure with its position, unbounded (now capped, see below) |
 | Progress | none | none |
 
 ## The pump

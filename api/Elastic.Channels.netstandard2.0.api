@@ -53,7 +53,9 @@ namespace Elastic.Channels
     protected CancellationTokenSource TokenSource { get; }
     virtual void Dispose()
     protected abstract Task<TResponse> ExportAsync(ArraySegment<TEvent> buffer, CancellationToken ctx = default)
+    Task<IngestAllResult> IngestAllAsync(IAsyncEnumerable<TEvent> source, int? maxConcurrency, Action<IngestProgress>? onProgress, CancellationToken ctx = default)
     Task<IngestAllResult> IngestAllAsync(IAsyncEnumerable<TEvent> source, int? maxConcurrency = default, CancellationToken ctx = default)
+    Task<IngestAllResult> IngestAllAsync(IEnumerable<TEvent> source, int? maxConcurrency, Action<IngestProgress>? onProgress, CancellationToken ctx = default)
     Task<IngestAllResult> IngestAllAsync(IEnumerable<TEvent> source, int? maxConcurrency = default, CancellationToken ctx = default)
     protected virtual ArraySegment<TEvent> RetryBuffer(TResponse response, ArraySegment<TEvent> currentBuffer, IWriteTrackingBuffer statistics)
     override string ToString()
@@ -116,6 +118,15 @@ namespace Elastic.Channels
     long Batches { get; }
     long Read { get; }
     long RetriesExhausted { get; }
+
+  readonly struct IngestProgress
+    IngestProgress(long read, long batches, long batchesSettled, long itemsSettled, long failed)
+    long Batches { get; }
+    long BatchesSettled { get; }
+    long Failed { get; }
+    long ItemsSettled { get; }
+    long Read { get; }
+    long Succeeded { get; }
 
   abstract class ResponseItemsBufferedChannelBase<TChannelOptions, TEvent, TResponse, TBulkResponseItem> : BufferedChannelBase<TChannelOptions, TEvent, TResponse> where TChannelOptions : ResponseItemsChannelOptionsBase<TEvent, TResponse, TBulkResponseItem> where TEvent : class where TResponse : class, new()
     protected ResponseItemsBufferedChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TEvent, TResponse>>? callbackListeners)
