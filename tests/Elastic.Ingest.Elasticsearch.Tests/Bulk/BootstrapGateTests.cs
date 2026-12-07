@@ -55,15 +55,24 @@ public class BootstrapGateTests
 		var runs = 0;
 		var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-		Task Export(bool succeed) => Task.Run(() => gate.EnsureAsync(async _ =>
+		var started = 0;
+		Task Export(bool succeed) => Task.Run(() =>
 		{
-			Interlocked.Increment(ref runs);
-			await release.Task;
-			if (!succeed)
-				throw new InvalidOperationException("the bootstrap failed");
-		}, CancellationToken.None));
+			Interlocked.Increment(ref started);
+			return gate.EnsureAsync(async _ =>
+			{
+				Interlocked.Increment(ref runs);
+				await release.Task;
+				if (!succeed)
+					throw new InvalidOperationException("the bootstrap failed");
+			}, CancellationToken.None);
+		});
 
 		var exports = Enumerable.Range(0, 8).Select(_ => Export(succeed: false)).ToArray();
+		// an export that reaches the gate after the failure runs the bootstrap itself, which is right: wait until every export has started
+		// before the bootstrap is released, a thread pool that is slow to start them must not decide the outcome
+		while (Volatile.Read(ref started) < exports.Length)
+			await Task.Yield();
 		await Task.Delay(50);
 		release.SetResult(true);
 		var outcomes = await Task.WhenAll(exports.Select(async e => { try { await e; return null; } catch (Exception ex) { return ex; } }));
