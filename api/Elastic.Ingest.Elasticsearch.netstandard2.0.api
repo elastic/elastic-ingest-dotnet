@@ -208,6 +208,10 @@ namespace Elastic.Ingest.Elasticsearch
     Reindex = 0
     Multiplex = 1
 
+  static class IngestWorkflows
+    static ISyncOrchestrator<TEvent> DeltaSync<TEvent>(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary) where TEvent : class
+    static ISyncOrchestrator<TEvent> IncrementalSync<TEvent>(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary) where TEvent : class
+
   sealed class OrchestratedIngestResult
     bool Completed { get; }
     ISyncOrchestratorContext Context { get; }
