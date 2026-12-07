@@ -51,6 +51,7 @@ namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Semantic;
  *   │ 5. Verify semantic_content analyzer in index settings       │
  *   └─────────────────────────────────────────────────────────────┘
  */
+[Category("RunnerDependent")]
 [ClassDataSource<TrialCluster>(Shared = SharedType.Keyed, Key = nameof(TrialCluster))]
 public class SemanticIngestionTests(TrialCluster cluster)
 	: IntegrationTestBase<TrialCluster>(cluster)

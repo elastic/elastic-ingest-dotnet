@@ -25,6 +25,7 @@ namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Strategies;
  *
  * No indices, templates, or data streams are actually created.
  */
+[Category("RunnerDependent")]
 [ClassDataSource<SecurityCluster>(Shared = SharedType.Keyed, Key = nameof(SecurityCluster))]
 public class BootstrapFailureTests(SecurityCluster cluster) : IntegrationTestBase<SecurityCluster>(cluster)
 {
