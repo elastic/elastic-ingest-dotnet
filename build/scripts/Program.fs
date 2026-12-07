@@ -128,8 +128,7 @@ let main argv =
                     then ["-r"; "true"] else []
 
                 // nupkg-validator targets net10.0 and loads every lib/<tfm> assembly of the package, so on a net10.0 runtime it
-                // cannot read the net11.0 one. Let it run on the newest runtime that is installed, the prerelease one the SDK pin
-                // brings included.
+                // cannot read the net11.0 one. Let it run on the newest runtime that is installed.
                 Environment.SetEnvironmentVariable("DOTNET_ROLL_FORWARD", "LatestMajor")
                 Environment.SetEnvironmentVariable("DOTNET_ROLL_FORWARD_TO_PRERELEASE", "1")
 
