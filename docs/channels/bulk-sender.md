@@ -250,4 +250,4 @@ The channel fills batches of `BatchExportSize` straight from the source and expo
 - `maxConcurrency` defaults to the channel's `MaxConcurrency`; `1` preserves order.
 - For `IAsyncEnumerable` sources a partial batch older than `OutboundBufferMaxLifetime` is exported even while the source is stalled.
 - `IngestAllResult.RetriesExhausted` counts items that were still failing when `ExportMaxRetries` ran out. Permanently rejected items are reported through `ServerRejectionCallback` as for pushed events.
-- This works for a channel built from plain `IndexChannelOptions<T>` (an `IndexFormat` and a transport) as well as for the `[Index<T>]` mapping context path.
+- This works for a channel of any target: an index, a data stream or a wired stream.

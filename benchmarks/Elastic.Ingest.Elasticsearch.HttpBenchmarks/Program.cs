@@ -107,7 +107,7 @@ async Task RunAsync(StockData[] data, int producers, int concurrency, int batch,
 
 #pragma warning disable CS0618 // UseReadOnlyMemory is obsolete, the benchmark compares it
 	long reported = 0;
-	var options = new IndexChannelOptions<StockData>(transport)
+	var options = new IngestChannelOptions<StockData>(transport, BenchContext.Index<StockData>("stock-data-v8"))
 	{
 		// the documents the channel gave up on and told the caller about: a document is written, or reported, or lost
 		ExportMaxRetriesCallback = items => Interlocked.Add(ref reported, items.Count),
@@ -119,11 +119,10 @@ async Task RunAsync(StockData[] data, int producers, int concurrency, int batch,
 			InboundBufferMaxSize = Math.Max(100_000, batch * concurrency * 4)
 		},
 		UseReadOnlyMemory = useReadOnlyMemory,
-		IndexFormat = "stock-data-v8",
 		DisableDiagnostics = true
 	};
 #pragma warning restore CS0618
-	using var channel = new IndexChannel<StockData>(options);
+	using var channel = new IngestChannel<StockData>(options);
 
 	GC.Collect();
 	GC.WaitForPendingFinalizers();

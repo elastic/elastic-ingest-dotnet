@@ -188,18 +188,18 @@ public class BulkItemIdentityTests
 
 	// ---- channels ----
 
-	private static IndexChannel<TestDocument> Channel(ScriptedTransport t, Track track, bool readOnlyMemory, long? maxBytes = null)
+	private static IngestChannel<TestDocument> Channel(ScriptedTransport t, Track track, bool readOnlyMemory, long? maxBytes = null)
 	{
-		var options = new IndexChannelOptions<TestDocument>(t.Transport)
+		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			ReturnItemIdentity = track,
 			BufferOptions = new Elastic.Channels.BufferOptions { OutboundBufferMaxBytes = maxBytes, OutboundBufferMaxSize = 100 }
 		};
 #pragma warning disable CS0618
 		options.UseReadOnlyMemory = readOnlyMemory;
 #pragma warning restore CS0618
-		return new IndexChannel<TestDocument>(options);
+		return new IngestChannel<TestDocument>(options);
 	}
 
 	private static TestDocument[] Documents(int n) => Enumerable.Range(0, n).Select(i => new TestDocument { Timestamp = DateTimeOffset.UnixEpoch.AddSeconds(i) }).ToArray();
@@ -218,7 +218,7 @@ public class BulkItemIdentityTests
 	[Test]
 	public void ChannelOptionsDefaultToNothingAndRejectUnknownFlags()
 	{
-		var options = new IndexChannelOptions<TestDocument>(ScriptedTransport.AlwaysSucceeds().Transport);
+		var options = TestSetup.IndexOptions(ScriptedTransport.AlwaysSucceeds().Transport);
 		options.ReturnItemIdentity.Should().Be(Track.None);
 
 		options.ReturnItemIdentity = Track.Id | Track.Index;
@@ -257,14 +257,14 @@ public class BulkItemIdentityTests
 		var t = ScriptedTransport.AlwaysSucceeds();
 		using var done = new System.Threading.CountdownEvent(1);
 		BulkResponse seen = null;
-		var options = new IndexChannelOptions<TestDocument>(t.Transport)
+		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			ReturnItemIdentity = Track.Id | Track.Index,
 			BufferOptions = new Elastic.Channels.BufferOptions { OutboundBufferMaxSize = 3, WaitHandle = done },
 			ExportResponseCallback = (r, _) => seen = r
 		};
-		using var channel = new IndexChannel<TestDocument>(options);
+		using var channel = new IngestChannel<TestDocument>(options);
 		foreach (var d in Documents(3)) channel.TryWrite(d);
 		done.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
 
@@ -276,14 +276,14 @@ public class BulkItemIdentityTests
 	{
 		var t = ScriptedTransport.AlwaysSucceeds();
 		var ids = new System.Collections.Concurrent.ConcurrentBag<string>();
-		var options = new IndexChannelOptions<TestDocument>(t.Transport)
+		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			BufferOptions = new Elastic.Channels.BufferOptions { OutboundBufferMaxSize = 4, ExportMaxConcurrency = 1 },
 			ReturnItemIdentity = Track.Id,
 			ExportResponseCallback = (r, _) => { foreach (var i in r.Items) ids.Add(i.Id); }
 		};
-		using var channel = new IndexChannel<TestDocument>(options);
+		using var channel = new IngestChannel<TestDocument>(options);
 		await channel.IngestAllAsync(Documents(10));
 
 		ids.Should().HaveCount(10).And.OnlyContain(id => id != null);

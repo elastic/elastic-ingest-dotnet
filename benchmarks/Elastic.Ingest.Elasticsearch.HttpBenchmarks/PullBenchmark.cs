@@ -54,7 +54,7 @@ internal static class PullBenchmark
 		switch (arm)
 		{
 			case Arm.Push or Arm.ChannelPull:
-				var channelOptions = new IndexChannelOptions<StockData>(transport)
+				var channelOptions = new IngestChannelOptions<StockData>(transport, BenchContext.Index<StockData>("stock-data-v8"))
 				{
 					ExportMaxRetriesCallback = items => Interlocked.Add(ref reported, items.Count),
 					ServerRejectionCallback = items => Interlocked.Add(ref reported, items.Count),
@@ -64,12 +64,11 @@ internal static class PullBenchmark
 						ExportMaxConcurrency = concurrency,
 						InboundBufferMaxSize = Math.Max(100_000, batch * concurrency * 4)
 					},
-					IndexFormat = "stock-data-v8",
 					DisableDiagnostics = true
 				};
 				if (serializerContext)
 					channelOptions.SerializerContext = StockDataJson.Default;
-				using (var channel = new IndexChannel<StockData>(channelOptions))
+				using (var channel = new IngestChannel<StockData>(channelOptions))
 				{
 					if (arm == Arm.Push)
 					{

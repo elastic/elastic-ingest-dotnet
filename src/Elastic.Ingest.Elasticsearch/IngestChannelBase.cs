@@ -24,7 +24,7 @@ using static Elastic.Ingest.Elasticsearch.IngestChannelStatics;
 namespace Elastic.Ingest.Elasticsearch;
 
 /// <summary>
-/// An abstract base class for both <see cref="DataStreamChannel{TEvent}"/> and <see cref="IndexChannel{TEvent}"/>
+/// An abstract base class for the Elasticsearch ingest channels
 /// <para>Coordinates most of the sending to- and bootstrapping of Elasticsearch</para>
 /// </summary>
 public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : TransportChannelBase<TChannelOptions, TDocument, BulkResponse, BulkResponseItem> where TChannelOptions : IngestChannelOptionsBase<TDocument> where TDocument : class

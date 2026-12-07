@@ -30,9 +30,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		var response = await channel.DirectWriteAsync(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
@@ -51,9 +51,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201, 201, 201))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		var docs = new[]
@@ -78,9 +78,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("fixed-index"))
 		{
-			IndexFormat = "fixed-index",
+			
 		});
 
 		var response = await channel.DirectWriteAsync(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
@@ -101,10 +101,7 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201, 201))
 		);
 
-		using var channel = new DataStreamChannel<TestDocument>(new DataStreamChannelOptions<TestDocument>(client)
-		{
-			DataStream = new DataStreamName("logs"),
-		});
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.DataStreamContext<TestDocument>("logs")));
 
 		var docs = new[]
 		{
@@ -127,10 +124,7 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201))
 		);
 
-		using var channel = new DataStreamChannel<TestDocument>(new DataStreamChannelOptions<TestDocument>(client)
-		{
-			DataStream = new DataStreamName("type"),
-		});
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.DataStreamContext<TestDocument>("type")));
 
 		var response = await channel.DirectWriteAsync(new TestDocument());
 
@@ -148,9 +142,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(400))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		var response = await channel.DirectWriteAsync(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
@@ -170,9 +164,9 @@ public class DirectWriteTests
 
 		var bufferedResponseReceived = new ManualResetEvent(false);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			BufferOptions = new() { OutboundBufferMaxSize = 1 },
 			ExportResponseCallback = (_, _) => bufferedResponseReceived.Set(),
 		});
@@ -193,9 +187,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		using var cts = new CancellationTokenSource();
@@ -224,9 +218,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		var response = await channel.DirectWriteAsync(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
@@ -243,9 +237,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201, 201))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		var response = await channel.DirectWriteAsync(
@@ -266,9 +260,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201, 200))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		var response = await channel.DirectWriteAsync(
@@ -286,9 +280,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201, 400))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		var response = await channel.DirectWriteAsync(
@@ -306,9 +300,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(300))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		var response = await channel.DirectWriteAsync(
@@ -327,9 +321,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201, 201))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		var response = await channel.DirectWriteAsync(
@@ -352,9 +346,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		var response = await channel.DirectWriteAsync(
@@ -376,9 +370,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(429))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		var response = await channel.DirectWriteAsync(
@@ -399,9 +393,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(400))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		var response = await channel.DirectWriteAsync(
@@ -421,9 +415,9 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201))
 		);
 
-		using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(client)
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 		});
 
 		// Should compile and work without specifying backoffPeriod

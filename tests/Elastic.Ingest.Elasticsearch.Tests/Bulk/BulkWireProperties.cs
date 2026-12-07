@@ -35,9 +35,8 @@ public class BulkWireProperties
 		await payloads.SampleAsync(async list =>
 		{
 			var t = ScriptedTransport.AlwaysSucceeds();
-			using var channel = new IndexChannel<BulkWire.Doc>(new IndexChannelOptions<BulkWire.Doc>(t.Transport)
+			using var channel = new IngestChannel<BulkWire.Doc>(new IngestChannelOptions<BulkWire.Doc>(t.Transport, TestSetup.IndexContext<BulkWire.Doc>("my-index"))
 			{
-				IndexFormat = "my-index",
 				BufferOptions = new BufferOptions
 				{
 					InboundBufferMaxSize = list.Count, OutboundBufferMaxSize = list.Count, ExportMaxConcurrency = 1,

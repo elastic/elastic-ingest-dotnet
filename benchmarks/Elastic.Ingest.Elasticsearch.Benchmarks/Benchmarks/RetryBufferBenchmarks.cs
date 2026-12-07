@@ -19,7 +19,7 @@ public class RetryBufferBenchmarks : IDisposable
 	private const int Count = 5_000;
 
 	/// <summary>Exposes the protected step.</summary>
-	private sealed class ProbeChannel(IndexChannelOptions<StockData> options) : IndexChannel<StockData>(options)
+	private sealed class ProbeChannel(IngestChannelOptions<StockData> options) : IngestChannel<StockData>(options)
 	{
 		public ArraySegment<StockData> Decide(BulkResponse response, ArraySegment<StockData> page) => RetryBuffer(response, page, null!);
 	}
@@ -51,10 +51,10 @@ public class RetryBufferBenchmarks : IDisposable
 			: "{\"create\":{\"status\":400,\"error\":{\"type\":\"mapper_parsing_exception\",\"reason\":\"bad\"}}}"));
 		_someFailed = Respond("{\"errors\":true,\"items\":[" + mixed + "]}");
 
-		_channel = new ProbeChannel(new IndexChannelOptions<StockData>(new DistributedTransport(
-			new TransportConfiguration(new SingleNodePool(new("http://localhost:9200")), new InMemoryRequestInvoker())))
+		_channel = new ProbeChannel(new IngestChannelOptions<StockData>(new DistributedTransport(
+			new TransportConfiguration(new SingleNodePool(new("http://localhost:9200")), new InMemoryRequestInvoker())),
+			BenchContext.Index<StockData>("stock-data-v8"))
 		{
-			IndexFormat = "stock-data-v8",
 			DisableDiagnostics = true,
 			ServerRejectionCallback = _ => { }
 		});

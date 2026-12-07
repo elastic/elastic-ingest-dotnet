@@ -18,10 +18,10 @@ namespace Elastic.Ingest.Elasticsearch.Tests.Bulk;
 /// <summary>Defects of the Elasticsearch channel found by reading it, each pinned by a spec.</summary>
 public class IngestChannelDefectTests
 {
-	private static IndexChannel<TestDocument> Channel(ScriptedTransport t, ConcurrentBag<int> exhausted, long? maxBytes = null, int batch = 10) =>
-		new(new IndexChannelOptions<TestDocument>(t.Transport)
+	private static IngestChannel<TestDocument> Channel(ScriptedTransport t, ConcurrentBag<int> exhausted, long? maxBytes = null, int batch = 10) =>
+		new(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			ExportMaxRetriesCallback = items => { foreach (var d in items) exhausted.Add((int)(d.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds); },
 			BufferOptions = new BufferOptions
 			{
@@ -39,7 +39,7 @@ public class IngestChannelDefectTests
 			.Select(l => (int)(JsonDocument.Parse(l).RootElement.GetProperty("Timestamp").GetDateTimeOffset() - DateTimeOffset.UnixEpoch).TotalSeconds)
 			.ToArray();
 
-	private static async Task<bool> WriteAndDrain(IndexChannel<TestDocument> channel, int count)
+	private static async Task<bool> WriteAndDrain(IngestChannel<TestDocument> channel, int count)
 	{
 		for (var i = 0; i < count; i++)
 			(await channel.WaitToWriteAsync(new TestDocument { Timestamp = DateTimeOffset.UnixEpoch.AddSeconds(i) })).Should().BeTrue();
@@ -92,9 +92,9 @@ public class IngestChannelDefectTests
 		var t = new ScriptedTransport((attempt, r) => attempt == 0
 			? ScriptedResponse.Items(400)
 			: ScriptedResponse.Items(Enumerable.Repeat(201, ScriptedTransport.CountOperations(r)).ToArray()));
-		var options = new IndexChannelOptions<TestDocument>(t.Transport)
+		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			ServerRejectionCallback = items => { foreach (var (d, _) in items) rejected.Add((int)(d.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds); },
 			BufferOptions = new BufferOptions
 			{
@@ -102,7 +102,7 @@ public class IngestChannelDefectTests
 				ExportBackoffPeriod = _ => TimeSpan.FromMilliseconds(1), OutboundBufferMaxLifetime = TimeSpan.FromHours(1)
 			}
 		};
-		using var channel = new IndexChannel<TestDocument>(options);
+		using var channel = new IngestChannel<TestDocument>(options);
 
 		_ = await WriteAndDrain(channel, 2);
 
@@ -118,9 +118,9 @@ public class IngestChannelDefectTests
 		var t = new ScriptedTransport((attempt, r) => attempt == 1
 			? ScriptedResponse.Http(0)
 			: ScriptedResponse.Items(Enumerable.Repeat(201, ScriptedTransport.CountOperations(r)).ToArray()));
-		var options = new IndexChannelOptions<TestDocument>(t.Transport)
+		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			ServerRejectionCallback = items => { foreach (var (d, _) in items) rejected.Add((int)(d.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds); },
 			ExportMaxRetriesCallback = items => { foreach (var d in items) exhausted.Add((int)(d.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds); },
 			BufferOptions = new BufferOptions
@@ -129,7 +129,7 @@ public class IngestChannelDefectTests
 				ExportBackoffPeriod = _ => TimeSpan.FromMilliseconds(1), OutboundBufferMaxLifetime = TimeSpan.FromHours(1)
 			}
 		};
-		using var channel = new IndexChannel<TestDocument>(options);
+		using var channel = new IngestChannel<TestDocument>(options);
 
 		var drained = await WriteAndDrain(channel, 3);
 
@@ -152,9 +152,9 @@ public class IngestChannelDefectTests
 			1 => ScriptedResponse.Items(400),
 			_ => ScriptedResponse.Items(Enumerable.Repeat(201, ScriptedTransport.CountOperations(r)).ToArray())
 		});
-		var options = new IndexChannelOptions<TestDocument>(t.Transport)
+		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			ServerRejectionCallback = items => { foreach (var (d, _) in items) rejected.Add((int)(d.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds); },
 			ExportMaxRetriesCallback = items => { foreach (var d in items) exhausted.Add((int)(d.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds); },
 			BufferOptions = new BufferOptions
@@ -163,7 +163,7 @@ public class IngestChannelDefectTests
 				ExportBackoffPeriod = _ => TimeSpan.FromMilliseconds(1), OutboundBufferMaxLifetime = TimeSpan.FromHours(1)
 			}
 		};
-		using var channel = new IndexChannel<TestDocument>(options);
+		using var channel = new IngestChannel<TestDocument>(options);
 
 		_ = await WriteAndDrain(channel, 3);
 

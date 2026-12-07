@@ -36,9 +36,8 @@ public class SubBatchProperties
 			var (lengths, maxBytes) = x;
 			var n = lengths.Count;
 			var t = ScriptedTransport.AlwaysSucceeds();
-			using var channel = new IndexChannel<SizedDocument>(new IndexChannelOptions<SizedDocument>(t.Transport)
+			using var channel = new IngestChannel<SizedDocument>(new IngestChannelOptions<SizedDocument>(t.Transport, TestSetup.IndexContext<SizedDocument>("my-index"))
 			{
-				IndexFormat = "my-index",
 				BufferOptions = new BufferOptions
 				{
 					InboundBufferMaxSize = n, OutboundBufferMaxSize = n, OutboundBufferMaxBytes = maxBytes, ExportMaxConcurrency = 1,
@@ -87,9 +86,8 @@ public class SubBatchProperties
 			async Task<ScriptedTransport> Send(int count, long? maxBytes)
 			{
 				var t = ScriptedTransport.AlwaysSucceeds();
-				using var channel = new IndexChannel<SizedDocument>(new IndexChannelOptions<SizedDocument>(t.Transport)
+				using var channel = new IngestChannel<SizedDocument>(new IngestChannelOptions<SizedDocument>(t.Transport, TestSetup.IndexContext<SizedDocument>("my-index"))
 				{
-					IndexFormat = "my-index",
 					BufferOptions = new BufferOptions
 					{
 						InboundBufferMaxSize = count, OutboundBufferMaxSize = count, OutboundBufferMaxBytes = maxBytes, ExportMaxConcurrency = 1,

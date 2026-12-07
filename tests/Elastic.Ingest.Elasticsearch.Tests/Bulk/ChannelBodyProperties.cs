@@ -28,11 +28,11 @@ public class ChannelBodyProperties
 		public Func<Stream, TestDocument, CancellationToken, Task>? WriteToStreamAsync { get; set; }
 	}
 
-	private static IndexChannel<TestDocument> Channel(ScriptedTransport t, bool streaming, bool readOnlyMemory, int[]? streamed = null)
+	private static IngestChannel<TestDocument> Channel(ScriptedTransport t, bool streaming, bool readOnlyMemory, int[]? streamed = null)
 	{
-		var options = new IndexChannelOptions<TestDocument>(t.Transport)
+		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
-			IndexFormat = "my-index",
+			
 			BufferOptions = new BufferOptions { OutboundBufferMaxSize = 1_000, OutboundBufferMaxBytes = null }
 		};
 		if (streaming)
@@ -47,7 +47,7 @@ public class ChannelBodyProperties
 #pragma warning disable CS0618
 		options.UseReadOnlyMemory = readOnlyMemory;
 #pragma warning restore CS0618
-		return new IndexChannel<TestDocument>(options);
+		return new IngestChannel<TestDocument>(options);
 	}
 
 	[Test]

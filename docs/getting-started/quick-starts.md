@@ -37,15 +37,15 @@ await channel.WaitForDrainAsync(TimeSpan.FromSeconds(10), ctx);
 
 ## Push to a plain index
 
-No attributes, no bootstrap: an index name (or a format with a timestamp) and a transport.
+One attribute names the index and gives the channel its type context. Put `[Id]` on a property to send your own `_id`.
 
 ```csharp
-var options = new IndexChannelOptions<LogLine>(transport)
-{
-    IndexFormat = "logs-{0:yyyy.MM.dd}",
-    BulkOperationIdLookup = static l => l.Id,   // optional: your own _id
-};
-using var channel = new IndexChannel<LogLine>(options);
+[ElasticsearchMappingContext]
+[Index<LogLine>(Name = "logs")]
+public static partial class LogContext;
+
+var options = new IngestChannelOptions<LogLine>(transport, LogContext.LogLine.Context);
+using var channel = new IngestChannel<LogLine>(options);
 
 channel.TryWrite(new LogLine { Id = "1", Message = "hello" });
 await channel.WaitForDrainAsync(TimeSpan.FromSeconds(10), ctx);

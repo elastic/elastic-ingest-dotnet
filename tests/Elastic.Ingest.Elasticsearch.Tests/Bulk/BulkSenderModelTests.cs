@@ -195,7 +195,7 @@ public class BulkSenderModelTests
 			var t = new ScriptedTransport((attempt, r) => ScriptedResponse.Items(
 				r.Lines.Where((_, i) => i % 2 == 1).Select(l => (int)System.Text.Json.JsonDocument.Parse(l).RootElement.GetProperty("Timestamp").GetDateTimeOffset().ToUnixTimeSeconds())
 					.Select(sec => StatusFor(attempt, sec)).ToArray()));
-			using var channel = new IndexChannel<TestDocument>(new IndexChannelOptions<TestDocument>(t.Transport) { IndexFormat = "my-index" });
+			using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index")) { });
 			var docs = Enumerable.Range(0, n).Select(i => new TestDocument { Timestamp = DateTimeOffset.UnixEpoch.AddSeconds(i) }).ToArray();
 
 			var response = await channel.DirectWriteAsync(docs, retries, TimeSpan.Zero);

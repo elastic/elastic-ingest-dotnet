@@ -12,7 +12,7 @@ namespace Elastic.Ingest.Elasticsearch.Strategies;
 
 /// <summary>
 /// Alias strategy that manages a "latest" alias and an active search alias.
-/// Extracted from CatalogIndexChannel's alias management logic.
+/// The alias management of a rotating index: the write and read aliases move to the new index.
 /// </summary>
 public class LatestAndSearchAliasStrategy : IAliasStrategy
 {

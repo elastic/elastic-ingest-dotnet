@@ -29,25 +29,9 @@ Writes `create` operations to a data stream:
 {"create": {"_index": "logs-myapp-default"}}
 ```
 
-### IndexIngestStrategy
-
-Writes `index` operations to a named index:
-
-```json
-{"index": {"_index": "my-index"}}
-```
-
 ### TypeContextIndexIngestStrategy
 
-Like `IndexIngestStrategy` but resolves the index name, document ID, and routing from `ElasticsearchTypeContext` accessors. Supports date-based index naming and hash-based index rotation.
-
-### CatalogIngestStrategy
-
-Writes `index` operations with explicit document IDs for upsert patterns:
-
-```json
-{"index": {"_index": "products", "_id": "product-123"}}
-```
+Resolves the index name, document ID, and routing from `ElasticsearchTypeContext` accessors. Supports date-based index naming and hash-based index rotation.
 
 ### WiredStreamIngestStrategy
 

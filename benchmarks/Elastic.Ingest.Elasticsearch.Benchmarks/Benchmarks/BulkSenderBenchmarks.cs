@@ -23,8 +23,8 @@ public class BulkSenderBenchmarks : IDisposable
 	private const int DocumentsToIndex = 1_000;
 
 	private ITransport? _transport;
-	private IndexChannelOptions<StockData>? _options;
-	private IndexChannel<StockData>? _channel;
+	private IngestChannelOptions<StockData>? _options;
+	private IngestChannel<StockData>? _channel;
 	private BulkSender<StockData, StockData>? _sender;
 	private StockData[] _data = Array.Empty<StockData>();
 	private List<StockData> _list = new();
@@ -39,12 +39,11 @@ public class BulkSenderBenchmarks : IDisposable
 		_data = StockData.CreateSampleData(DocumentsToIndex);
 		_list = _data.ToList();
 
-		_options = new IndexChannelOptions<StockData>(_transport)
+		_options = new IngestChannelOptions<StockData>(_transport, BenchContext.Index<StockData>("stock-data-v8"))
 		{
-			IndexFormat = "stock-data-v8",
 			SerializerContext = StockDataContext.Default
 		};
-		_channel = new IndexChannel<StockData>(_options);
+		_channel = new IngestChannel<StockData>(_options);
 		_sender = BulkSender.Create(_transport, StockDataContext.Default.StockData, static _ => BulkAction.Create(), "stock-data-v8");
 	}
 

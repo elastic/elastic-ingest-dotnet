@@ -25,7 +25,7 @@ await channel.WaitForDrainAsync(TimeSpan.FromSeconds(30), ctx);
 - [Channel configuration](composable-channel.md): options, buffer configuration, strategies, callbacks
 - [Direct write](direct-write.md): bypass buffering for synchronous request/response writes
 - [Bulk sender and pull ingestion](bulk-sender.md): send a batch or a finite sequence without a channel, or pull a sequence through one
-- [Legacy channels](legacy-channels.md): migration guide for `DataStreamChannel`, `IndexChannel`, `CatalogChannel`, and semantic channels
+- [Removed channels](legacy-channels.md): migration guide for `DataStreamChannel`, `IndexChannel`, `CatalogIndexChannel`, and `SemanticIndexChannel`
 
 ## Channel lifecycle
 

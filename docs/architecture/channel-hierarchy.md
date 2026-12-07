@@ -99,6 +99,6 @@ The composable channel that users interact with. Adds:
 - Auto-configuration from `ElasticsearchTypeContext`
 - Public API for bootstrap, alias management, and rollover
 
-## Legacy channels
+## Removed channels
 
-Before `IngestChannel<T>`, specialized channel subclasses existed for each use case. These are now obsolete. See [legacy channels](../channels/legacy-channels.md) for migration guidance.
+Before `IngestChannel<T>`, specialized channel subclasses existed for each use case. They are removed in 1.0. See [removed channels](../channels/legacy-channels.md) for migration guidance.

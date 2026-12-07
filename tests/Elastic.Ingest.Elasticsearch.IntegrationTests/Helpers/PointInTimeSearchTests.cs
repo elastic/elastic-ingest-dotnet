@@ -142,13 +142,11 @@ public class PointInTimeSearchTests(IngestionCluster cluster) : IntegrationTestB
 	private async Task SeedDocuments(int count)
 	{
 		var slim = new CountdownEvent(1);
-		var options = new IndexChannelOptions<ProductCatalog>(Transport)
+		var options = new IngestChannelOptions<ProductCatalog>(Transport, TypeContexts.Index<ProductCatalog>(IndexName, p => p.Sku))
 		{
-			IndexFormat = IndexName,
-			BulkOperationIdLookup = p => p.Sku,
 			BufferOptions = new BufferOptions { WaitHandle = slim, OutboundBufferMaxSize = count }
 		};
-		var channel = new IndexChannel<ProductCatalog>(options);
+		var channel = new IngestChannel<ProductCatalog>(options);
 		await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 
 		for (var i = 0; i < count; i++)
