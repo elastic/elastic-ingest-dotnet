@@ -19,17 +19,19 @@ internal static class BodyBenchmark
 {
 	private static readonly byte[] Action = "{\"index\":{}}\n"u8.ToArray();
 
-	public static async Task RunAsync(StockData[] data, int serverPort, HttpClient http, int[] batches, int[] concurrencies, bool[] compressions)
+	public static async Task RunAsync(StockData[] data, int serverPort, HttpClient http, int[] batches, int[] concurrencies, bool[] compressions, string arm)
 	{
-		Console.WriteLine("| body | concurrency | batch | gzip | events/s | MB/s | cpu ms/1k | B/event | gen0 | server ops | lost |");
-		Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|");
+		Console.WriteLine("| body | concurrency | batch | gzip | events/s | MB/s | cpu ms/1k | B/event | gen0 | heap over baseline MB | working set over baseline MB | server ops | lost |");
+		Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
 		await OneAsync("warm-up", Memory, data.AsSpan(0, Math.Min(data.Length, 50_000)).ToArray(), 4, 1000, false, serverPort, http, report: false);
 		foreach (var concurrency in concurrencies)
 			foreach (var batch in batches)
 				foreach (var gzip in compressions)
 				{
-					await OneAsync("memory", Memory, data, concurrency, batch, gzip, serverPort, http, true);
-					await OneAsync("pipe", Pipe, data, concurrency, batch, gzip, serverPort, http, true);
+				{
+					if (arm is "both" or "memory") await OneAsync("memory", Memory, data, concurrency, batch, gzip, serverPort, http, true);
+					if (arm is "both" or "pipe") await OneAsync("pipe", Pipe, data, concurrency, batch, gzip, serverPort, http, true);
+				}
 				}
 	}
 
@@ -91,6 +93,28 @@ internal static class BodyBenchmark
 		var gen0 = GC.CollectionCount(0);
 		var clock = Stopwatch.StartNew();
 
+		// the most memory the process held while the run lasted, sampled: the managed heap (which includes the array pool) and the working set
+		// minus what it held before the run: the documents being sent are part of the process and the same for both bodies
+		var baseHeap = GC.GetTotalMemory(true);
+		self.Refresh();
+		var baseWorkingSet = self.WorkingSet64;
+		long peakHeap = 0, peakWorkingSet = 0;
+		using var stop = new CancellationTokenSource();
+		var sampler = Task.Run(async () =>
+		{
+			using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(2));
+			try
+			{
+				while (await timer.WaitForNextTickAsync(stop.Token).ConfigureAwait(false))
+				{
+					peakHeap = Math.Max(peakHeap, GC.GetTotalMemory(false));
+					self.Refresh();
+					peakWorkingSet = Math.Max(peakWorkingSet, self.WorkingSet64);
+				}
+			}
+			catch (OperationCanceledException) { }
+		});
+
 		await Task.WhenAll(Enumerable.Range(0, concurrency).Select(worker => Task.Run(async () =>
 		{
 			int b;
@@ -108,6 +132,8 @@ internal static class BodyBenchmark
 			}
 		}))).ConfigureAwait(false);
 		clock.Stop();
+		await stop.CancelAsync();
+		await sampler;
 
 		var cpu = self.TotalProcessorTime - cpuBefore;
 		var allocated = GC.GetTotalAllocatedBytes(true) - allocatedBefore;
@@ -123,6 +149,8 @@ internal static class BodyBenchmark
 			(cpu.TotalMilliseconds / data.Length * 1000).ToString("N1"),
 			(allocated / (double)data.Length).ToString("N0"),
 			(GC.CollectionCount(0) - gen0).ToString(),
+			((peakHeap - baseHeap) / 1_048_576.0).ToString("N0"),
+			((peakWorkingSet - baseWorkingSet) / 1_048_576.0).ToString("N0"),
 			ops.ToString("N0"),
 			(data.Length - ops + Interlocked.Read(ref failed)).ToString("N0")
 		}) + " |");

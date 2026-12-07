@@ -22,7 +22,7 @@ using Performance.Common;
 //   --batch LIST        OutboundBufferMaxSize values, e.g. 1000,5000
 //   --compression LIST  off,on
 //   --readonly LIST     false,true (UseReadOnlyMemory)
-//   --body              instead of the channel: the same batches as PostData.ReadOnlyMemory and as PostData.PipeWriter (uses --concurrency, --batch, --compression)
+//   --body              instead of the channel: the same batches as PostData.ReadOnlyMemory and as PostData.PipeWriter (uses --concurrency, --batch, --compression; --arm memory|pipe runs one, to measure its memory in a process of its own)
 //
 // The server runs in a child process, so the CPU the client uses is its own.
 
@@ -67,7 +67,7 @@ try
 	Console.WriteLine();
 	if (args.Contains("--body"))
 	{
-		await BodyBenchmark.RunAsync(data, serverPort, http, batches, concurrencies, compressions);
+		await BodyBenchmark.RunAsync(data, serverPort, http, batches, concurrencies, compressions, Arg("--arm", "both"));
 		return;
 	}
 
