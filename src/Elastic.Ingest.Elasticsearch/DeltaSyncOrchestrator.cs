@@ -253,8 +253,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 		OnRolloverDecision?.Invoke(primaryRolloverInfo);
 
 		// ── Secondary channel ────────────────────────────────────────────
-		var head = await _transport.HeadAsync(_secondaryWriteAlias, ctx).ConfigureAwait(false);
-		var secondaryExists = head.ApiCallDetails.HttpStatusCode == 200;
+		var secondaryExists = await Probe.ExistsAsync(_transport, _secondaryWriteAlias, ctx).ConfigureAwait(false);
 
 		var secondaryTc = _secondaryTypeContext with
 		{
@@ -484,8 +483,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 		else // Reindex — propagate changes via last_updated range query
 		{
 			var secondaryTarget = _secondaryReindexTarget;
-			var secondaryHead = await _transport.HeadAsync(_secondaryWriteAlias!, ctx).ConfigureAwait(false);
-			if (secondaryHead.ApiCallDetails.HttpStatusCode != 200)
+			if (!await Probe.ExistsAsync(_transport, _secondaryWriteAlias!, ctx).ConfigureAwait(false))
 			{
 				await _secondaryChannel!.BootstrapElasticsearchAsync(BootstrapMethod.Failure, ctx).ConfigureAwait(false);
 				secondaryTarget = _secondaryWriteAlias;
@@ -573,8 +571,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 
 	private async Task<string?> ResolveExistingIndexIfAliasExistsAsync(string alias, CancellationToken ctx)
 	{
-		var head = await _transport.HeadAsync(alias, ctx).ConfigureAwait(false);
-		if (head.ApiCallDetails.HttpStatusCode != 200)
+		if (!await Probe.ExistsAsync(_transport, alias, ctx).ConfigureAwait(false))
 			return null;
 		return await ResolveExistingIndexAsync(alias, ctx).ConfigureAwait(false);
 	}
@@ -586,6 +583,8 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 			Accept = "text/plain"
 		};
 		var response = await _transport.RequestAsync<StringResponse>(HttpMethod.GET, $"_cat/aliases/{alias}?h=index", null, rq, ctx).ConfigureAwait(false);
+		if (!Probe.Interpret(response.ApiCallDetails, $"_cat/aliases/{alias}"))
+			return null;
 		var index = response.Body?.Trim(Environment.NewLine.ToCharArray());
 		return string.IsNullOrEmpty(index) ? null : index;
 	}
@@ -595,12 +594,11 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 		if (tc.IndexStrategy?.DatePattern == null)
 			return null;
 
-		var aliasHead = await _transport.HeadAsync(writeAlias, ctx).ConfigureAwait(false);
-		if (aliasHead.ApiCallDetails.HttpStatusCode != 200)
+		if (!await Probe.ExistsAsync(_transport, writeAlias, ctx).ConfigureAwait(false))
 			return null;
 
 		var templateName = $"{tc.IndexStrategy.WriteTarget}-template";
-		var meta = await Strategies.TemplateMetadataHelper.FetchMetaAsync(_transport, templateName, ctx).ConfigureAwait(false);
+		var meta = await Strategies.TemplateMetadataHelper.FetchMetaOrThrowAsync(_transport, templateName, ctx).ConfigureAwait(false);
 
 		if (string.IsNullOrEmpty(meta.Hash))
 			return null;

@@ -43,14 +43,11 @@ public class FaultSweepTests
 	[Arguments(SyncKind.Delta)]
 	public async Task AFailureOfAnyRequestOfARunIsRepairedByTheNextRun(SyncKind kind)
 	{
-		var clean = await RequestsOfCleanSecondRunAsync(kind);
-		var length = clean.Length;
+		var length = (await RequestsOfCleanSecondRunAsync(kind)).Length;
 		var swept = 0;
 		foreach (var fault in FaultKinds())
 			for (var k = 0; k < length; k++)
 			{
-				// KNOWN BUG A9, below: a delta takes an error answer to a probe of what exists (the alias, its template, the index behind it) for "none"
-				if (kind == SyncKind.Delta && (clean[k].Method == "HEAD" || clean[k].Path.StartsWith("_cat/aliases", StringComparison.Ordinal) || clean[k].Path.StartsWith("_index_template", StringComparison.Ordinal))) continue;
 				var cluster = new ModelCluster();
 				var d = new SyncDriver(cluster, kind);
 				await d.RunAsync(Docs("a", "b", "c"));
@@ -79,19 +76,18 @@ public class FaultSweepTests
 	}
 
 	[Test]
-	public async Task AFailedExistenceProbeDoesNotMakeADeltaForgetTheDocumentsItDoesNotSend() =>
-		await KnownBug.Expect("A9", "an error answer to the HEAD or the _cat/aliases of the write alias reads as 'does not exist', so no backfill happens and the new index is read from", async () =>
-		{
-			var c = new ModelCluster();
-			var d = new SyncDriver(c, SyncKind.Delta);
-			await d.RunAsync(Docs("a", "b", "c"));
-			var probe = c.Requests.Count + 4; // the HEAD of the primary write alias, when the run reuses nothing it did not make itself
-			c.Faults = r => r.Seq == probe && r.Method == "HEAD" ? new ModelFault.Status(500) : null;
-			try { await d.RunAsync(Docs("b", "c", "d")); } catch (Exception) { /* failing is fine */ }
-			c.Faults = null;
+	public async Task AFailedExistenceProbeDoesNotMakeADeltaForgetTheDocumentsItDoesNotSend()
+	{
+		var c = new ModelCluster();
+		var d = new SyncDriver(c, SyncKind.Delta);
+		await d.RunAsync(Docs("a", "b", "c"));
+		var probe = c.Requests.Count + 4; // the HEAD of the primary write alias, when the run reuses nothing it did not make itself
+		c.Faults = r => r.Seq == probe && r.Method == "HEAD" ? new ModelFault.Status(500) : null;
+		try { await d.RunAsync(Docs("b", "c", "d")); } catch (Exception) { /* failing is fine */ }
+		c.Faults = null;
 
-			await d.RunAsync(Docs("b", "c", "d"));
+		await d.RunAsync(Docs("b", "c", "d"));
 
-			d.Content(PrimaryRead).Keys.Should().Equal("a", "b", "c", "d");
-		});
+		d.Content(PrimaryRead).Keys.Should().Equal("a", "b", "c", "d");
+	}
 }

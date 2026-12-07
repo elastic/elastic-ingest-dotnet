@@ -44,6 +44,24 @@ public static class TemplateMetadataHelper
 	}
 
 	/// <summary>
+	/// As <see cref="FetchMetaAsync"/>, but an answer that is neither a success nor a 404 throws: a run that decides on the metadata must not
+	/// take a cluster that did not answer for a template that does not exist.
+	/// </summary>
+	internal static async Task<TemplateMetadata> FetchMetaOrThrowAsync(ITransport transport, string templateName, CancellationToken ctx = default)
+	{
+		var response = await transport.RequestAsync<StringResponse>(
+			HttpMethod.GET,
+			$"/_index_template/{templateName}?filter_path={FilterPath}",
+			ctx
+		).ConfigureAwait(false);
+
+		if (!Helpers.Probe.Interpret(response.ApiCallDetails, $"_index_template/{templateName}") || string.IsNullOrEmpty(response.Body))
+			return TemplateMetadata.Empty;
+
+		return ReadMeta(response.Body);
+	}
+
+	/// <summary>
 	/// Fetches the <c>_meta</c> from an existing index template (sync).
 	/// </summary>
 	public static TemplateMetadata FetchMeta(ITransport transport, string templateName)
