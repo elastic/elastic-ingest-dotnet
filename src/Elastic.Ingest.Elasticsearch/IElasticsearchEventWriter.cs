@@ -20,7 +20,7 @@ public interface IElasticsearchEventWriter<TEvent>
 	/// <summary>
 	/// Provide a custom routine to write <typeparamref name="TEvent"/> to an ArrayBufferWriter{T}
 	/// <para>This implementation is only called if <see cref="IngestChannelOptionsBase{TEvent}.UseReadOnlyMemory"/> is true, defaults to false</para>
-	/// <para>Otherwise <see cref="WriteToStreamAsync"/> is called instead.</para>
+	/// <para>Otherwise <see cref="WriteToStreamAsync"/> is called instead, when it is set.</para>
 	/// <para>If `null` <see cref="IngestChannelBase{TEvent,TChannelOptions}"/> will fallback to its own internal implementation.</para>
 	/// </summary>
 	Action<ArrayBufferWriter<byte>, TEvent>? WriteToArrayBuffer { get; set; }

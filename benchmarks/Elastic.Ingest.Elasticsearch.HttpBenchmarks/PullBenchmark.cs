@@ -24,19 +24,19 @@ internal static class PullBenchmark
 {
 	private enum Arm { Push, ChannelPull, SenderPull }
 
-	public static async Task RunAsync(StockData[] data, int serverPort, HttpClient http, int[] batches, int[] concurrencies, string arm)
+	public static async Task RunAsync(StockData[] data, int serverPort, HttpClient http, int[] batches, int[] concurrencies, string arm, bool serializerContext = false)
 	{
 		Console.WriteLine("| arm | concurrency | batch | events/s | cpu ms/1k | B/event | gen0 | threads after | server ops | lost |");
 		Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|");
-		_ = await OneAsync(Arm.Push, data.AsSpan(0, Math.Min(data.Length, 50_000)).ToArray(), 4, 1000, serverPort, http, report: false);
+		_ = await OneAsync(Arm.Push, data.AsSpan(0, Math.Min(data.Length, 50_000)).ToArray(), 4, 1000, serverPort, http, serializerContext, report: false);
 		foreach (var concurrency in concurrencies)
 			foreach (var batch in batches)
 				foreach (var a in Enum.GetValues<Arm>())
 					if (arm == "all" || string.Equals(arm, a.ToString(), StringComparison.OrdinalIgnoreCase))
-						_ = await OneAsync(a, data, concurrency, batch, serverPort, http, report: true);
+						_ = await OneAsync(a, data, concurrency, batch, serverPort, http, serializerContext, report: true);
 	}
 
-	private static async Task<bool> OneAsync(Arm arm, StockData[] data, int concurrency, int batch, int port, HttpClient http, bool report)
+	private static async Task<bool> OneAsync(Arm arm, StockData[] data, int concurrency, int batch, int port, HttpClient http, bool serializerContext, bool report)
 	{
 		var before = await StatsAsync(http, port);
 		var transport = new DistributedTransport(new TransportConfiguration(new SingleNodePool(new Uri($"http://127.0.0.1:{port}"))));
@@ -54,7 +54,7 @@ internal static class PullBenchmark
 		switch (arm)
 		{
 			case Arm.Push or Arm.ChannelPull:
-				using (var channel = new IndexChannel<StockData>(new IndexChannelOptions<StockData>(transport)
+				var channelOptions = new IndexChannelOptions<StockData>(transport)
 				{
 					ExportMaxRetriesCallback = items => Interlocked.Add(ref reported, items.Count),
 					ServerRejectionCallback = items => Interlocked.Add(ref reported, items.Count),
@@ -66,7 +66,10 @@ internal static class PullBenchmark
 					},
 					IndexFormat = "stock-data-v8",
 					DisableDiagnostics = true
-				}))
+				};
+				if (serializerContext)
+					channelOptions.SerializerContext = StockDataJson.Default;
+				using (var channel = new IndexChannel<StockData>(channelOptions))
 				{
 					if (arm == Arm.Push)
 					{

@@ -24,6 +24,7 @@ using Performance.Common;
 //   --readonly LIST     false,true (UseReadOnlyMemory)
 //   --body              instead of the channel: the same batches as PostData.ReadOnlyMemory and as PostData.PipeWriter (uses --concurrency, --batch, --compression; --arm memory|pipe runs one, to measure its memory in a process of its own)
 //   --pull [ARM]       instead of the channel as above: a bounded array loaded pushed (push), pulled through the channel (channelpull) or a BulkSender (senderpull); all by default (uses --concurrency, --batch, --server-delay)
+//   --source-gen       with --pull: give the channel the source generated serializer context the sender always has
 //
 // The server runs in a child process, so the CPU the client uses is its own.
 
@@ -69,7 +70,7 @@ try
 	if (args.Contains("--pull"))
 	{
 		var pi = Array.IndexOf(args, "--pull");
-		await PullBenchmark.RunAsync(data, serverPort, http, batches, concurrencies, pi + 1 < args.Length && !args[pi + 1].StartsWith("--", StringComparison.Ordinal) ? args[pi + 1] : "all");
+		await PullBenchmark.RunAsync(data, serverPort, http, batches, concurrencies, pi + 1 < args.Length && !args[pi + 1].StartsWith("--", StringComparison.Ordinal) ? args[pi + 1] : "all", args.Contains("--source-gen"));
 		return;
 	}
 	if (args.Contains("--body"))

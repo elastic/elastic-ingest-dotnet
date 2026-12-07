@@ -4,8 +4,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Channels;
@@ -110,17 +112,57 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : Tr
 		if (Options.BufferOptions.OutboundBufferMaxBytes is { } maxBytes)
 			return ExportWithSubBatchingAsync(transport, page, maxBytes, ctx);
 
+		// A custom writer takes over the framing of its mode: WriteToArrayBuffer wants an ArrayBufferWriter, WriteToStreamAsync a stream.
+		// Without one the body is serialized into a pooled buffer, as BulkSender does, and sent in one piece: the same bytes as streaming,
+		// without a stream write per event and without a body that is allocated again for every batch.
 		// Option is obsolete to prevent external users to set it.
 #pragma warning disable CS0618
-		if (Options.UseReadOnlyMemory)
+		var readOnlyMemory = Options.UseReadOnlyMemory;
 #pragma warning restore CS0618
+		if (readOnlyMemory)
 		{
+			if (Options.EventWriter?.WriteToArrayBuffer is null)
+				return ExportPooledAsync(transport, page, ctx);
 			var bytes = BulkRequestDataFactory.GetBytes(page, Options, CreateBulkOperationHeader);
 			return transport.RequestAsync<BulkResponse>(HttpMethod.POST, EffectiveBulkPathAndQuery, PostData.ReadOnlyMemory(bytes), ctx);
 		}
+		if (Options.EventWriter?.WriteToStreamAsync is null)
+			return ExportPooledAsync(transport, page, ctx);
 #endif
 		return ExportStreamingAsync(transport, page, ctx);
 	}
+
+#if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
+	[UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026:RequiresUnreferencedCode", Justification = "We always provide a static JsonTypeInfoResolver")]
+	[UnconditionalSuppressMessage("AotAnalysis", "IL3050:RequiresDynamicCode", Justification = "We always provide a static JsonTypeInfoResolver")]
+	private async Task<BulkResponse> ExportPooledAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx)
+	{
+		using var buffer = new BulkRequestBuffer(page.Count);
+		var writer = buffer.RentWriter();
+		try
+		{
+			foreach (var @event in page.AsSpan())
+			{
+				if (@event == null)
+					continue;
+				var action = CreateBulkOperationHeader(@event);
+				if (!BulkNdjsonWriter.WritePrefix(buffer.Body, writer, in action))
+					continue;
+				JsonSerializer.Serialize(writer, @event, Options.SerializerOptions);
+				writer.Flush();
+				writer.Reset();
+				BulkNdjsonWriter.WriteSuffix(buffer.Body, in action);
+				buffer.CompleteOperation();
+			}
+		}
+		finally
+		{
+			buffer.ReleaseWriter(writer);
+		}
+		// the buffer is the body until the request ended, retries of the transport included
+		return await transport.RequestAsync<BulkResponse>(HttpMethod.POST, EffectiveBulkPathAndQuery, PostData.ReadOnlyMemory(buffer.Body.WrittenMemory), ctx).ConfigureAwait(false);
+	}
+#endif
 
 	private Task<BulkResponse> ExportStreamingAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx) =>
 		transport.RequestAsync<BulkResponse>(

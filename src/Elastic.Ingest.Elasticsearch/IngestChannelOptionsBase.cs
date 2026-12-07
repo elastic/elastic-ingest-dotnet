@@ -32,8 +32,11 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 #if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
 	/// <summary>
 	/// Expert option,
-	/// This will eagerly serialize to <see cref="ReadOnlyMemory{TEvent}"/> and use <see cref="PostData.ReadOnlyMemory"/>.
-	/// If false (default) the channel will use <see cref="PostData.StreamHandler{T}"/> to directly write to the stream.
+	/// This will eagerly serialize to <see cref="ReadOnlyMemory{TEvent}"/> and use <see cref="PostData.ReadOnlyMemory"/>, and call
+	/// <see cref="IElasticsearchEventWriter{TEvent}.WriteToArrayBuffer"/> of a custom <see cref="EventWriter"/>.
+	/// If false (default) and the <see cref="EventWriter"/> has a <see cref="IElasticsearchEventWriter{TEvent}.WriteToStreamAsync"/>, the channel
+	/// uses <see cref="PostData.StreamHandler{T}"/> to directly write to the stream. Without a custom writer both settings serialize into a
+	/// pooled buffer and send it in one piece, the same bytes either way.
 	/// </summary>
 #else
 	/// <summary>
