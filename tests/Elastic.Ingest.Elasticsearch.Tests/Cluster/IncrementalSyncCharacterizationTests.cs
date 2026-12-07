@@ -77,16 +77,15 @@ public class IncrementalSyncCharacterizationTests
 	}
 
 	[Test]
-	public async Task ASchemaChangeOnThePrimaryDoesNotLeaveDocumentsTheRunDidNotSendInTheSecondary() =>
-		await KnownBug.Expect("A8", "the reindex-deletes step reads from the new primary index, which never held the stale documents", async () =>
-		{
-			var d = Driver(out _);
-			await d.RunAsync(Docs("a", "b"));
+	public async Task ASchemaChangeOnThePrimaryDoesNotLeaveDocumentsTheRunDidNotSendInTheSecondary()
+	{
+		var d = Driver(out _);
+		await d.RunAsync(Docs("a", "b"));
 
-			await d.RunAsync(Docs("b", "c"), primary: Primary(extraFields: ["added"]));
+		await d.RunAsync(Docs("b", "c"), primary: Primary(extraFields: ["added"]));
 
-			d.Content(SecondaryRead).Keys.Should().Equal("b", "c");
-		});
+		d.Content(SecondaryRead).Keys.Should().Equal("b", "c");
+	}
 
 	[Test]
 	public async Task ASchemaChangeOnTheSecondaryMakesANewSecondaryIndexWrittenDirectly()

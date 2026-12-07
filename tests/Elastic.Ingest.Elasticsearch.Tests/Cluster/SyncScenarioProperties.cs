@@ -57,18 +57,10 @@ public sealed class SyncReference(SyncKind kind)
 
 		if (kind == SyncKind.Incremental)
 		{
-			// a snapshot: what the run did not send is gone from the primary. The secondary loses the ids the primary index it read from held
-			// and the run did not send. KNOWN BUG A8: a primary that rolled over is a new index that held none, so those ids stay in the
-			// secondary, for as long as it is reused. When A8 is fixed this property fails here, and the rolled-over case goes.
-			var readFrom = primaryRolled ? new Dictionary<string, string>() : _primary.ToDictionary(d => d.Key, d => d.Value);
-			var previousSecondary = _secondary.ToDictionary(d => d.Key, d => d.Value);
+			// a snapshot: what the run did not send is gone from both
 			_primary.Clear();
-			foreach (var (id, content) in sent) _primary[id] = content;
 			_secondary.Clear();
-			if (strategy == IngestSyncStrategy.Reindex)
-				foreach (var (id, content) in previousSecondary)
-					if (!readFrom.ContainsKey(id) || sent.ContainsKey(id)) _secondary[id] = content;
-			foreach (var (id, content) in sent) _secondary[id] = content;
+			foreach (var (id, content) in sent) { _primary[id] = content; _secondary[id] = content; }
 		}
 		else
 		{

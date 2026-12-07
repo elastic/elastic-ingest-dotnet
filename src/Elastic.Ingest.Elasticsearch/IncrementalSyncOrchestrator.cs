@@ -86,6 +86,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 	private string? _secondaryIndexName;
 	private string? _secondaryReindexTarget;
 	private DateTimeOffset _reindexCutoff;
+	private bool _primaryRolledOver;
 	private OrchestratorContext<TEvent>? _context;
 
 	/// <summary>
@@ -275,6 +276,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 		if (primaryRolledOver)
 			_strategy = IngestSyncStrategy.Multiplex;
 
+		_primaryRolledOver = primaryRolledOver;
 		var primaryRolloverInfo = new IndexRolloverInfo("primary", _primaryChannel.ChannelHash, primaryServerHash, primaryRolledOver);
 		OnRolloverDecision?.Invoke(primaryRolloverInfo);
 
@@ -451,13 +453,23 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 			).ConfigureAwait(false);
 
 			// 4. Reindex deletions: batch_index_date < batchTimestamp → delete script
-			await ReindexWithDeleteScriptAsync(
-				"reindex-deletes",
-				_primaryWriteAlias!,
-				secondaryTarget!,
-				BuildRangeQuery(BatchIndexDateField, "lt"),
-				ctx
-			).ConfigureAwait(false);
+			if (_primaryRolledOver)
+			{
+				// The primary is a new index: it never held the documents this run did not send, so deleting from it what is older than the run
+				// finds nothing. But every document it holds is new, so step 3 copied all of them with this run's batch date to the secondary,
+				// and whatever is older than that in the secondary is what the run did not send.
+				await DeleteOldDocumentsAsync("secondary-cleanup", secondaryTarget!, ctx).ConfigureAwait(false);
+			}
+			else
+			{
+				await ReindexWithDeleteScriptAsync(
+					"reindex-deletes",
+					_primaryWriteAlias!,
+					secondaryTarget!,
+					BuildRangeQuery(BatchIndexDateField, "lt"),
+					ctx
+				).ConfigureAwait(false);
+			}
 
 			// 5. Delete old from primary
 			await DeleteOldDocumentsAsync("primary-cleanup", _primaryWriteAlias!, ctx).ConfigureAwait(false);
