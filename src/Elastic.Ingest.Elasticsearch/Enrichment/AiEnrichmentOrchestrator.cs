@@ -184,12 +184,21 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 
 			var result = await completed.ConfigureAwait(false);
 
-			if (result.Error != null && result.IsRetryable && meta.Depth < opts.CompletionMaxRetries && !stopping)
+			var verdict = ChunkRule.Decide(
+				result.Error != null,
+				result.IsRetryable,
+				meta.Depth,
+				opts.CompletionMaxRetries,
+				meta.DocIds.Count,
+				minBatch,
+				stopping
+			);
+			if (verdict is ChunkVerdict.Split or ChunkVerdict.GiveUpAtMinimum)
 			{
 				var currentSize = meta.DocIds.Count;
-				var retrySize = Math.Max((currentSize + 1) / 2, minBatch);
+				var retrySize = ChunkRule.RetrySize(currentSize, minBatch);
 
-				if (retrySize < currentSize)
+				if (verdict == ChunkVerdict.Split)
 				{
 					var subChunks = ChunkList(meta.DocIds, retrySize);
 					var newDepth = meta.Depth + 1;
@@ -486,16 +495,7 @@ public partial class AiEnrichmentOrchestrator : IDisposable
 #endif
 	}
 
-	private static List<List<T>> ChunkList<T>(List<T> source, int chunkSize)
-	{
-		var chunks = new List<List<T>>();
-		for (var i = 0; i < source.Count; i += chunkSize)
-		{
-			var size = Math.Min(chunkSize, source.Count - i);
-			chunks.Add(source.GetRange(i, size));
-		}
-		return chunks;
-	}
+	private static List<List<T>> ChunkList<T>(List<T> source, int chunkSize) => ChunkRule.Chunk(source, chunkSize);
 
 	private JsonElement BuildStalenessQuery()
 	{
