@@ -95,6 +95,17 @@ Time goes through `BufferOptions.TimeProvider`; tests use the fake clock.
 | Retry | The channel's policy for a channel; the sender's `BulkRetryPolicy` for a sender. Unchanged. |
 | Failures | `OnRejected` per batch as it settles; `Failures` of the result capped by `MaxRecordedFailures` (1,000) with `FailuresTruncated`. |
 
+## Streaming updates
+
+`IngestAllAsync` returns when the run is over. `IngestAllStreamAsync` is the same run as an `IAsyncEnumerable`: it yields while the run goes, so a caller can `await foreach` and show progress, or stop early. There is no wrapper that turns the stream back into a result, the other method is that.
+
+- A channel yields `IngestProgress`. A sender yields `BulkIngestUpdate`: the progress and the failures of the batch that settled.
+- One update per settled batch, and one last update that is the end state: its counts equal the `IngestAllResult` the other method returns (invariant 9). In the sender's last update `Failures` is empty, every failure came with its batch.
+- The run starts on the first `MoveNextAsync`. Stopping the enumeration (a `break`, a disposed enumerator) or cancelling the token cancels the run, and the enumeration returns only when every batch handed to an export has settled.
+- A fault is thrown by the enumeration after the updates reported before it have been read.
+- The queue between the run and the consumer is unbounded: callbacks never wait for the consumer, so a slow consumer delays only itself. It holds one small update per settled batch.
+- `OnProgress` and `OnRejected` of the options are still called, before the update is yielded.
+
 ## Decisions that were open
 
 - **What `OnRejected` carries.** A channel already has `ServerRejectionCallback` (`(event, response item)` pairs) and a pull run fires it like a push does: no second callback on channels. The sender's `OnRejected` carries `BulkIngestFailure` (position and final response item), because a sender has positions and no event type to pair with.

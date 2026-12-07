@@ -57,6 +57,8 @@ namespace Elastic.Channels
     Task<IngestAllResult> IngestAllAsync(IAsyncEnumerable<TEvent> source, int? maxConcurrency = default, CancellationToken ctx = default)
     Task<IngestAllResult> IngestAllAsync(IEnumerable<TEvent> source, int? maxConcurrency, Action<IngestProgress>? onProgress, CancellationToken ctx = default)
     Task<IngestAllResult> IngestAllAsync(IEnumerable<TEvent> source, int? maxConcurrency = default, CancellationToken ctx = default)
+    IAsyncEnumerable<IngestProgress> IngestAllStreamAsync(IAsyncEnumerable<TEvent> source, int? maxConcurrency = default, CancellationToken ctx = default)
+    IAsyncEnumerable<IngestProgress> IngestAllStreamAsync(IEnumerable<TEvent> source, int? maxConcurrency = default, CancellationToken ctx = default)
     protected virtual ArraySegment<TEvent> RetryBuffer(TResponse response, ArraySegment<TEvent> currentBuffer, IWriteTrackingBuffer statistics)
     override string ToString()
     override bool TryComplete(Exception? error = null)
