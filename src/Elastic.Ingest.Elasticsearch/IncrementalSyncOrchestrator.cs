@@ -234,103 +234,33 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 		foreach (var task in _preBootstrapTasks)
 			await task(_transport, ctx).ConfigureAwait(false);
 
-		// 2. Detect index reuse for primary: if the template hash already matches
-		//    and the -latest alias exists, write to the existing concrete index
-		//    instead of creating a new date-stamped one.
 		_primaryWriteAlias = ResolvePrimaryWriteAlias();
-		var (reusePrimary, reusePrimaryHash) = await TryResolveReusableIndexAsync(_primaryTypeContext, _primaryWriteAlias, ctx).ConfigureAwait(false);
-
-		var primaryOpts = new IngestChannelOptions<TEvent>(_transport, _primaryTypeContext, _batchTimestamp, indexNameOverride: reusePrimary)
-		{
-			PatchExistingIndexOnlyWithHash = reusePrimary != null ? reusePrimaryHash : null,
-			HashUpdate = _primaryTypeContext.GetContentHash != null
-				? (fieldName, combinedHash) => CreateHashMatchUpdate(fieldName, combinedHash, BatchIndexDateField, _batchTimestamp, ForceReindex)
-				: null
-		};
-		ConfigurePrimary?.Invoke(primaryOpts);
-		_primaryChannel = new IngestChannel<TEvent>(primaryOpts);
-
-		var primaryMeta = await _primaryChannel.GetIndexTemplateMetaAsync(ctx).ConfigureAwait(false);
-		var primaryServerHash = primaryMeta.Hash ?? string.Empty;
-		await _primaryChannel.BootstrapElasticsearchAsync(method, ctx).ConfigureAwait(false);
-
-		// If we optimistically chose reuse but the hash now differs (template evolved), or the index has fields of another type than
-		// the mapping wants (only a new index can change those), fall back to a new date-stamped index.
-		if (reusePrimary != null && (primaryServerHash != _primaryChannel.ChannelHash || _primaryChannel.MappingConflicts.Count > 0))
-		{
-			_primaryChannel.Dispose();
-			primaryOpts = new IngestChannelOptions<TEvent>(_transport, _primaryTypeContext, _batchTimestamp);
-			ConfigurePrimary?.Invoke(primaryOpts);
-			_primaryChannel = new IngestChannel<TEvent>(primaryOpts);
-			await _primaryChannel.BootstrapElasticsearchAsync(method, ctx).ConfigureAwait(false);
-			reusePrimary = null;
-		}
-
-		_primaryIndexName = _primaryChannel.IndexName;
-		var primaryRolledOver = primaryServerHash != _primaryChannel.ChannelHash;
-		if (primaryRolledOver)
-			_strategy = IngestSyncStrategy.Multiplex;
-
-		_primaryRolledOver = primaryRolledOver;
-		var primaryRolloverInfo = new IndexRolloverInfo("primary", _primaryChannel.ChannelHash, primaryServerHash, primaryRolledOver);
-		OnRolloverDecision?.Invoke(primaryRolloverInfo);
-
-		// 3. Check secondary alias existence
 		_secondaryWriteAlias = ResolveSecondaryWriteAlias();
-		var secondaryExists = await Probe.ExistsAsync(_transport, _secondaryWriteAlias, ctx).ConfigureAwait(false);
-
-		// 4. Detect index reuse for secondary (same logic as primary).
-		var secondaryTc = _secondaryTypeContext with
+		var start = await new SyncStart<TEvent>
 		{
-			GetContentHash = null
-		};
-		var (reuseSecondary, reuseSecondaryHash) = await TryResolveReusableIndexAsync(_secondaryTypeContext, _secondaryWriteAlias, ctx).ConfigureAwait(false);
-
-		var secondaryOpts = new IngestChannelOptions<TEvent>(_transport, secondaryTc, _batchTimestamp, indexNameOverride: reuseSecondary)
-		{
-			PatchExistingIndexOnlyWithHash = reuseSecondary != null ? reuseSecondaryHash : null
-		};
-		ConfigureSecondary?.Invoke(secondaryOpts);
-		_secondaryChannel = new IngestChannel<TEvent>(secondaryOpts);
-
-		_secondaryIndexName = _secondaryChannel.IndexName;
-		var secondaryMeta = await _secondaryChannel.GetIndexTemplateMetaAsync(ctx).ConfigureAwait(false);
-		var secondaryServerHash = secondaryMeta.Hash ?? string.Empty;
-		await _secondaryChannel.BootstrapElasticsearchAsync(method, ctx).ConfigureAwait(false);
-
-		if (reuseSecondary != null && (secondaryServerHash != _secondaryChannel.ChannelHash || _secondaryChannel.MappingConflicts.Count > 0))
-		{
-			_secondaryChannel.Dispose();
-			secondaryOpts = new IngestChannelOptions<TEvent>(_transport, secondaryTc, _batchTimestamp);
-			ConfigureSecondary?.Invoke(secondaryOpts);
-			_secondaryChannel = new IngestChannel<TEvent>(secondaryOpts);
-			await _secondaryChannel.BootstrapElasticsearchAsync(method, ctx).ConfigureAwait(false);
-			_secondaryIndexName = _secondaryChannel.IndexName;
-			reuseSecondary = null;
-		}
-
-		var secondaryRolledOver = secondaryServerHash != _secondaryChannel.ChannelHash;
-
-		// 5. If the secondary alias already exists we must use Reindex — Multiplex
-		// would write directly to the secondary via scripted bulk upserts, which
-		// fails on indices containing semantic_text fields.
-		// Exception: when both indices rolled over, both backing indices are fresh
-		// so Multiplex is safe and avoids an unnecessary full reindex.
-		if (secondaryExists && !secondaryRolledOver)
-			_strategy = IngestSyncStrategy.Reindex;
-		else if (primaryRolledOver || secondaryRolledOver)
-			_strategy = IngestSyncStrategy.Multiplex;
-
-		var secondaryRolloverInfo = new IndexRolloverInfo("secondary", _secondaryChannel.ChannelHash, secondaryServerHash, secondaryRolledOver);
-		OnRolloverDecision?.Invoke(secondaryRolloverInfo);
-
-		// 6. Resolve reindex target and cutoff for Reindex mode.
-		if (_strategy == IngestSyncStrategy.Reindex)
-		{
-			// Reindex mode means the secondary exists and did not roll over (see above), so it is reindexed in place.
-			_secondaryReindexTarget = await ResolveExistingIndexAsync(_secondaryWriteAlias, ctx).ConfigureAwait(false);
-			_reindexCutoff = await QueryMaxBatchDateAsync(_secondaryWriteAlias!, ctx).ConfigureAwait(false);
-		}
+			Transport = _transport,
+			PrimaryTypeContext = _primaryTypeContext,
+			SecondaryTypeContext = _secondaryTypeContext,
+			PrimaryWriteAlias = _primaryWriteAlias!,
+			SecondaryWriteAlias = _secondaryWriteAlias!,
+			BatchTimestamp = _batchTimestamp,
+			BatchIndexDateField = BatchIndexDateField,
+			Method = method,
+			ForceReindex = ForceReindex,
+			ConfigurePrimary = ConfigurePrimary,
+			ConfigureSecondary = ConfigureSecondary,
+			OnRolloverDecision = OnRolloverDecision,
+		}.RunAsync(c => _primaryChannel = c, c => _secondaryChannel = c, ctx).ConfigureAwait(false);
+		_strategy = start.Strategy;
+		_primaryIndexName = start.PrimaryIndexName;
+		_secondaryIndexName = start.SecondaryIndexName;
+		_secondaryReindexTarget = start.SecondaryReindexTarget;
+		_reindexCutoff = start.ReindexCutoff;
+		var primaryRolledOver = start.PrimaryRolledOver;
+		var secondaryRolledOver = start.SecondaryRolledOver;
+		var primaryRolloverInfo = start.PrimaryRollover;
+		var secondaryRolloverInfo = start.SecondaryRollover;
+		_primaryRolledOver = primaryRolledOver;
 
 		_context = BuildContext(primaryRolloverInfo, secondaryRolloverInfo);
 		return _context;
