@@ -23,7 +23,7 @@ public class IngestAllChannelTests
 	private static TestDocument[] Documents(int n) =>
 		Enumerable.Range(0, n).Select(i => new TestDocument { Timestamp = DateTimeOffset.UnixEpoch.AddSeconds(i) }).ToArray();
 
-	private static IndexChannel<TestDocument> Channel(ScriptedTransport t, int batch, int concurrency = 1, int retries = 1, TimeSpan? lifetime = null) =>
+	private static IndexChannel<TestDocument> Channel(ScriptedTransport t, int batch, int concurrency = 1, int retries = 1, TimeSpan? lifetime = null, TimeProvider time = null) =>
 		new(new IndexChannelOptions<TestDocument>(t.Transport)
 		{
 			IndexFormat = "my-index",
@@ -33,7 +33,8 @@ public class IngestAllChannelTests
 				ExportMaxConcurrency = concurrency,
 				ExportMaxRetries = retries,
 				ExportBackoffPeriod = _ => TimeSpan.FromMilliseconds(1),
-				OutboundBufferMaxLifetime = lifetime ?? TimeSpan.FromSeconds(5)
+				OutboundBufferMaxLifetime = lifetime ?? TimeSpan.FromSeconds(5),
+				TimeProvider = time ?? TimeProvider.System
 			}
 		});
 
@@ -190,7 +191,9 @@ public class IngestAllChannelTests
 		{
 			var (n, batch, channelConcurrency, pullConcurrency, useAsync) = x;
 			var t = ScriptedTransport.AlwaysSucceeds();
-			using var channel = Channel(t, batch, channelConcurrency);
+			// a clock that stands still: a partial batch is only flushed early once it outlives OutboundBufferMaxLifetime, and a loaded
+			// machine must not make that happen halfway through the model run
+			using var channel = Channel(t, batch, channelConcurrency, time: new Microsoft.Extensions.Time.Testing.FakeTimeProvider());
 			var docs = Documents(n);
 
 			var result = useAsync

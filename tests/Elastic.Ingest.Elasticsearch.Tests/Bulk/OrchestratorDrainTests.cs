@@ -42,8 +42,10 @@ public class OrchestratorDrainTests
 			: r.Path.Contains("_delete_by_query", StringComparison.Ordinal) || r.Path.Contains("_reindex", StringComparison.Ordinal) ? ScriptedResponse.Raw("{\"task\":\"n:1\"}")
 			: ScriptedResponse.Raw("{}");
 
-	// a slow bulk request answers after this long on the fake clock, the drain gives up long before that
-	internal static readonly TimeSpan BulkAnswerTime = TimeSpan.FromSeconds(10);
+	// a slow bulk request answers after this long on the fake clock, the drain gives up long before that. The completion registers its
+	// drain timer on another thread while the test moves the clock in small steps, on a loaded machine many steps can pass before
+	// the timer exists, so the margin is thousands of steps and not a few dozen.
+	internal static readonly TimeSpan BulkAnswerTime = TimeSpan.FromHours(1);
 	internal static readonly TimeSpan DrainBudget = TimeSpan.FromSeconds(2);
 
 	// every bulk request takes a while to answer, everything else is answered at once
