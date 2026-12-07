@@ -185,6 +185,7 @@ namespace Elastic.Ingest.Elasticsearch
     protected IngestChannelOptionsBase(ITransport transport)
     IElasticsearchEventWriter<TEvent>? EventWriter { get; set; }
     bool? IncludeSourceOnError { get; set; }
+    bool ListExecutedPipelines { get; set; }
     string? Pipeline { get; set; }
     bool RequireDataStream { get; set; }
     Track ReturnItemIdentity { get; set; }
@@ -267,6 +268,7 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     string? Id { get; }
     string? IndexName { get; }
     BulkActionKind Kind { get; }
+    bool ListExecutedPipelines { get; }
     bool RequireAlias { get; }
     static BulkAction Create(string? id = null, string? index = null)
     static BulkAction Delete(string id, string? index = null)
@@ -275,6 +277,7 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     static BulkAction ScriptedHashUpsert(string id, HashedBulkUpdate update, string? index = null)
     static BulkAction Update(string id, string? index = null)
     BulkAction WithDynamicTemplates(IReadOnlyDictionary<string, string> templates)
+    BulkAction WithListExecutedPipelines()
     BulkAction WithRequireAlias()
     static implicit operator BulkAction(BulkOperationHeader header)
 
@@ -334,6 +337,7 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     required Func<TItem, TBody> Body { get; init; }
     required JsonTypeInfo<TBody> BodyTypeInfo { get; init; }
     bool? IncludeSourceOnError { get; init; }
+    bool ListExecutedPipelines { get; init; }
     string? Pipeline { get; init; }
     BulkRefresh? Refresh { get; init; }
     TimeSpan? RequestTimeout { get; init; }
@@ -369,6 +373,7 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     Id = 1
     Index = 2
     FailureStore = 4
+    ExecutedPipelines = 8
 
 namespace Elastic.Ingest.Elasticsearch.Catalog
   class CatalogIndexChannelOptionsBase<TDocument> : IndexChannelOptions<TDocument>
@@ -714,6 +719,8 @@ namespace Elastic.Ingest.Elasticsearch.Serialization
     string? Id { get; init; }
     [JsonPropertyName("_index")]
     string? Index { get; init; }
+    [JsonPropertyName("list_executed_pipelines")]
+    bool? ListExecutedPipelines { get; init; }
     [JsonPropertyName("require_alias")]
     bool? RequireAlias { get; init; }
 
@@ -742,6 +749,7 @@ namespace Elastic.Ingest.Elasticsearch.Serialization
     BulkResponseItem()
     string Action { get; }
     ErrorCause? Error { get; }
+    IReadOnlyList<string>? ExecutedPipelines { get; }
     BulkFailureStoreStatus FailureStore { get; }
     string? Id { get; }
     string? Index { get; }

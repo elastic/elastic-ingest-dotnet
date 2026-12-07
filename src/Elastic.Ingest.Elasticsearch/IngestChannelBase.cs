@@ -64,7 +64,8 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : Tr
 			Options.ReturnItemIdentity == Track.None ? BulkPathAndQuery : WithItemIdentity(BulkPathAndQuery, Options.ReturnItemIdentity),
 			Options.Pipeline,
 			Options.RequireDataStream,
-			Options.IncludeSourceOnError
+			Options.IncludeSourceOnError,
+			Options.ListExecutedPipelines
 		);
 
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}.RetryAllItems"/>

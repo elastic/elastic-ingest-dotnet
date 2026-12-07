@@ -24,6 +24,13 @@ public abstract class BulkOperationHeader
 	/// <summary> Require <see cref="Index"/> to point to an alias </summary>
 	[JsonPropertyName("require_alias")]
 	public bool? RequireAlias { get; init; }
+
+	/// <summary>
+	/// Ask Elasticsearch to list the ingest pipelines that ran for the document, reported as <see cref="BulkResponseItem.ExecutedPipelines"/> when the
+	/// response is asked to carry them. Written for index and create operations only.
+	/// </summary>
+	[JsonPropertyName("list_executed_pipelines")]
+	public bool? ListExecutedPipelines { get; init; }
 }
 
 /// <summary> Represents the _bulk create operation meta-header </summary>
@@ -84,6 +91,8 @@ internal sealed class BulkOperationHeaderConverter<THeader> : JsonConverter<THea
 			writer.WriteString("_id", value.Id);
 		if (value.RequireAlias == true)
 			writer.WriteBoolean("require_alias", true);
+		if (value.ListExecutedPipelines == true && value is CreateOperation or IndexOperation)
+			writer.WriteBoolean("list_executed_pipelines", true);
 		if (value is CreateOperation c)
 			WriteDynamicTemplates(writer, options, c.DynamicTemplates);
 		if (value is IndexOperation i)

@@ -35,12 +35,13 @@ public readonly struct BulkAction
 {
 	private readonly object? _extra;
 
-	private BulkAction(BulkActionKind kind, string? id, string? index, bool requireAlias, object? extra)
+	private BulkAction(BulkActionKind kind, string? id, string? index, bool requireAlias, object? extra, bool listExecutedPipelines = false)
 	{
 		Kind = kind;
 		Id = id;
 		IndexName = index;
 		RequireAlias = requireAlias;
+		ListExecutedPipelines = listExecutedPipelines;
 		_extra = extra;
 	}
 
@@ -55,6 +56,12 @@ public readonly struct BulkAction
 
 	/// <summary>Require <see cref="IndexName"/> to point to an alias.</summary>
 	public bool RequireAlias { get; }
+
+	/// <summary>
+	/// Ask Elasticsearch to list the ingest pipelines that ran for this document, reported as <see cref="Serialization.BulkResponseItem.ExecutedPipelines"/>
+	/// when the response is asked to carry them with <see cref="Track.ExecutedPipelines"/>. Written for index and create only.
+	/// </summary>
+	public bool ListExecutedPipelines { get; }
 
 	/// <summary>Dynamic templates to apply (index/create only).</summary>
 	public IReadOnlyDictionary<string, string>? DynamicTemplates => _extra as IReadOnlyDictionary<string, string>;
@@ -82,10 +89,14 @@ public readonly struct BulkAction
 		new(BulkActionKind.ScriptedHashUpsert, id, index, false, update ?? throw new ArgumentNullException(nameof(update)));
 
 	/// <summary>Returns a copy that requires the target to be an alias.</summary>
-	public BulkAction WithRequireAlias() => new(Kind, Id, IndexName, true, _extra);
+	public BulkAction WithRequireAlias() => new(Kind, Id, IndexName, true, _extra, ListExecutedPipelines);
 
 	/// <summary>Returns a copy with <paramref name="templates"/> as dynamic templates (index/create only).</summary>
-	public BulkAction WithDynamicTemplates(IReadOnlyDictionary<string, string> templates) => new(Kind, Id, IndexName, RequireAlias, templates);
+	public BulkAction WithDynamicTemplates(IReadOnlyDictionary<string, string> templates) =>
+		new(Kind, Id, IndexName, RequireAlias, templates, ListExecutedPipelines);
+
+	/// <summary>Returns a copy that asks Elasticsearch to list the ingest pipelines that ran for the document (index/create only).</summary>
+	public BulkAction WithListExecutedPipelines() => new(Kind, Id, IndexName, RequireAlias, _extra, true);
 
 	/// <summary>Converts a <see cref="BulkOperationHeader"/> into the equivalent <see cref="BulkAction"/>.</summary>
 	public static BulkAction From(BulkOperationHeader header)
@@ -101,7 +112,9 @@ public readonly struct BulkAction
 			ScriptedHashUpdateOperation s => ScriptedHashUpsert(s.Id!, s.UpdateInformation, s.Index),
 			_ => throw new ArgumentOutOfRangeException(nameof(header), header, null)
 		};
-		return header.RequireAlias == true ? action.WithRequireAlias() : action;
+		if (header.RequireAlias == true)
+			action = action.WithRequireAlias();
+		return header.ListExecutedPipelines == true ? action.WithListExecutedPipelines() : action;
 	}
 
 	private BulkAction WithTemplatesIfAny(IReadOnlyDictionary<string, string>? templates) => templates is null ? this : WithDynamicTemplates(templates);

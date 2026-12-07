@@ -22,6 +22,7 @@ internal static class BulkNdjsonWriter
 	private static readonly JsonEncodedText IndexProp = JsonEncodedText.Encode("_index");
 	private static readonly JsonEncodedText IdProp = JsonEncodedText.Encode("_id");
 	private static readonly JsonEncodedText RequireAliasProp = JsonEncodedText.Encode("require_alias");
+	private static readonly JsonEncodedText ListExecutedPipelinesProp = JsonEncodedText.Encode("list_executed_pipelines");
 	private static readonly JsonEncodedText DynamicTemplatesProp = JsonEncodedText.Encode("dynamic_templates");
 	private static readonly JsonEncodedText IndexOp = JsonEncodedText.Encode("index");
 	private static readonly JsonEncodedText CreateOp = JsonEncodedText.Encode("create");
@@ -97,6 +98,8 @@ internal static class BulkNdjsonWriter
 			writer.WriteString(IdProp, action.Id);
 		if (action.RequireAlias)
 			writer.WriteBoolean(RequireAliasProp, true);
+		if (action.ListExecutedPipelines && action.Kind is BulkActionKind.Index or BulkActionKind.Create)
+			writer.WriteBoolean(ListExecutedPipelinesProp, true);
 		if (action.Kind is BulkActionKind.Index or BulkActionKind.Create && action.DynamicTemplates is { Count: > 0 } templates)
 		{
 			writer.WritePropertyName(DynamicTemplatesProp);

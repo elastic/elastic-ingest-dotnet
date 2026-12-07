@@ -2,6 +2,7 @@
 // Elasticsearch B.V licenses this file to you under the Apache 2.0 License.
 // See the LICENSE file in the project root for more information
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Elastic.Transport.Products.Elasticsearch;
@@ -38,6 +39,14 @@ public class BulkResponseItem
 	/// Elasticsearch had nothing to report. See <see cref="Id"/> for how the fields are requested.
 	/// </summary>
 	public BulkFailureStoreStatus FailureStore { get; internal set; }
+
+	/// <summary>
+	/// The ids of the ingest pipelines that ran for this item, in the order they ran. <c>null</c> when the response did not list them: they are only
+	/// listed for an <c>index</c> or <c>create</c> that asked for it (<see cref="Bulk.BulkAction.ListExecutedPipelines"/>, or <see cref="Bulk.Track.ExecutedPipelines"/>
+	/// for every item) and only reported when requested with <see cref="Bulk.Track.ExecutedPipelines"/>, see <see cref="Id"/>. Elasticsearch
+	/// leaves the field out when no pipeline ran.
+	/// </summary>
+	public IReadOnlyList<string>? ExecutedPipelines { get; internal set; }
 }
 
 internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
@@ -109,6 +118,7 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 		ErrorCause? error = null;
 		string? id = null, index = null;
 		var failureStore = BulkFailureStoreStatus.NotReported;
+		List<string>? executedPipelines = null;
 		var action = ReadActionName(ref reader);
 		while (reader.Read() && reader.CurrentDepth >= depth)
 		{
@@ -156,6 +166,23 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 				else
 					reader.Skip();
 			}
+			else if (reader.ValueTextEquals("executed_pipelines"u8))
+			{
+				reader.Read();
+				if (reader.TokenType == JsonTokenType.StartArray)
+				{
+					executedPipelines = [];
+					while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+					{
+						if (reader.TokenType == JsonTokenType.String)
+							executedPipelines.Add(reader.GetString()!);
+						else
+							reader.Skip();
+					}
+				}
+				else
+					reader.Skip();
+			}
 			else
 			{
 				// not interesting: step over the value, including nested objects and arrays
@@ -165,7 +192,10 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 		}
 
 		// Items without per item state (no error, no id, no index, no failure store status) are shared instead of allocated.
-		if (error is null && id is null && index is null && failureStore == BulkFailureStoreStatus.NotReported && GetSuccessItem(action, status) is { } shared)
+		if (
+			error is null && id is null && index is null && executedPipelines is null && failureStore == BulkFailureStoreStatus.NotReported &&
+			GetSuccessItem(action, status) is { } shared
+		)
 			return shared;
 
 		return new BulkResponseItem
@@ -175,7 +205,8 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 			Error = error,
 			Id = id,
 			Index = index,
-			FailureStore = failureStore
+			FailureStore = failureStore,
+			ExecutedPipelines = executedPipelines
 		};
 	}
 
@@ -226,6 +257,13 @@ internal sealed class ItemConverter : JsonConverter<BulkResponseItem>
 			writer.WriteString("_index", value.Index);
 		if (value.Id != null)
 			writer.WriteString("_id", value.Id);
+		if (value.ExecutedPipelines is { } pipelines)
+		{
+			writer.WriteStartArray("executed_pipelines");
+			foreach (var pipeline in pipelines)
+				writer.WriteStringValue(pipeline);
+			writer.WriteEndArray();
+		}
 		writer.WriteNumber("status", value.Status);
 		writer.WriteEndObject();
 		writer.WriteEndObject();

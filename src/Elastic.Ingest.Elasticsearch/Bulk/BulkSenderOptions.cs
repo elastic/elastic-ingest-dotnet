@@ -56,7 +56,7 @@ public sealed class BulkSenderOptions<TItem, TBody>
 		get => _returnItemIdentity;
 		init
 		{
-			if ((value & ~(Track.Id | Track.Index | Track.FailureStore)) != 0)
+			if ((value & ~(Track.Id | Track.Index | Track.FailureStore | Track.ExecutedPipelines)) != 0)
 				throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown Track flags.");
 			_returnItemIdentity = value;
 		}
@@ -81,6 +81,13 @@ public sealed class BulkSenderOptions<TItem, TBody>
 	/// <para>The source can hold sensitive data, and the error reaches <see cref="Serialization.BulkResponseItem.Error"/>, your callbacks and your logs.</para>
 	/// </summary>
 	public bool? IncludeSourceOnError { get; init; }
+
+	/// <summary>
+	/// When <c>true</c> sends <c>list_executed_pipelines=true</c>: Elasticsearch lists the ingest pipelines that ran for every <c>index</c> and <c>create</c>
+	/// item. They reach <see cref="Serialization.BulkResponseItem.ExecutedPipelines"/> when <see cref="ReturnItemIdentity"/> contains
+	/// <see cref="Track.ExecutedPipelines"/>. Defaults to <c>false</c>: nothing is sent. <see cref="BulkAction.WithListExecutedPipelines"/> asks for single documents.
+	/// </summary>
+	public bool ListExecutedPipelines { get; init; }
 
 	/// <summary>
 	/// When <c>true</c> (the default) documents are serialized with the same <see cref="System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault"/>

@@ -63,7 +63,8 @@ public sealed partial class BulkSender<TItem, TBody>
 			options.ReturnItemIdentity,
 			IngestChannelStatics.ValidatePipeline(options.Pipeline, nameof(options)),
 			options.RequireDataStream,
-			options.IncludeSourceOnError
+			options.IncludeSourceOnError,
+			options.ListExecutedPipelines
 		);
 
 		if (options.RequestTimeout is { } timeout)
@@ -79,12 +80,24 @@ public sealed partial class BulkSender<TItem, TBody>
 
 	// Done once per sender: the target prefix and the refresh parameter are static for its lifetime.
 	// The built in filter_path stays untouched, there is no free form query string that could collide with it.
-	private static string BuildUrl(string? target, BulkRefresh? refresh, Track track, string? pipeline, bool requireDataStream, bool? includeSourceOnError)
+	private static string BuildUrl(
+		string? target,
+		BulkRefresh? refresh,
+		Track track,
+		string? pipeline,
+		bool requireDataStream,
+		bool? includeSourceOnError,
+		bool listExecutedPipelines
+	)
 	{
 		const string bulkPrefix = "_bulk?";
-		var query = WithBulkParameters(WithItemIdentity(DefaultBulkPathAndQuery, track), pipeline, requireDataStream, includeSourceOnError).Substring(
-			bulkPrefix.Length
-		);
+		var query = WithBulkParameters(
+			WithItemIdentity(DefaultBulkPathAndQuery, track),
+			pipeline,
+			requireDataStream,
+			includeSourceOnError,
+			listExecutedPipelines
+		).Substring(bulkPrefix.Length);
 		if (refresh is { } r)
 			query = "refresh=" + r switch
 			{

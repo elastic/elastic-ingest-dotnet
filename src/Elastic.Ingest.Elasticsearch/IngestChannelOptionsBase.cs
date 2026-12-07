@@ -57,7 +57,7 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 		get => _returnItemIdentity;
 		set
 		{
-			if ((value & ~(Track.Id | Track.Index | Track.FailureStore)) != 0)
+			if ((value & ~(Track.Id | Track.Index | Track.FailureStore | Track.ExecutedPipelines)) != 0)
 				throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown Track flags.");
 			_returnItemIdentity = value;
 		}
@@ -84,6 +84,13 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 	/// <para>The source can hold sensitive data, and the error reaches the response callbacks and your logs.</para>
 	/// </summary>
 	public bool? IncludeSourceOnError { get; set; }
+
+	/// <summary>
+	/// When <c>true</c> sends <c>list_executed_pipelines=true</c>: Elasticsearch lists the ingest pipelines that ran for every <c>index</c> and <c>create</c>
+	/// item. They reach <see cref="Serialization.BulkResponseItem.ExecutedPipelines"/> when <see cref="ReturnItemIdentity"/> contains
+	/// <see cref="Track.ExecutedPipelines"/>. Defaults to <c>false</c>: nothing is sent.
+	/// </summary>
+	public bool ListExecutedPipelines { get; set; }
 
 	private IJsonTypeInfoResolver? _serializerContext;
 

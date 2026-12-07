@@ -120,9 +120,9 @@ public class BulkItemIdentityTests
 	public void UnknownFlagsAreRejectedWhenTheyAreAssigned()
 	{
 		var t = ScriptedTransport.AlwaysSucceeds();
-		Action unknown = () => Options(t, (Track)8);
+		Action unknown = () => Options(t, (Track)16);
 		unknown.Should().Throw<ArgumentOutOfRangeException>();
-		Action mixed = () => Options(t, Track.Index | (Track)8);
+		Action mixed = () => Options(t, Track.Index | (Track)16);
 		mixed.Should().Throw<ArgumentOutOfRangeException>();
 	}
 
