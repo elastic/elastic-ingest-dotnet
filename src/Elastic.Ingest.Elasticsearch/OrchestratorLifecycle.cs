@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Channels;
@@ -22,6 +23,11 @@ internal enum OrchestratorState
 	Failed,
 	/// <summary>A completion runs. A second one, or one that overlaps, throws. It ends in Started when it returned false or threw, so a drain that timed out can be retried.</summary>
 	Completing,
+	/// <summary>
+	/// A completion failed after it had changed the cluster: some of its steps are done and must not be repeated. Writes are refused, the next
+	/// completion resumes at the first step that did not finish.
+	/// </summary>
+	Interrupted,
 	/// <summary>A completion succeeded: the aliases moved and the old documents are gone. The documents of the run are final, completing again throws.</summary>
 	Completed
 }
@@ -59,6 +65,10 @@ internal sealed class OrchestratorLifecycle
 #pragma warning restore CA1513
 		if (Interlocked.CompareExchange(ref _state, (int)OrchestratorState.Completing, (int)OrchestratorState.Started) == (int)OrchestratorState.Started)
 			return;
+		if (
+			Interlocked.CompareExchange(ref _state, (int)OrchestratorState.Completing, (int)OrchestratorState.Interrupted) == (int)OrchestratorState.Interrupted
+		)
+			return;
 		switch (State)
 		{
 			case OrchestratorState.Completing:
@@ -73,8 +83,12 @@ internal sealed class OrchestratorLifecycle
 		}
 	}
 
-	/// <summary>Completing to Completed when it succeeded, back to Started when it did not.</summary>
-	public void EndComplete(bool completed) => Volatile.Write(ref _state, (int)(completed ? OrchestratorState.Completed : OrchestratorState.Started));
+	/// <summary>
+	/// Completing to Completed when it succeeded. When it did not, back to Started if it had not changed the cluster, so that the next
+	/// completion starts over, and to Interrupted if it had, so that the next completion resumes.
+	/// </summary>
+	public void EndComplete(bool completed, bool mutated = false) =>
+		Volatile.Write(ref _state, (int)(completed ? OrchestratorState.Completed : mutated ? OrchestratorState.Interrupted : OrchestratorState.Started));
 
 	/// <summary>
 	/// Runs the start of an orchestrator through its states: NotStarted to Starting, then Started, or Failed when it threw, in which case
@@ -102,7 +116,7 @@ internal sealed class OrchestratorLifecycle
 	/// Runs a completion through its states: Started to Completing, then Completed when it returned <c>true</c>, back to Started when
 	/// it returned <c>false</c> or threw.
 	/// </summary>
-	public async Task<bool> CompleteAsync(string owner, Func<Task<bool>> complete)
+	public async Task<bool> CompleteAsync(string owner, CompletionJournal journal, Func<Task<bool>> complete)
 	{
 		BeginComplete(owner);
 		var completed = false;
@@ -113,7 +127,7 @@ internal sealed class OrchestratorLifecycle
 		}
 		finally
 		{
-			EndComplete(completed);
+			EndComplete(completed, journal.Mutated);
 		}
 	}
 
@@ -129,12 +143,35 @@ internal sealed class OrchestratorLifecycle
 			case OrchestratorState.Completing:
 			case OrchestratorState.Completed:
 				return;
+			case OrchestratorState.Interrupted:
+				throw new InvalidOperationException(
+					"CompleteAsync was interrupted after it changed the cluster, so no more documents can be written. Call CompleteAsync again to resume it."
+				);
 			case OrchestratorState.Failed:
 				throw new InvalidOperationException("StartAsync failed, so there is nothing to write to or complete. Create a new orchestrator.");
 			default:
 				throw new InvalidOperationException("Call StartAsync before writing or completing.");
 		}
 	}
+}
+
+/// <summary>
+/// What a completion has done, kept across its attempts: the steps that changed the cluster and finished are never repeated, and the next
+/// attempt resumes at the first one that did not. The decisions the steps took, such as the secondary index they reindex into, are kept with them.
+/// </summary>
+internal sealed class CompletionJournal
+{
+	private readonly HashSet<string> _done = new(StringComparer.Ordinal);
+
+	/// <summary>A step that changes the cluster started, so this completion can no longer start over.</summary>
+	public bool Mutated { get; set; }
+
+	/// <summary>The index the reindex steps write to.</summary>
+	public string? SecondaryTarget { get; set; }
+
+	public bool IsDone(string step) => _done.Contains(step);
+
+	public void MarkDone(string step) => _done.Add(step);
 }
 
 /// <summary>Steps both orchestrators share when they complete.</summary>

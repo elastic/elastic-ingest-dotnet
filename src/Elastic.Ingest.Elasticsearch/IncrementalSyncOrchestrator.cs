@@ -77,6 +77,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 	private readonly Action<TEvent, DateTimeOffset>? _setLastUpdated;
 
 	private readonly OrchestratorLifecycle _lifecycle = new();
+	private readonly CompletionJournal _journal = new();
 	private IngestChannel<TEvent>? _primaryChannel;
 	private IngestChannel<TEvent>? _secondaryChannel;
 	private IngestSyncStrategy _strategy = IngestSyncStrategy.Multiplex;
@@ -322,7 +323,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 	/// deleting old documents or switching aliases is only right when every document of the run reached Elasticsearch.</para>
 	/// </summary>
 	public async Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default) =>
-		await _lifecycle.CompleteAsync(GetType().Name, () => CompleteCoreAsync(drainMaxWait, ctx)).ConfigureAwait(false);
+		await _lifecycle.CompleteAsync(GetType().Name, _journal, () => CompleteCoreAsync(drainMaxWait, ctx)).ConfigureAwait(false);
 
 	private async Task<bool> CompleteCoreAsync(TimeSpan? drainMaxWait, CancellationToken ctx)
 	{
@@ -450,6 +451,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 		new()
 		{
 			Transport = _transport,
+			Journal = _journal,
 			Primary = _primaryChannel!,
 			Secondary = _secondaryChannel!,
 			PrimaryWriteAlias = _primaryWriteAlias!,

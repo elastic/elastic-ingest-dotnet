@@ -46,6 +46,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 	private readonly Action<TEvent, DateTimeOffset>? _setLastUpdated;
 
 	private readonly OrchestratorLifecycle _lifecycle = new();
+	private readonly CompletionJournal _journal = new();
 	private IngestChannel<TEvent>? _primaryChannel;
 	private IngestChannel<TEvent>? _secondaryChannel;
 	private IngestSyncStrategy _strategy = IngestSyncStrategy.Multiplex;
@@ -384,7 +385,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 	/// no alias may point at an index that is still being filled.</para>
 	/// </summary>
 	public async Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default) =>
-		await _lifecycle.CompleteAsync(GetType().Name, () => CompleteCoreAsync(drainMaxWait, ctx)).ConfigureAwait(false);
+		await _lifecycle.CompleteAsync(GetType().Name, _journal, () => CompleteCoreAsync(drainMaxWait, ctx)).ConfigureAwait(false);
 
 	private async Task<bool> CompleteCoreAsync(TimeSpan? drainMaxWait, CancellationToken ctx)
 	{
@@ -472,6 +473,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 		new()
 		{
 			Transport = _transport,
+			Journal = _journal,
 			Primary = _primaryChannel!,
 			Secondary = _secondaryChannel!,
 			PrimaryWriteAlias = _primaryWriteAlias!,
