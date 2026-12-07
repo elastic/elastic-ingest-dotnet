@@ -22,6 +22,15 @@ internal static class BulkNdjsonWriter
 	private static readonly JsonEncodedText IndexProp = JsonEncodedText.Encode("_index");
 	private static readonly JsonEncodedText IdProp = JsonEncodedText.Encode("_id");
 	private static readonly JsonEncodedText RequireAliasProp = JsonEncodedText.Encode("require_alias");
+	private static readonly JsonEncodedText RoutingProp = JsonEncodedText.Encode("routing");
+	private static readonly JsonEncodedText PipelineProp = JsonEncodedText.Encode("pipeline");
+	private static readonly JsonEncodedText VersionProp = JsonEncodedText.Encode("version");
+	private static readonly JsonEncodedText VersionTypeProp = JsonEncodedText.Encode("version_type");
+	private static readonly JsonEncodedText IfSeqNoProp = JsonEncodedText.Encode("if_seq_no");
+	private static readonly JsonEncodedText IfPrimaryTermProp = JsonEncodedText.Encode("if_primary_term");
+	private static readonly JsonEncodedText RetryOnConflictProp = JsonEncodedText.Encode("retry_on_conflict");
+	private static readonly JsonEncodedText RequireDataStreamProp = JsonEncodedText.Encode("require_data_stream");
+	private static readonly JsonEncodedText DynamicTemplateParamsProp = JsonEncodedText.Encode("dynamic_template_params");
 	private static readonly JsonEncodedText ListExecutedPipelinesProp = JsonEncodedText.Encode("list_executed_pipelines");
 	private static readonly JsonEncodedText DynamicTemplatesProp = JsonEncodedText.Encode("dynamic_templates");
 	private static readonly JsonEncodedText IndexOp = JsonEncodedText.Encode("index");
@@ -45,7 +54,7 @@ internal static class BulkNdjsonWriter
 			case BulkActionKind.Delete:
 				return false;
 			case BulkActionKind.Update:
-				WriteRaw(buffer, DocUpdateHeaderStart);
+				WriteRaw(buffer, UpdateStart(action.DocAsUpsert, action.DetectNoop));
 				break;
 			case BulkActionKind.ScriptedHashUpsert:
 				WriteScriptedHashPrefix(buffer, writer, action.HashUpdate!);
@@ -81,8 +90,29 @@ internal static class BulkNdjsonWriter
 		WriteSuffix(buffer, in action);
 	}
 
-	private static void WriteActionLine(Utf8JsonWriter writer, in BulkAction action)
+	// {"doc_as_upsert": true, "detect_noop": false, "doc": : the options that are set, then the document
+	private static readonly byte[][] UpdateStarts = BuildUpdateStarts();
+
+	private static byte[][] BuildUpdateStarts()
 	{
+		var starts = new byte[6][];
+		for (var upsert = 0; upsert < 2; upsert++)
+			for (var noop = 0; noop < 3; noop++)
+				starts[upsert * 3 + noop] = Encoding.UTF8.GetBytes(
+					"{" + (upsert == 0 ? "\"doc_as_upsert\": true, " : "") +
+						(noop == 0 ? "" : noop == 1 ? "\"detect_noop\": true, " : "\"detect_noop\": false, ") + "\"doc\": "
+				);
+		return starts;
+	}
+
+	private static byte[] UpdateStart(bool docAsUpsert, bool? detectNoop) =>
+		UpdateStarts[(docAsUpsert ? 0 : 3) + (detectNoop is null ? 0 : detectNoop.Value ? 1 : 2)];
+
+	/// <summary>Writes the action line: the operation and its fields. Index and create take everything, an update and a delete only what Elasticsearch accepts for them.</summary>
+	internal static void WriteActionLine(Utf8JsonWriter writer, in BulkAction action)
+	{
+		var writes = action.Kind is BulkActionKind.Index or BulkActionKind.Create;
+		var updates = action.Kind is BulkActionKind.Update or BulkActionKind.ScriptedHashUpsert;
 		writer.WriteStartObject();
 		writer.WritePropertyName(action.Kind switch
 		{
@@ -96,16 +126,50 @@ internal static class BulkNdjsonWriter
 			writer.WriteString(IndexProp, action.IndexName);
 		if (!string.IsNullOrWhiteSpace(action.Id))
 			writer.WriteString(IdProp, action.Id);
+		if (action.Routing is { } routing)
+			writer.WriteString(RoutingProp, routing);
+		if (action.Pipeline is { } pipeline && action.Kind != BulkActionKind.Delete)
+			writer.WriteString(PipelineProp, pipeline);
+		if (action.Version is { } version && !updates)
+		{
+			writer.WriteNumber(VersionProp, version);
+			// internal is what Elasticsearch assumes
+			if (action.VersionType != BulkVersionType.Internal)
+				writer.WriteString(VersionTypeProp, action.VersionType == BulkVersionType.External ? "external" : "external_gte");
+		}
+		if (action.IfSeqNo is { } seqNo && action.IfPrimaryTerm is { } primaryTerm)
+		{
+			writer.WriteNumber(IfSeqNoProp, seqNo);
+			writer.WriteNumber(IfPrimaryTermProp, primaryTerm);
+		}
+		if (action.RetryOnConflict is { } retries && updates)
+			writer.WriteNumber(RetryOnConflictProp, retries);
 		if (action.RequireAlias)
 			writer.WriteBoolean(RequireAliasProp, true);
-		if (action.ListExecutedPipelines && action.Kind is BulkActionKind.Index or BulkActionKind.Create)
+		if (action.RequireDataStream && writes)
+			writer.WriteBoolean(RequireDataStreamProp, true);
+		if (action.ListExecutedPipelines && writes)
 			writer.WriteBoolean(ListExecutedPipelinesProp, true);
-		if (action.Kind is BulkActionKind.Index or BulkActionKind.Create && action.DynamicTemplates is { Count: > 0 } templates)
+		if (writes && action.DynamicTemplates is { Count: > 0 } templates)
 		{
 			writer.WritePropertyName(DynamicTemplatesProp);
 			writer.WriteStartObject();
 			foreach (var kv in templates)
 				writer.WriteString(kv.Key, kv.Value);
+			writer.WriteEndObject();
+		}
+		if (writes && action.DynamicTemplateParams is { Count: > 0 } templateParams)
+		{
+			writer.WritePropertyName(DynamicTemplateParamsProp);
+			writer.WriteStartObject();
+			foreach (var field in templateParams)
+			{
+				writer.WritePropertyName(field.Key);
+				writer.WriteStartObject();
+				foreach (var kv in field.Value)
+					writer.WriteString(kv.Key, kv.Value);
+				writer.WriteEndObject();
+			}
 			writer.WriteEndObject();
 		}
 		writer.WriteEndObject();

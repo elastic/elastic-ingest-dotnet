@@ -57,7 +57,7 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 		get => _returnItemIdentity;
 		set
 		{
-			if ((value & ~(Track.Id | Track.Index | Track.FailureStore | Track.ExecutedPipelines)) != 0)
+			if ((value & ~IngestChannelStatics.AllTrack) != 0)
 				throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown Track flags.");
 			_returnItemIdentity = value;
 		}
@@ -71,6 +71,47 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 	/// </summary>
 	/// <exception cref="ArgumentException">The value is empty or whitespace.</exception>
 	public string? Pipeline { get => _pipeline; set => _pipeline = IngestChannelStatics.ValidatePipeline(value, nameof(value)); }
+
+	private TimeSpan? _serverTimeout;
+
+	/// <summary>
+	/// Sends <c>timeout</c> of every <c>_bulk</c> request: how long Elasticsearch waits for the active shards and for dynamic mapping updates before it gives up on an item.
+	/// Defaults to <c>null</c>: nothing is sent and the server uses 1 minute.
+	/// <para>This is not the client side request timeout, keep the transport request timeout longer, or the client gives up first.</para>
+	/// </summary>
+	/// <exception cref="ArgumentOutOfRangeException">The value is less than a millisecond.</exception>
+	public TimeSpan? ServerTimeout
+	{
+		get => _serverTimeout;
+		set => _serverTimeout = value is null ? null : TimeSpan.FromMilliseconds(IngestChannelStatics.ValidateServerTimeout(value, nameof(value)));
+	}
+
+	private string? _waitForActiveShards;
+
+	/// <summary>
+	/// Sends <c>wait_for_active_shards</c> of every <c>_bulk</c> request: <c>"all"</c> or the number of shard copies, for example <c>"2"</c>, that must be active before a write goes ahead.
+	/// Defaults to <c>null</c>: nothing is sent and the index setting applies (one, the primary).
+	/// </summary>
+	/// <exception cref="ArgumentException">The value is neither <c>"all"</c> nor a number.</exception>
+	public string? WaitForActiveShards
+	{
+		get => _waitForActiveShards;
+		set => _waitForActiveShards = IngestChannelStatics.ValidateWaitForActiveShards(value, nameof(value));
+	}
+
+	private string? _routing;
+
+	/// <summary>
+	/// Sends <c>routing</c> of every <c>_bulk</c> request: the routing value of every action that sets none of its own, see <see cref="Bulk.BulkAction.WithRouting"/>. Defaults to <c>null</c>: nothing is sent.
+	/// </summary>
+	/// <exception cref="ArgumentException">The value is empty.</exception>
+	public string? Routing { get => _routing; set => _routing = IngestChannelStatics.ValidateRouting(value, nameof(value)); }
+
+	/// <summary>
+	/// When <c>true</c> sends <c>require_alias=true</c>: an action whose index is not an existing alias fails instead of creating an index. Defaults to <c>false</c>: nothing is sent.
+	/// <see cref="Bulk.BulkAction.WithRequireAlias"/> asks for single documents.
+	/// </summary>
+	public bool RequireAlias { get; set; }
 
 	/// <summary>
 	/// When <c>true</c> sends <c>require_data_stream=true</c>: an action that would create a plain index because no data stream

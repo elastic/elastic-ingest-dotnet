@@ -190,16 +190,20 @@ namespace Elastic.Ingest.Elasticsearch
     bool? IncludeSourceOnError { get; set; }
     bool ListExecutedPipelines { get; set; }
     string? Pipeline { get; set; }
+    bool RequireAlias { get; set; }
     bool RequireDataStream { get; set; }
     Track ReturnItemIdentity { get; set; }
+    string? Routing { get; set; }
     [UnconditionalSuppressMessage("AotAnalysis", "IL3050:RequiresDynamicCode", Justification = "Fallback for user TEvent types not covered by a source-generated context")]
     [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026:RequiresUnreferencedCode", Justification = "Fallback for user TEvent types not covered by a source-generated context")]
     JsonSerializerContext SerializerContext { set; }
     [UnconditionalSuppressMessage("AotAnalysis", "IL3050:RequiresDynamicCode", Justification = "Fallback for user TEvent types not covered by a source-generated context")]
     [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026:RequiresUnreferencedCode", Justification = "Fallback for user TEvent types not covered by a source-generated context")]
     JsonSerializerContext[] SerializerContexts { set; }
+    TimeSpan? ServerTimeout { get; set; }
     [Obsolete("Temporary exposed expert option, used to evaluate two different approaches to serialization")]
     bool UseReadOnlyMemory { get; set; }
+    string? WaitForActiveShards { get; set; }
 
   class IngestChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent> where TEvent : class
     IngestChannelOptions(ITransport transport, IIngestStrategy<TEvent> strategy, ElasticsearchTypeContext? typeContext = null)
@@ -269,23 +273,43 @@ namespace Elastic.Ingest.Elasticsearch
 
 namespace Elastic.Ingest.Elasticsearch.Bulk
   readonly struct BulkAction
+    bool? DetectNoop { get; }
+    bool DocAsUpsert { get; }
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? DynamicTemplateParams { get; }
     IReadOnlyDictionary<string, string>? DynamicTemplates { get; }
     bool HasBody { get; }
     HashedBulkUpdate? HashUpdate { get; }
     string? Id { get; }
+    long? IfPrimaryTerm { get; }
+    long? IfSeqNo { get; }
     string? IndexName { get; }
     BulkActionKind Kind { get; }
     bool ListExecutedPipelines { get; }
+    string? Pipeline { get; }
     bool RequireAlias { get; }
+    bool RequireDataStream { get; }
+    int? RetryOnConflict { get; }
+    string? Routing { get; }
+    long? Version { get; }
+    BulkVersionType VersionType { get; }
     static BulkAction Create(string? id = null, string? index = null)
     static BulkAction Delete(string id, string? index = null)
     static BulkAction From(BulkOperationHeader header)
     static BulkAction Index(string? id = null, string? index = null)
     static BulkAction ScriptedHashUpsert(string id, HashedBulkUpdate update, string? index = null)
     static BulkAction Update(string id, string? index = null)
+    BulkAction WithDetectNoop(bool detectNoop)
+    BulkAction WithDynamicTemplateParams(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> parameters)
     BulkAction WithDynamicTemplates(IReadOnlyDictionary<string, string> templates)
+    BulkAction WithIfSeqNo(long seqNo, long primaryTerm)
     BulkAction WithListExecutedPipelines()
+    BulkAction WithPipeline(string pipeline)
     BulkAction WithRequireAlias()
+    BulkAction WithRequireDataStream()
+    BulkAction WithRetryOnConflict(int retries)
+    BulkAction WithRouting(string routing)
+    BulkAction WithVersion(long version, BulkVersionType type = BulkVersionType.External)
+    BulkAction WithoutUpsert()
     static implicit operator BulkAction(BulkOperationHeader header)
 
   enum BulkActionKind : byte
@@ -348,11 +372,15 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     string? Pipeline { get; init; }
     BulkRefresh? Refresh { get; init; }
     TimeSpan? RequestTimeout { get; init; }
+    bool RequireAlias { get; init; }
     bool RequireDataStream { get; init; }
     BulkRetryPolicy Retry { get; init; }
     Track ReturnItemIdentity { get; init; }
+    string? Routing { get; init; }
+    TimeSpan? ServerTimeout { get; init; }
     string? Target { get; init; }
     required ITransport Transport { get; init; }
+    string? WaitForActiveShards { get; init; }
 
   sealed class BulkSender<TItem, TBody>
     BulkSender(BulkSenderOptions<TItem, TBody> options)
@@ -360,6 +388,11 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     Task<BulkIngestAllResult> IngestAllAsync(IEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
     Task<BulkResponse> SendAsync(IEnumerable<TItem> items, CancellationToken ct = default)
     Task<BulkResponse> SendAsync(ReadOnlySpan<TItem> items, CancellationToken ct = default)
+
+  enum BulkVersionType : byte
+    Internal = 0
+    External = 1
+    ExternalGte = 2
 
   sealed record IngestAllOptions : IEquatable<IngestAllOptions>
     IngestAllOptions()
@@ -381,6 +414,7 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     Index = 2
     FailureStore = 4
     ExecutedPipelines = 8
+    Outcome = 16
 
 namespace Elastic.Ingest.Elasticsearch.Catalog
   class CatalogIndexChannelOptionsBase<TDocument> : IndexChannelOptions<TDocument>
@@ -727,12 +761,18 @@ namespace Elastic.Ingest.Elasticsearch.Serialization
     protected BulkOperationHeader()
     [JsonPropertyName("_id")]
     string? Id { get; init; }
+    [JsonPropertyName("if_primary_term")]
+    long? IfPrimaryTerm { get; init; }
+    [JsonPropertyName("if_seq_no")]
+    long? IfSeqNo { get; init; }
     [JsonPropertyName("_index")]
     string? Index { get; init; }
     [JsonPropertyName("list_executed_pipelines")]
     bool? ListExecutedPipelines { get; init; }
     [JsonPropertyName("require_alias")]
     bool? RequireAlias { get; init; }
+    [JsonPropertyName("routing")]
+    string? Routing { get; init; }
 
   static class BulkRequestDataFactory
     static BulkAction CreateBulkActionForIndex<TEvent>(TEvent event, string channelHash, IndexChannelOptions<TEvent> options, bool skipIndexName = false)
@@ -770,32 +810,66 @@ namespace Elastic.Ingest.Elasticsearch.Serialization
     BulkFailureStoreStatus FailureStore { get; }
     string? Id { get; }
     string? Index { get; }
+    long? PrimaryTerm { get; }
+    string? Result { get; }
+    long? SeqNo { get; }
     int Status { get; }
+    long? Version { get; }
 
   [JsonConverter(typeof(Elastic.Ingest.Elasticsearch.Serialization.BulkOperationHeaderConverter`1[Elastic.Ingest.Elasticsearch.Serialization.CreateOperation]))]
   class CreateOperation : BulkOperationHeader
     CreateOperation()
+    [JsonPropertyName("dynamic_template_params")]
+    Dictionary<string, Dictionary<string, string>>? DynamicTemplateParams { get; init; }
     [JsonPropertyName("dynamic_templates")]
     Dictionary<string, string>? DynamicTemplates { get; init; }
+    [JsonPropertyName("pipeline")]
+    string? Pipeline { get; init; }
+    [JsonPropertyName("require_data_stream")]
+    bool? RequireDataStream { get; init; }
+    [JsonPropertyName("version")]
+    long? Version { get; init; }
+    [JsonPropertyName("version_type")]
+    BulkVersionType? VersionType { get; init; }
 
   [JsonConverter(typeof(Elastic.Ingest.Elasticsearch.Serialization.BulkOperationHeaderConverter`1[Elastic.Ingest.Elasticsearch.Serialization.DeleteOperation]))]
   class DeleteOperation : BulkOperationHeader
     DeleteOperation()
+    [JsonPropertyName("version")]
+    long? Version { get; init; }
+    [JsonPropertyName("version_type")]
+    BulkVersionType? VersionType { get; init; }
 
   [JsonConverter(typeof(Elastic.Ingest.Elasticsearch.Serialization.BulkOperationHeaderConverter`1[Elastic.Ingest.Elasticsearch.Serialization.IndexOperation]))]
   class IndexOperation : BulkOperationHeader
     IndexOperation()
+    [JsonPropertyName("dynamic_template_params")]
+    Dictionary<string, Dictionary<string, string>>? DynamicTemplateParams { get; init; }
     [JsonPropertyName("dynamic_templates")]
     Dictionary<string, string>? DynamicTemplates { get; init; }
+    [JsonPropertyName("pipeline")]
+    string? Pipeline { get; init; }
+    [JsonPropertyName("require_data_stream")]
+    bool? RequireDataStream { get; init; }
+    [JsonPropertyName("version")]
+    long? Version { get; init; }
+    [JsonPropertyName("version_type")]
+    BulkVersionType? VersionType { get; init; }
 
   [JsonConverter(typeof(Elastic.Ingest.Elasticsearch.Serialization.BulkOperationHeaderConverter`1[Elastic.Ingest.Elasticsearch.Serialization.ScriptedHashUpdateOperation]))]
   class ScriptedHashUpdateOperation : BulkOperationHeader
     ScriptedHashUpdateOperation()
+    [JsonPropertyName("retry_on_conflict")]
+    int? RetryOnConflict { get; init; }
     required HashedBulkUpdate UpdateInformation { get; init; }
 
   [JsonConverter(typeof(Elastic.Ingest.Elasticsearch.Serialization.BulkOperationHeaderConverter`1[Elastic.Ingest.Elasticsearch.Serialization.UpdateOperation]))]
   class UpdateOperation : BulkOperationHeader
     UpdateOperation()
+    [JsonPropertyName("pipeline")]
+    string? Pipeline { get; init; }
+    [JsonPropertyName("retry_on_conflict")]
+    int? RetryOnConflict { get; init; }
 
 namespace Elastic.Ingest.Elasticsearch.Strategies
   class AliasContext

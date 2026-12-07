@@ -40,7 +40,25 @@ The `Action` delegate runs once per item and returns a `BulkAction`. It is a sma
 | `Delete(id, index?)` | `{"delete":{...}}` only, no body line |
 | `ScriptedHashUpsert(id, HashedBulkUpdate, index?)` | scripted upsert that only replaces the document when its hash changed |
 
-`.WithRequireAlias()` and `.WithDynamicTemplates(...)` modify an action. When `index` is `null` the sender's `Target` applies (`{target}/_bulk`); when both are `null` the request goes to `_bulk` and the action must carry the index.
+`.WithRequireAlias()` and `.WithDynamicTemplates(...)` modify an action, and so do the per action fields below. When `index` is `null` the sender's `Target` applies (`{target}/_bulk`); when both are `null` the request goes to `_bulk` and the action must carry the index.
+
+#### Fields of an action
+
+Each of these returns a copy of the action. Elasticsearch accepts different fields per operation, so a field that an operation does not take throws `InvalidOperationException` when you set it, rather than being left out of the request silently.
+
+| Method | Written as | Index | Create | Update | Delete |
+|--------|------------|:-----:|:------:|:------:|:------:|
+| `WithRouting(routing)` | `routing` | yes | yes | yes | yes |
+| `WithPipeline(pipeline)` | `pipeline`, instead of the pipeline of the request (`"_none"` turns the default off) | yes | yes | yes | no |
+| `WithVersion(version, type)` | `version` and `version_type`: write only if the stored version compares well (`External` by default, or `ExternalGte`, or `Internal`) | yes | yes | no | yes |
+| `WithIfSeqNo(seqNo, primaryTerm)` | `if_seq_no` and `if_primary_term`: write only if the document was not changed since | yes | yes | yes | yes |
+| `WithRetryOnConflict(n)` | `retry_on_conflict` | no | no | yes | no |
+| `WithRequireDataStream()` | `require_data_stream` | yes | yes | no | no |
+| `WithDynamicTemplateParams(...)` | `dynamic_template_params`, per field | yes | yes | no | no |
+| `WithoutUpsert()` | leaves `doc_as_upsert` out of the update, so a missing document fails with a 404 | no | no | yes | no |
+| `WithDetectNoop(bool)` | `detect_noop` on the update document, which Elasticsearch sets to `true` unless told | no | no | yes | no |
+
+`WithVersion` for an update is refused because Elasticsearch refuses it: use `WithIfSeqNo`. The sequence number and primary term come from an earlier response, see [What the write did](#what-the-write-did). The `BulkOperationHeader` classes have the same properties, and write the same line.
 
 `TItem` and `TBody` are separate so the action can be derived from a change record while the body is just the payload:
 
@@ -107,7 +125,16 @@ Three more options set a query parameter of every `_bulk` request. All three are
 | `RequireDataStream` | `require_data_stream=true` | Fails an action that would create a plain index because no data stream template matches, instead of creating it. `false` (the default) sends nothing. |
 | `IncludeSourceOnError` | `include_source_on_error=true` or `false` | Whether Elasticsearch puts a part of the document in the error of an item it could not parse. `null` (the default) sends nothing and the server decides (it includes the source by default). **The source can hold sensitive data**: the error reaches `BulkResponseItem.Error`, your callbacks and your logs. |
 
-The parameters follow `filter_path` in this order: `pipeline`, `require_data_stream`, `include_source_on_error`. The pipeline id is escaped, so any text is sent as that text. `RequireDataStream` makes no sense for a channel that writes to a plain index, and Elasticsearch rejects every document of such a request.
+Four more are set the same way, and also off by default:
+
+| Option | Parameter sent | Effect |
+|--------|----------------|--------|
+| `ServerTimeout` | `timeout=<n>ms` | How long Elasticsearch waits for the active shards and for mapping updates. Not the client side `RequestTimeout`: keep that one longer. At least a millisecond, or `ArgumentOutOfRangeException`. |
+| `WaitForActiveShards` | `wait_for_active_shards=<value>` | `"all"` or a number of shard copies, for example `"2"`. Anything else throws `ArgumentException`. |
+| `Routing` | `routing=<value>` | The routing of every action that sets none with `WithRouting`. An empty value throws `ArgumentException`. |
+| `RequireAlias` | `require_alias=true` | Fails an action whose index is not an existing alias. `WithRequireAlias()` asks for single actions. |
+
+The parameters follow `filter_path` in this order: `pipeline`, `require_data_stream`, `include_source_on_error`, `list_executed_pipelines`, `timeout`, `wait_for_active_shards`, `routing`, `require_alias`. The pipeline id and the routing are escaped, so any text is sent as that text. `RequireDataStream` makes no sense for a channel that writes to a plain index, and Elasticsearch rejects every document of such a request.
 
 ### Generated ids and resolved indices
 
@@ -131,6 +158,7 @@ var generatedId = response.Items.First().Id;              // "AXx9kQ3pTzGm..." a
 | `Track.Id` | `Id`: the generated id, or the explicit id echoed back | learning ids Elasticsearch assigned |
 | `Track.Index` | `Index`: the concrete index that received the item | learning the backing index behind an alias or data stream |
 | `Track.FailureStore` | `FailureStore`: what happened to the item with respect to the data stream's failure store | telling a document that was kept in the failure store from one that was lost |
+| `Track.Outcome` | `Result`, `Version`, `SeqNo`, `PrimaryTerm`: what the write did and the numbers to guard the next one with | optimistic concurrency, see [What the write did](#what-the-write-did) |
 | `Track.ExecutedPipelines` | `ExecutedPipelines`: the ingest pipelines that ran for the item, in order | checking that a default or final pipeline ran, see [Which pipelines ran](#which-pipelines-ran) |
 
 `FailureStore` is a `BulkFailureStoreStatus`. Elasticsearch only reports it when it has something to say, so `NotReported` means the server said nothing: `Track.FailureStore` was not requested, or the item has no failure store status. `Used` means the document was rejected from the data stream and stored in its failure store. `Failed` means it was rejected from the failure store too, and is lost. `NotEnabled` means it was rejected and the data stream has no failure store. `Unknown` is a value this library does not know.
@@ -157,6 +185,19 @@ ReturnItemIdentity = Track.ExecutedPipelines
 
 `Track.ExecutedPipelines` lets the response carry the field. `ListExecutedPipelines = true` (on the sender options and on the channel options) asks Elasticsearch to list the pipelines for every `index` and `create` item, and `WithListExecutedPipelines()` asks for single documents. Without `Track.ExecutedPipelines` the field is asked for but filtered out of the response, and without a request to list them the field stays `null`. The action flag is written for `index` and `create` only: Elasticsearch accepts it on an `update` and a `delete` but lists nothing for them, so the library does not write it there. A `BulkOperationHeader` has the same `ListExecutedPipelines` property.
 
+
+### What the write did
+
+`Track.Outcome` adds `_seq_no` and `_primary_term` to the `filter_path`, and reads them together with `_version` and `result`, which the default response already has. `Result` is `created`, `updated`, `deleted`, `not_found` or `noop` (an update that changed nothing). Take `SeqNo` and `PrimaryTerm` from the response to write the next version of a document only if nobody changed it in between:
+
+```csharp
+var response = await sender.SendAsync(items);            // ReturnItemIdentity = Track.Outcome
+var item = response.Items[0];
+// later
+var action = BulkAction.Index(id).WithIfSeqNo(item.SeqNo!.Value, item.PrimaryTerm!.Value);   // 409 if the document changed
+```
+
+The four properties are `null` for an item of a request that did not ask for the outcome, so those items stay shared instances that allocate nothing.
 
 ### Serialization settings
 

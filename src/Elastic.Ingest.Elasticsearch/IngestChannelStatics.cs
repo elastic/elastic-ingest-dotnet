@@ -15,6 +15,9 @@ namespace Elastic.Ingest.Elasticsearch;
 
 internal static class IngestChannelStatics
 {
+	/// <summary>Every flag of <see cref="Track"/> that exists: the options refuse a value with another bit set.</summary>
+	public const Track AllTrack = Track.Id | Track.Index | Track.FailureStore | Track.ExecutedPipelines | Track.Outcome;
+
 	public static readonly byte[] LineFeed =
 	[
 		(byte)'\n'
@@ -59,6 +62,14 @@ internal static class IngestChannelStatics
 			extra += ",items.*.failure_store";
 		if ((track & Track.ExecutedPipelines) != 0 && !bulkPathAndQuery.Contains("items.*.executed_pipelines", System.StringComparison.Ordinal))
 			extra += ",items.*.executed_pipelines";
+		if ((track & Track.Outcome) != 0)
+		{
+			// the result and the version are in the default filter_path already
+			if (!bulkPathAndQuery.Contains("items.*._seq_no", System.StringComparison.Ordinal))
+				extra += ",items.*._seq_no";
+			if (!bulkPathAndQuery.Contains("items.*._primary_term", System.StringComparison.Ordinal))
+				extra += ",items.*._primary_term";
+		}
 		return extra.Length == 0 ? bulkPathAndQuery : bulkPathAndQuery.Replace(DefaultBulkFilterPath, DefaultBulkFilterPath + extra);
 	}
 
@@ -71,10 +82,17 @@ internal static class IngestChannelStatics
 		string? pipeline,
 		bool requireDataStream,
 		bool? includeSourceOnError,
-		bool listExecutedPipelines = false
+		bool listExecutedPipelines = false,
+		System.TimeSpan? serverTimeout = null,
+		string? waitForActiveShards = null,
+		string? routing = null,
+		bool requireAlias = false
 	)
 	{
-		if (pipeline is null && !requireDataStream && includeSourceOnError is null && !listExecutedPipelines)
+		if (
+			pipeline is null && !requireDataStream && includeSourceOnError is null && !listExecutedPipelines && serverTimeout is null &&
+			waitForActiveShards is null && routing is null && !requireAlias
+		)
 			return bulkPathAndQuery;
 
 		var url = new System.Text.StringBuilder(bulkPathAndQuery, bulkPathAndQuery.Length + 64);
@@ -95,7 +113,31 @@ internal static class IngestChannelStatics
 			separator = '&';
 		}
 		if (listExecutedPipelines)
+		{
 			url.Append(separator).Append("list_executed_pipelines=true");
+			separator = '&';
+		}
+		if (serverTimeout is { } timeout)
+		{
+			url
+				.Append(separator)
+				.Append("timeout=")
+				.Append(ValidateServerTimeout(timeout, nameof(serverTimeout)).ToString(System.Globalization.CultureInfo.InvariantCulture))
+				.Append("ms");
+			separator = '&';
+		}
+		if (waitForActiveShards is not null)
+		{
+			url.Append(separator).Append("wait_for_active_shards=").Append(System.Uri.EscapeDataString(waitForActiveShards));
+			separator = '&';
+		}
+		if (routing is not null)
+		{
+			url.Append(separator).Append("routing=").Append(System.Uri.EscapeDataString(routing));
+			separator = '&';
+		}
+		if (requireAlias)
+			url.Append(separator).Append("require_alias=true");
 		return url.ToString();
 	}
 
@@ -109,6 +151,32 @@ internal static class IngestChannelStatics
 	}
 
 	/// <summary>Throws when a pipeline id is set but empty or whitespace, which would send <c>pipeline=</c> and fail every request.</summary>
+	/// <summary>The server side timeout in whole milliseconds. Elasticsearch takes <c>timeout</c> as a time value, and <c>0</c> or less is not one.</summary>
+	public static long ValidateServerTimeout(System.TimeSpan? timeout, string paramName)
+	{
+		if (timeout is not { } value || value <= System.TimeSpan.Zero || value.TotalMilliseconds < 1)
+			throw new System.ArgumentOutOfRangeException(paramName, timeout, "A timeout must be at least a millisecond.");
+		return (long)value.TotalMilliseconds;
+	}
+
+	/// <summary><c>all</c>, or a number of shard copies.</summary>
+	public static string? ValidateWaitForActiveShards(string? value, string paramName)
+	{
+		if (
+			value is null || value == "all" ||
+			(int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n >= 0)
+		)
+			return value;
+		throw new System.ArgumentException("wait_for_active_shards is \"all\" or a number of shard copies, for example \"2\".", paramName);
+	}
+
+	public static string? ValidateRouting(string? routing, string paramName)
+	{
+		if (routing is not null && routing.Length == 0)
+			throw new System.ArgumentException("A routing value must not be empty. Use null to send none.", paramName);
+		return routing;
+	}
+
 	public static string? ValidatePipeline(string? pipeline, string paramName)
 	{
 		if (pipeline is not null && string.IsNullOrWhiteSpace(pipeline))

@@ -65,7 +65,11 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : Tr
 			Options.Pipeline,
 			Options.RequireDataStream,
 			Options.IncludeSourceOnError,
-			Options.ListExecutedPipelines
+			Options.ListExecutedPipelines,
+			Options.ServerTimeout,
+			Options.WaitForActiveShards,
+			Options.Routing,
+			Options.RequireAlias
 		);
 
 	/// <inheritdoc cref="ResponseItemsBufferedChannelBase{TChannelOptions,TEvent,TResponse,TBulkResponseItem}.RetryAllItems"/>
