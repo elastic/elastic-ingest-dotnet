@@ -5,11 +5,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-#if NET9_0_OR_GREATER
-using LockObject = System.Threading.Lock;
-#else
-using LockObject = object;
-#endif
 
 namespace Elastic.Ingest.Elasticsearch;
 

@@ -73,7 +73,7 @@ internal static class AdaptiveRule
 /// <summary>Applies <see cref="AdaptiveRule"/> to what exports report. The only state is <see cref="AdaptiveState"/>, behind one lock.</summary>
 internal sealed class AdaptiveController
 {
-	private readonly object _gate = new();
+	private readonly LockObject _gate = new();
 	private readonly AdaptiveConcurrency _options;
 	private readonly int _ceiling;
 	private AdaptiveState _state;
