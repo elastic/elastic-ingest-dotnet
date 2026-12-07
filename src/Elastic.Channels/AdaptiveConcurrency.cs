@@ -91,10 +91,12 @@ internal sealed class AdaptiveController
 	/// <summary>The number of exports that may run at the same time now.</summary>
 	public int Target => _target;
 
-	public void Observe(bool pushedBack, TimeSpan now)
+	/// <returns>The target before and after this observation.</returns>
+	public (int Before, int After) Observe(bool pushedBack, TimeSpan now)
 	{
 		lock (_gate)
 		{
+			var before = _state.Target;
 			_state = AdaptiveRule.Next(
 				_state,
 				pushedBack,
@@ -106,6 +108,7 @@ internal sealed class AdaptiveController
 				_options.DecreaseCooldown
 			);
 			_target = _state.Target;
+			return (before, _state.Target);
 		}
 	}
 

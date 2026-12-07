@@ -72,6 +72,9 @@ The instruments have no state of their own. The counters add up at the places th
 | `elastic.channels.items.pending` | gauge | items accepted that have not reached an end (the count of the lifecycle above) |
 | `elastic.channels.exports` | counter | calls of `ExportAsync`, tagged `outcome` with `response` or `exception` |
 | `elastic.channels.exports.inflight` | gauge | exports running |
+| `elastic.channels.exports.target` | gauge | exports that may run at once now: `MaxConcurrency`, or the target of [adaptive concurrency](adaptive-concurrency.md) |
+| `elastic.channels.exports.target.changes` | counter | changes of that target, tagged `direction` with `decrease` or `increase` |
+| `elastic.channels.exports.slots.held` | gauge | slots of the shared [export limiter](export-concurrency.md) this channel holds; only a channel with a `SharedExportLimiter` has it |
 | `elastic.channels.export.items` | histogram | items per call of `ExportAsync` |
 | `elastic.channels.export.duration` | histogram | seconds per call of `ExportAsync`, on the channel's `TimeProvider` |
 | `elastic.channels.buffer.duration` | histogram | seconds a buffer waited between its first write and its flush |
@@ -87,6 +90,9 @@ Invariants, and the properties in `tests/Elastic.Channels.Tests/ChannelMetricsPr
 4. `exports` over both outcomes equals the calls of `ExportAsync`, and the sum of `export.items` equals the items passed to them.
 5. With a given retry plan, `items.retried` is the sum over items of the number of times the item asked for a retry within the budget.
 6. `items.ended` is recorded before the item stops being counted as pending, so a caller woken by the drain reads it.
+7. `exports.target` is always the channel's `ExportConcurrencyTarget`. Without adaptive concurrency it is `MaxConcurrency` and never changes.
+8. Every change of the target is counted once, as a `decrease` when it went down and an `increase` when it went up, and nothing else is counted. So the counts of the two directions are the number of observations that moved the target down and up, as the rule of the specification gives them.
+9. `exports.slots.held` is the number of slots the channel holds: `1` while one export holds a slot, and `0` after a drain. A channel without a shared limiter has no such instrument.
 
 ## The flush timer
 
