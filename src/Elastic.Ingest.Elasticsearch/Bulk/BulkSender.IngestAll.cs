@@ -57,163 +57,78 @@ public sealed partial class BulkSender<TItem, TBody>
 	public async Task<BulkIngestAllResult> IngestAllAsync(IEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
 	{
 		var run = new IngestRun(this, options, ct);
-		try
-		{
-			if (source is TItem[] array)
-			{
-				for (var offset = 0; offset < array.Length; offset += run.BatchSize)
-					await run.StartAsync(array, offset, Math.Min(run.BatchSize, array.Length - offset), rented: false).ConfigureAwait(false);
-			}
-			else
-			{
-				var batch = _itemPool.Rent(run.BatchSize);
-				var count = 0;
-				try
-				{
-					foreach (var item in source)
-					{
-						ct.ThrowIfCancellationRequested();
-						batch[count++] = item;
-						if (count < run.BatchSize)
-							continue;
-						var full = batch;
-						batch = _itemPool.Rent(run.BatchSize);
-						await run.StartAsync(full, 0, count, rented: true).ConfigureAwait(false);
-						count = 0;
-					}
-					if (count > 0)
-					{
-						var last = batch;
-						batch = null!;
-						await run.StartAsync(last, 0, count, rented: true).ConfigureAwait(false);
-					}
-				}
-				finally
-				{
-					if (batch is not null)
-						_itemPool.Return(batch, clearArray: true);
-				}
-			}
-			return await run.CompleteAsync().ConfigureAwait(false);
-		}
-		catch
-		{
-			await run.AbortAsync().ConfigureAwait(false);
-			throw;
-		}
+		await run.Pump.RunAsync(source, ct).ConfigureAwait(false);
+		return run.Result();
 	}
 
 	/// <inheritdoc cref="IngestAllAsync(IEnumerable{TItem},IngestAllOptions,CancellationToken)"/>
 	public async Task<BulkIngestAllResult> IngestAllAsync(IAsyncEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
 	{
 		var run = new IngestRun(this, options, ct);
-		var batch = _itemPool.Rent(run.BatchSize);
-		var count = 0;
-		try
-		{
-			await foreach (var item in source.WithCancellation(ct).ConfigureAwait(false))
-			{
-				batch[count++] = item;
-				if (count < run.BatchSize)
-					continue;
-				var full = batch;
-				batch = _itemPool.Rent(run.BatchSize);
-				await run.StartAsync(full, 0, count, rented: true).ConfigureAwait(false);
-				count = 0;
-			}
-			if (count > 0)
-			{
-				var last = batch;
-				batch = null!;
-				await run.StartAsync(last, 0, count, rented: true).ConfigureAwait(false);
-			}
-			return await run.CompleteAsync().ConfigureAwait(false);
-		}
-		catch
-		{
-			await run.AbortAsync().ConfigureAwait(false);
-			throw;
-		}
-		finally
-		{
-			if (batch is not null)
-				_itemPool.Return(batch, clearArray: true);
-		}
+		await run.Pump.RunAsync(source, ct).ConfigureAwait(false);
+		return run.Result();
 	}
 
+	/// <summary>One <c>IngestAllAsync</c> call: the pump that batches and bounds, and the failures its batches left.</summary>
 	private sealed class IngestRun
 	{
 		private readonly BulkSender<TItem, TBody> _sender;
 		private readonly BulkRetryPolicy _retry;
-		private readonly int _concurrency;
 		private readonly CancellationToken _ct;
-		private readonly List<Task> _inflight = new();
 		private readonly List<BulkIngestFailure> _failures = new();
-		private long _read;
-		private long _batches;
 
 		public IngestRun(BulkSender<TItem, TBody> sender, IngestAllOptions? options, CancellationToken ct)
 		{
 			_sender = sender;
 			_ct = ct;
 			_retry = options?.Retry ?? sender._retry;
-			BatchSize = Math.Max(1, options?.BatchSize ?? 1_000);
-			_concurrency = Math.Max(1, options?.MaxConcurrency ?? IngestAllOptions.DefaultMaxConcurrency);
+			var concurrency = Math.Max(1, options?.MaxConcurrency ?? IngestAllOptions.DefaultMaxConcurrency);
+			Pump = new BatchPump<TItem, BulkResponse>(
+				sender._itemPool,
+				options?.BatchSize ?? 1_000,
+				() => concurrency,
+				TimeProvider.System,
+				maxBatchAge: null,
+				SendAsync,
+				Settled,
+				sliceArrays: true
+			);
 		}
 
-		public int BatchSize { get; }
+		public BatchPump<TItem, BulkResponse> Pump { get; }
 
-		public async Task StartAsync(TItem[] items, int offset, int length, bool rented)
+		// the span cannot live across an await, so the send starts here and the export awaits what it returned
+		private Task<BulkResponse> StartSendAsync(PumpBatch<TItem> batch)
 		{
-			try
-			{
-				_ct.ThrowIfCancellationRequested();
-				while (_inflight.Count >= _concurrency)
-					await ReapOneAsync().ConfigureAwait(false);
-			}
-			catch
-			{
-				// never handed over, so it is ours to return
-				if (rented)
-					_sender._itemPool.Return(items, clearArray: true);
-				throw;
-			}
-
-			var position = _read;
-			_read += length;
-			_batches++;
-
 			// serialization completes synchronously inside SendCore, so a rented array is free to go back right after
-			Task<BulkResponse> send;
 			try
 			{
-				send = _sender.SendCoreAsync(new ReadOnlySpan<TItem>(items, offset, length), _retry, _ct);
+				return _sender.SendCoreAsync(new ReadOnlySpan<TItem>(batch.Items, batch.Offset, batch.Count), _retry, _ct);
 			}
 			finally
 			{
-				if (rented)
-					_sender._itemPool.Return(items, clearArray: true);
+				batch.Release();
 			}
-
-			var tracked = TrackAsync(send, position, length);
-			if (_concurrency == 1)
-				await tracked.ConfigureAwait(false);
-			else
-				_inflight.Add(tracked);
 		}
 
-		private async Task TrackAsync(Task<BulkResponse> send, long position, int length)
+		private async Task<BulkResponse> SendAsync(PumpBatch<TItem> batch)
 		{
-#pragma warning disable VSTHRD003 // started by SendCoreAsync in this same call
-			var response = await send.ConfigureAwait(false);
-#pragma warning restore VSTHRD003
+			_ct.ThrowIfCancellationRequested();
+			return await StartSendAsync(batch).ConfigureAwait(false);
+		}
+
+		// called one at a time by the pump, so the list needs no lock
+		private void Settled(PumpBatch<TItem> batch, BulkResponse response)
+		{
+			var position = batch.Position;
+			var length = batch.Count;
 			if (response.ApiCallDetails.HasSuccessfulStatusCode && response.Items is { } items && items.Count == length)
 			{
 				var i = 0;
 				foreach (var item in items)
 				{
 					if (item.Status is < 200 or > 299)
-						Add(new BulkIngestFailure(position + i, item));
+						_failures.Add(new BulkIngestFailure(position + i, item));
 					i++;
 				}
 				return;
@@ -222,7 +137,7 @@ public sealed partial class BulkSender<TItem, TBody>
 			// the request itself failed, every item of the batch is lost
 			var status = response.ApiCallDetails.HttpStatusCode ?? 0;
 			for (var i = 0; i < length; i++)
-				Add(new BulkIngestFailure(
+				_failures.Add(new BulkIngestFailure(
 					position + i,
 					new BulkResponseItem
 					{
@@ -232,40 +147,7 @@ public sealed partial class BulkSender<TItem, TBody>
 				));
 		}
 
-		private void Add(BulkIngestFailure failure)
-		{
-			lock (_failures)
-				_failures.Add(failure);
-		}
-
-		private async Task ReapOneAsync()
-		{
-			var done = await Task.WhenAny(_inflight).ConfigureAwait(false);
-			_inflight.Remove(done);
-#pragma warning disable VSTHRD003 // the task is one of ours, it was started by TrackAsync
-			await done.ConfigureAwait(false);
-#pragma warning restore VSTHRD003
-		}
-
-		public async Task<BulkIngestAllResult> CompleteAsync()
-		{
-			while (_inflight.Count > 0)
-				await ReapOneAsync().ConfigureAwait(false);
-			lock (_failures)
-				return new BulkIngestAllResult(_read, _batches, _failures.OrderBy(f => f.Position).ToArray());
-		}
-
-		public async Task AbortAsync()
-		{
-			try
-			{
-				await Task.WhenAll(_inflight).ConfigureAwait(false);
-			}
-			catch
-			{
-				// the original failure is the one that matters
-			}
-		}
+		public BulkIngestAllResult Result() => new(Pump.Read, Pump.Batches, _failures.OrderBy(f => f.Position).ToArray());
 	}
 }
 
