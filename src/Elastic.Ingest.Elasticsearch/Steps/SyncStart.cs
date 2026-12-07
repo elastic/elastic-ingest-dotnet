@@ -94,7 +94,6 @@ internal sealed class SyncStart<TEvent> where TEvent : class
 		}
 
 		var primaryRolledOver = primaryServerHash != primary.ChannelHash;
-		var strategy = IngestSyncStrategy.Multiplex;
 		var primaryRollover = new IndexRolloverInfo("primary", primary.ChannelHash, primaryServerHash, primaryRolledOver);
 		OnRolloverDecision?.Invoke(primaryRollover);
 
@@ -138,10 +137,7 @@ internal sealed class SyncStart<TEvent> where TEvent : class
 
 		var secondaryRolledOver = secondaryServerHash != secondary.ChannelHash;
 
-		// A secondary that exists is reindexed: scripted bulk upserts fail on indices with semantic_text fields. When it was rebuilt, both
-		// indices are fresh, writing both directly is safe and avoids a full reindex. See SyncModeDecision in the plan.
-		if (secondaryExists && !secondaryRolledOver)
-			strategy = IngestSyncStrategy.Reindex;
+		var strategy = SyncModeDecision.Decide(secondaryExists, primaryRolledOver, secondaryRolledOver);
 
 		var secondaryRollover = new IndexRolloverInfo("secondary", secondary.ChannelHash, secondaryServerHash, secondaryRolledOver);
 		OnRolloverDecision?.Invoke(secondaryRollover);
