@@ -132,9 +132,9 @@ jobs:
   # The Elasticsearch integration tests start a real Elasticsearch (Elastic.Elasticsearch.Ephemeral) and run the channels,
   # strategies and orchestrators against it over HTTP.
   #
-  # Reports and does not block, for now: the tests were fixed against a local Elasticsearch, but not yet seen green on the
-  # runner, where the security cluster did not start within two minutes and the inference endpoint needs a trial licence.
-  # Take continue-on-error away once a run passes.
+  # Reports and does not block, for now: 138 to 140 of its 141 tests pass on the runner. The rest depend on the runner: the ELSER
+  # inference endpoint answers 429 while its model deploys, and the second cluster (security) now and then does not start within
+  # two minutes. Take continue-on-error away once those are settled.
   integration:
     if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
     permissions:
