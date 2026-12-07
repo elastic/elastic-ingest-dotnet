@@ -26,6 +26,20 @@ options.BufferOptions.ExportRetryOnException = e => e is TimeoutException;
 
 **`TryComplete(error)` ends the channel.** The inbound loop used to spin at 100% CPU.
 
+## Bootstrap
+
+Bootstrapping is a plan of steps now, and there is one way to run it.
+
+- `BootstrapStrategies` is `BootstrapPlans`, and what it returns is a `StepPlan` (`IBootstrapStrategy` and `DefaultBootstrapStrategy` are gone). Pass it where you passed the strategy: `IngestStrategies.Index<T>(tc, BootstrapPlans.IndexWithIlm("policy"))`.
+- A custom step derives from `BootstrapStep` instead of implementing `IBootstrapStep`. It reads what it needs from the `IngestContext` (`BootstrapKeys.Inputs`, `IsServerless`, `ChannelHash`) and says what it requires and provides, so a plan refuses steps in the wrong order when it is built. See [bootstrap](strategies/bootstrap.md).
+- `BootstrapContext` is `BootstrapInputs`, and the values steps used to set on it (`ChannelHash`, `MappingConflicts`) are keys of the context.
+- `DataStreamLifecycleStep` is gone: the retention is the argument of `DataStreamTemplateStep`, which `BootstrapPlans.DataStream("30d")` passes.
+- The provisioning strategies (`IIndexProvisioningStrategy`, `AlwaysCreateProvisioning`, `HashBasedReuseProvisioning`) are removed. Nothing called them; the orchestrators decide to reuse an index themselves.
+- The synchronous `BootstrapElasticsearch` and `Refresh` are gone, and so are `GetIndexTemplateMeta`, `ShouldSkipBootstrap`/`ShouldSkipBootstrapAsync` and the protected template helpers of `IngestChannelBase` (`PutComponentTemplate`, `PutIndexTemplate`, `GetDefaultIndexTemplate`, `TemplateName`, `TemplateWildcard` and the rest of the old bootstrap path). `IngestChannel` keeps `GetIndexTemplateMetaAsync`. A logging integration that must not block creates the channel with `BootstrapMode.BeforeFirstExport` and lets the first export bootstrap.
+- A failing step throws once with `BootstrapMethod.Failure`. With `Silent` nothing is thrown, including an exception a step threw, and the channel reports `false`.
+
+**A completion that failed after it changed the cluster is resumed, not repeated.** Calling `CompleteAsync` again on the same orchestrator used to run every step again. Now the steps that finished (alias swaps, reindexes, deletes) are kept, writes are refused with `InvalidOperationException` until the next `CompleteAsync`, and that call continues at the first step that did not finish. A failure before the first change still starts over. The [state machines](architecture/state-machines.md) page has the diagram.
+
 ## Source
 
 - Parameter names changed to match what they override: `ctx` is `cancellationToken` on `WaitToWriteAsync(CancellationToken)`, `events` is `currentBuffer` and `consumedBufferStatistics` is `statistics` on `RetryBuffer`, and the `@event` of `RetryEvent` and `RejectEvent` is `item`. Positional calls are not affected; a call that names the parameter is.

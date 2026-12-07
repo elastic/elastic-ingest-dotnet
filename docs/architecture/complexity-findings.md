@@ -67,12 +67,12 @@ With the same server, 36 slots (the old default on this 18 core machine) against
 
 ## What is still large
 
-`BufferedChannelBase` is 900 lines. It grew because the state is explicit now and carries its documentation; the loop and the lifecycle are each short. `IncrementalSyncOrchestrator` and `DeltaSyncOrchestrator` (650 lines each) repeat most of their start-up, drain and completion code. They share `OrchestratorLifecycle` now, and could share more.
+`BufferedChannelBase` is 900 lines. It grew because the state is explicit now and carries its documentation; the loop and the lifecycle are each short. `IncrementalSyncOrchestrator` and `DeltaSyncOrchestrator` (about 500 lines each) still hold their option surface and write routing. Their start-up is one `SyncStart`, their completion is a plan of named steps (`SyncCompletion`) with a journal, and the choice of sync mode is a pure function (`SyncModeDecision`).
 
 ## Decisions for the owners
 
 1. **`Elastic.Transport` 2.0.** Settled: the repository builds on 2.0.0 from nuget.org.
 2. **CI runs the unit tests only.** The four unit test projects run; the integration tests, which need an Elasticsearch or a Kibana, do not.
-3. **Merging the two orchestrators' shared code** into one base, now that their lifecycle is the same.
+3. **Merging the two orchestrators' shared code.** Settled: start, completion and the mode decision are shared (see above). Open: a public `IngestWorkflow`/`IngestRun` pair in place of the two orchestrator classes, with presets. It was left out of 1.0 because it would be a rename of types that examples, integration tests and documentation use by name; the orchestrators are the workflow types until then.
 4. **AI enrichment** is a separate feature area and is untouched. Its earlier review is gone from the repository: the orphan-cleanup ID mismatch it described is fixed.
 5. **`netstandard2.0` and `netstandard2.1`** are still targeted. Dropping them would let the polyfills and the `#if` branches go.

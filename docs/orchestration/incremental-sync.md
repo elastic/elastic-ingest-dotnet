@@ -221,6 +221,9 @@ foreach (var article in await GetArticles())
 
 // Complete: drain, reindex/multiplex, alias swap, cleanup
 var success = await orchestrator.CompleteAsync(drainMaxWait: TimeSpan.FromSeconds(30));
+// false: a channel did not drain, nothing changed, call again.
+// An exception after the first change of the cluster (an alias swap, a reindex, a delete) leaves the
+// orchestrator interrupted: writes are refused and the next CompleteAsync resumes at the step that did not finish.
 Console.WriteLine($"Completed: {success}");
 ```
 
