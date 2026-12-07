@@ -15,7 +15,7 @@ namespace Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps;
 public class DataStreamTemplateStep : IndexTemplateStep
 {
 	/// <inheritdoc />
-	public new string Name => "DataStreamTemplate";
+	public override string Name => "DataStreamTemplate";
 
 	/// <inheritdoc />
 	protected override string BuildIndexTemplateBody(BootstrapContext context)

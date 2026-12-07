@@ -163,12 +163,10 @@ public class KnownBugScenarioTests
 	// ---- A7 --------------------------------------------------------------------------------------------------------------------
 
 	[Test]
-	public async Task ADataStreamTemplateStepNamesItselfThroughTheInterface() =>
-		await KnownBug.Expect("A7", "DataStreamTemplateStep.Name hides the name of IndexTemplateStep and does not override it", () =>
-		{
-			IBootstrapStep step = new DataStreamTemplateStep();
+	public void ADataStreamTemplateStepNamesItselfThroughTheInterface()
+	{
+		IBootstrapStep step = new DataStreamTemplateStep();
 
-			step.Name.Should().Be("DataStreamTemplate");
-			return Task.CompletedTask;
-		});
+		step.Name.Should().Be("DataStreamTemplate");
+	}
 }

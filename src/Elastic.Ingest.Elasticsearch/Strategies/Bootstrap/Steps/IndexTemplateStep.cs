@@ -18,7 +18,7 @@ namespace Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps;
 public class IndexTemplateStep : IBootstrapStep
 {
 	/// <inheritdoc />
-	public string Name => "IndexTemplate";
+	public virtual string Name => "IndexTemplate";
 
 	/// <inheritdoc />
 	public async Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
