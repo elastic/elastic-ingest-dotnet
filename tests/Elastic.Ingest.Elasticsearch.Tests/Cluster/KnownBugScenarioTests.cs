@@ -97,18 +97,17 @@ public class KnownBugScenarioTests
 	// ---- A3: serverless is detected ---------------------------------------------------------------------------------------------
 
 	[Test]
-	public async Task NoIlmPolicyIsPutOnServerless() =>
-		await KnownBug.Expect("A3", "BootstrapContext.IsServerless is never set, so the ILM step always runs", async () =>
-		{
-			var c = new ModelCluster { Serverless = true };
-			var tc = ModelScenario.Context("docs", "docs-search");
-			var strategy = IngestStrategies.Index<ModelDocument>(tc, BootstrapStrategies.IndexWithIlm("policy"));
-			using var channel = new IngestChannel<ModelDocument>(new IngestChannelOptions<ModelDocument>(c.Transport, strategy, tc));
+	public async Task NoIlmPolicyIsPutOnServerless()
+	{
+		var c = new ModelCluster { Serverless = true };
+		var tc = ModelScenario.Context("docs", "docs-search");
+		var strategy = IngestStrategies.Index<ModelDocument>(tc, BootstrapStrategies.IndexWithIlm("policy"));
+		using var channel = new IngestChannel<ModelDocument>(new IngestChannelOptions<ModelDocument>(c.Transport, strategy, tc));
 
-			await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
+		await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 
-			c.Requests.Select(r => r.Path).Should().NotContain(p => p.StartsWith("_ilm", StringComparison.Ordinal));
-		});
+		c.Requests.Select(r => r.Path).Should().NotContain(p => p.StartsWith("_ilm", StringComparison.Ordinal));
+	}
 
 	// ---- A5: an older deployment must not overwrite a newer one's templates ---------------------------------------------------
 
