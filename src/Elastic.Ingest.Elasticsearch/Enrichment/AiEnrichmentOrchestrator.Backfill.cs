@@ -142,7 +142,7 @@ public partial class AiEnrichmentOrchestrator
 		if (string.IsNullOrEmpty(taskId))
 			yield break;
 
-		await foreach (var taskResponse in ElasticsearchTaskMonitor.PollTaskAsync(_transport, taskId, interval, ct).ConfigureAwait(false))
+		await foreach (var taskResponse in ElasticsearchTaskMonitor.PollTaskAsync(_transport, taskId, interval, TimeProvider.System, ct).ConfigureAwait(false))
 		{
 			yield return taskResponse;
 		}

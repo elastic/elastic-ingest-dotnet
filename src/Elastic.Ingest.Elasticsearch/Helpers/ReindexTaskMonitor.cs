@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Elastic.Channels;
 using Elastic.Transport;
 
 namespace Elastic.Ingest.Elasticsearch.Helpers;
@@ -36,6 +37,7 @@ internal static class ReindexTaskMonitor
 		ITransport transport,
 		string taskId,
 		TimeSpan pollInterval,
+		TimeProvider time,
 		[EnumeratorCancellation] CancellationToken ctx = default
 	)
 	{
@@ -62,7 +64,7 @@ internal static class ReindexTaskMonitor
 			if (completed)
 				yield break;
 
-			await Task.Delay(pollInterval, ctx).ConfigureAwait(false);
+			await time.DelayAsync(pollInterval, ctx).ConfigureAwait(false);
 		}
 	}
 

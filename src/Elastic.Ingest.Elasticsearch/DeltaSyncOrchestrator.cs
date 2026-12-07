@@ -364,6 +364,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 				_transport,
 				new ServerReindexOptions
 				{
+					TimeProvider = _primaryChannel!.Options.BufferOptions.TimeProvider,
 					Source = task.SourceIndex,
 					Destination = task.DestinationIndex,
 				}
@@ -655,6 +656,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 			_transport,
 			new ServerReindexOptions
 			{
+				TimeProvider = _primaryChannel!.Options.BufferOptions.TimeProvider,
 				Source = source,
 				Destination = dest,
 				Query = query,

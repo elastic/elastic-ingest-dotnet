@@ -668,6 +668,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 			_transport,
 			new ServerReindexOptions
 			{
+				TimeProvider = _primaryChannel!.Options.BufferOptions.TimeProvider,
 				Source = source,
 				Destination = dest,
 				Query = query,
@@ -694,6 +695,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 			_transport,
 			new ServerReindexOptions
 			{
+				TimeProvider = _primaryChannel!.Options.BufferOptions.TimeProvider,
 				Source = source,
 				Destination = dest,
 				Body = body,
@@ -713,6 +715,7 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 			_transport,
 			new DeleteByQueryOptions
 			{
+				TimeProvider = _primaryChannel!.Options.BufferOptions.TimeProvider,
 				Index = alias,
 				QueryBody = query,
 			}

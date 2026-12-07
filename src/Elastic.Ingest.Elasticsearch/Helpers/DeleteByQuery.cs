@@ -40,7 +40,13 @@ public sealed class DeleteByQuery
 	{
 		var taskId = await StartDeleteByQueryAsync(ctx).ConfigureAwait(false);
 
-		await foreach (var response in ElasticsearchTaskMonitor.PollTaskAsync(_transport, taskId, _options.PollInterval, ctx).ConfigureAwait(false))
+		await foreach (var response in ElasticsearchTaskMonitor.PollTaskAsync(
+			_transport,
+			taskId,
+			_options.PollInterval,
+			_options.TimeProvider,
+			ctx
+		).ConfigureAwait(false))
 		{
 			yield return ParseProgress(taskId, response);
 		}
