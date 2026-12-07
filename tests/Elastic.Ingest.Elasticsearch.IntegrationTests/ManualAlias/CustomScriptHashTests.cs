@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Channels;
-using Elastic.Clients.Elasticsearch.IndexManagement;
 using Elastic.Ingest.Elasticsearch.Catalog;
 using Elastic.Ingest.Elasticsearch.Indices;
 using Elastic.Ingest.Elasticsearch.Strategies;
@@ -95,21 +94,19 @@ public class CustomScriptHashIngestionTests : IntegrationTestBase
 
 		var searchIndex = Channel.Options.ActiveSearchAlias;
 
-		var index = await Client.Indices.GetAsync(new GetIndexRequest(IndexName));
-		index.Indices.Should().BeNullOrEmpty();
+		(await GetIndexAsync(IndexName)).Should().BeNull();
 
 		await WriteInitialDocuments(searchIndex, IndexName, expectedVersion: 1);
 
-		index = await Client.Indices.GetAsync(new GetIndexRequest(IndexName));
-		index.Indices.Should().NotBeNullOrEmpty();
-		var lifecycle = index.Indices[IndexName].Settings?.Index?.Lifecycle;
-		if (lifecycle?.Name is not null)
-			lifecycle.Name.Should().Be("7-days-default");
+		var index = await GetIndexAsync(IndexName);
+		index.Should().NotBeNull();
+		var lifecycle = LifecycleName(index!.Value);
+		if (lifecycle is not null)
+			lifecycle.Should().Be("7-days-default");
 
 		await WriteInitialDocuments(searchIndex, IndexName, expectedVersion: 2);
 
-		var refreshResult = await Client.Indices.RefreshAsync(IndexName);
-		refreshResult.IsValidResponse.Should().BeTrue("{0}", refreshResult.DebugInformation);
+		await RefreshIndexAsync(IndexName);
 
 		await UpdateHalfOfDocumentsSkipFirst10(searchIndex, IndexName, expectedVersion: 3);
 	}
@@ -125,20 +122,16 @@ public class CustomScriptHashIngestionTests : IntegrationTestBase
 		await Channel.RefreshAsync();
 		await Channel.ApplyAliasesAsync();
 
-		var searchResult = await Client.SearchAsync<HashableArticle>(s => s
-			.Indices(searchIndex)
-			.Aggregations(a => a.Add("max", a1 => a1.Max(m => m.Field("_version"))))
-		);
+		var searchResult = await SearchAsync<HashableArticle>(searchIndex, """{"aggs":{"max":{"max":{"field":"_version"}}}}""");
 		searchResult.Total.Should().Be(100);
-		var maxVersion = searchResult.Aggregations?.GetMax("max")?.Value;
+		var maxVersion = searchResult.Max("max");
 		maxVersion.Should().Be(expectedVersion);
 
-		var storedDocument = searchResult.Documents.First();
+		var storedDocument = searchResult.Documents[0];
 		storedDocument.Id.Should().StartWith("hello-world");
 		storedDocument.Title.Should().Be("Hello World!");
 
-		var hit = searchResult.Hits.First();
-		hit.Index.Should().Be(indexName);
+		searchResult.HitIndices[0].Should().Be(indexName);
 
 	}
 
@@ -160,31 +153,24 @@ public class CustomScriptHashIngestionTests : IntegrationTestBase
 		Slim.Reset();
 		await Channel.RefreshAsync();
 		await Channel.ApplyAliasesAsync();
-		var searchResult = await Client.SearchAsync<HashableArticle>(s => s
-			.Indices(searchIndex)
-			.Size(1)
-			.Aggregations(a => a
-				.Add("max", a1 => a1.Max(m => m.Field("_version")))
-				.Add("terms-index", a1 => a1.Terms(m => m.Field("index_batch_date")))
-				.Add("terms-updated", a1 => a1.Terms(m => m.Field("last_updated")))
-			)
-		);
+		var searchResult = await SearchAsync<HashableArticle>(searchIndex, """
+			{"size":1,"aggs":{"max":{"max":{"field":"_version"}},"terms-index":{"terms":{"field":"index_batch_date"}},"terms-updated":{"terms":{"field":"last_updated"}}}}
+			""");
 		searchResult.Total.Should().Be(100);
-		var maxVersion = searchResult.Aggregations?.GetMax("max")?.Value;
+		var maxVersion = searchResult.Max("max");
 		maxVersion.Should().Be(expectedVersion);
 
-		var ingestDates = searchResult.Aggregations?.GetLongTerms("terms-index")?.Buckets;
+		var ingestDates = searchResult.Terms("terms-index");
 		ingestDates.Should().NotBeNullOrEmpty().And.HaveCount(2);
 		ingestDates.First(d => d.Key == IndexBatchDate.ToUnixTimeMilliseconds()).DocCount.Should().Be(10);
 		ingestDates.First(d => d.Key == IndexBatchDateUpdate.ToUnixTimeMilliseconds()).DocCount.Should().Be(90);
 
-		var updateDates = searchResult.Aggregations?.GetLongTerms("terms-updated")?.Buckets;
+		var updateDates = searchResult.Terms("terms-updated");
 		updateDates.Should().NotBeNullOrEmpty().And.HaveCount(2);
 		updateDates.First(d => d.Key == IndexBatchDate.ToUnixTimeMilliseconds()).DocCount.Should().Be(55);
 		updateDates.First(d => d.Key == IndexBatchDateUpdate.ToUnixTimeMilliseconds()).DocCount.Should().Be(45);
 
-		var hit = searchResult.Hits.First();
-		hit.Index.Should().Be(indexName);
+		searchResult.HitIndices[0].Should().Be(indexName);
 
 	}
 

@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for more information
 
 using System;
-using Elastic.Clients.Elasticsearch;
 using Elastic.Elasticsearch.Ephemeral;
 using Elastic.TUnit.Elasticsearch.Core;
 using Elastic.Transport;
@@ -19,30 +18,6 @@ public class IngestionCluster : ElasticsearchCluster<ElasticsearchConfiguration>
 	public IngestionCluster() : this(new ElasticsearchConfiguration(Version)) { }
 
 	protected IngestionCluster(ElasticsearchConfiguration configuration) : base(configuration) { }
-
-	public ElasticsearchClient Client => this.GetOrAddClient((_, output) =>
-	{
-		var settings = new ElasticsearchClientSettings(new StaticNodePool(NodesUris()))
-			.RequestTimeout(TimeSpan.FromSeconds(5))
-			.ServerCertificateValidationCallback(CertificateValidations.AllowAll)
-			.EnableDebugMode()
-			.IncludeServerStackTraceOnError(false)
-			.EnableTcpStats(false)
-			.EnableThreadPoolStats(false)
-			.OnRequestCompleted(d =>
-			{
-				try { output.WriteLine(d.DebugInformation); }
-				catch
-				{
-					// ignored
-				}
-			});
-
-		if (ExternalApiKey != null)
-			settings = settings.Authentication(new ApiKey(ExternalApiKey));
-
-		return new ElasticsearchClient(settings);
-	});
 
 	protected override ExternalClusterConfiguration? TryUseExternalCluster()
 	{
@@ -62,6 +37,12 @@ public class IngestionCluster : ElasticsearchCluster<ElasticsearchConfiguration>
 }
 
 public class SecurityCluster() : IngestionCluster(new ElasticsearchConfiguration(Version, ClusterFeatures.Security)
+{
+	TrialMode = XPackTrialMode.Trial
+});
+
+/// <summary> A cluster on a trial licence, for the features a basic licence refuses, such as the inference endpoints </summary>
+public class TrialCluster() : IngestionCluster(new ElasticsearchConfiguration(Version)
 {
 	TrialMode = XPackTrialMode.Trial
 });

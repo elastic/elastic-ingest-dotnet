@@ -68,10 +68,10 @@ dotnet user-secrets --project tests/Elastic.Ingest.Elasticsearch.IntegrationTest
 ## Test architecture
 
 - **`IngestionCluster`** — extends `ElasticsearchCluster<ElasticsearchConfiguration>` from
-  `Elastic.TUnit.Elasticsearch.Core`. Provides a shared `ElasticsearchClient` with debug mode
-  and per-test output routing. Supports external cluster resolution via user-secrets.
+  `Elastic.TUnit.Elasticsearch.Core`. Starts the cluster, or connects to an
+  external one resolved via user-secrets. The tests talk to it through the `Transport` of `IntegrationTestBase`.
 - **`SecurityCluster`** — extends `IngestionCluster` with `ClusterFeatures.Security` enabled
   and trial mode for testing authentication failure scenarios.
-- **`IntegrationTestBase`** — convenience base class exposing `Cluster` and `Client` properties.
+- **`IntegrationTestBase`** — convenience base class exposing `Cluster` and `Transport`, and helpers to get an index, refresh it and search it.
 - Test classes use `[ClassDataSource<IngestionCluster>(Shared = SharedType.Keyed, ...)]` to
   share a single cluster instance across all tests that need it.

@@ -157,9 +157,10 @@ public class CompositeStrategyTests
 		var strategy = IngestStrategies.Index<ProductCatalog>(ctx);
 
 		var bootstrap = strategy.Bootstrap.Should().BeOfType<DefaultBootstrapStrategy>().Subject;
-		bootstrap.Steps.Should().HaveCount(2);
+		bootstrap.Steps.Should().HaveCount(3);
 		bootstrap.Steps[0].Should().BeOfType<ComponentTemplateStep>();
 		bootstrap.Steps[1].Should().BeOfType<IndexTemplateStep>();
+		bootstrap.Steps[2].Should().BeOfType<IndexMappingPatchStep>("an existing index gets the fields it lacks");
 	}
 
 	[Test]

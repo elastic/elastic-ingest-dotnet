@@ -4,9 +4,10 @@
 
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.Text.Json;
+using AwesomeAssertions;
 using System.Threading.Tasks;
-using Elastic.Clients.Elasticsearch;
 using Elastic.Transport;
 
 namespace Elastic.Ingest.Elasticsearch.IntegrationTests;
@@ -17,25 +18,12 @@ public abstract class IntegrationTestBase<TCluster>(TCluster cluster)
 	where TCluster : IngestionCluster
 {
 	protected TCluster Cluster { get; } = cluster;
-	protected ElasticsearchClient Client => Cluster.Client;
 
 	/// <summary>
-	/// A <see cref="DistributedTransport"/> built directly from <see cref="TransportConfigurationDescriptor"/>
-	/// using Elastic.Transport 0.12.0+. All tests should use this instead of <c>Client.Transport</c>.
-	/// <para>
-	/// Elastic.Clients.Elasticsearch 9.2.1 was compiled against Elastic.Transport 0.10.x which lacks
-	/// the <c>SocketsHttpHandler</c> connection-pool fixes and single-node stale-connection retry
-	/// added in 0.12.0. Using <c>Client.Transport</c> would still run the old code paths at runtime
-	/// because the client's <c>HttpRequestInvoker</c> was instantiated from the older assembly surface.
-	/// </para>
-	/// <para>
-	/// This transport also bypasses the ES client's <c>ElasticsearchResponseBuilder</c> so that
-	/// <c>JsonResponse</c>, <c>StringResponse</c> etc. are handled by the built-in response builders.
-	/// </para>
-	/// <para>
-	/// TODO: Remove once Elastic.Clients.Elasticsearch depends on Elastic.Transport &gt;= 0.12.0.
-	/// At that point <c>Client.Transport</c> can be used directly.
-	/// </para>
+	/// A <see cref="DistributedTransport"/> on Elastic.Transport 2.0 that every test uses. The tests do not use
+	/// Elastic.Clients.Elasticsearch: no released client is built on transport 2.0 yet (its response builders still return
+	/// <c>Task</c>, so creating its settings throws a <see cref="TypeLoadException"/>), and the few calls the tests made through it
+	/// are the helpers below.
 	/// </summary>
 	protected ITransport Transport
 	{
@@ -53,10 +41,77 @@ public abstract class IntegrationTestBase<TCluster>(TCluster cluster)
 				config.Authentication(new ApiKey(Cluster.ExternalApiKey));
 
 			_transport = new DistributedTransport(config);
+			EnsureDefaultPipelinesAsync(_transport).GetAwaiter().GetResult();
 			return _transport;
 		}
 	}
 	private ITransport? _transport;
+
+	/// <summary>
+	/// The mapping contexts of the tests configure <c>index.default_pipeline</c> (<c>products-default-pipeline</c>, <c>logs-default-pipeline</c>).
+	/// Elasticsearch rejects a document, with a 400, when the default pipeline of its index does not exist, so the pipelines are created, empty, once per transport.
+	/// </summary>
+	private static async Task EnsureDefaultPipelinesAsync(ITransport transport)
+	{
+		foreach (var pipeline in new[] { "products-default-pipeline", "logs-default-pipeline" })
+		{
+			var response = await transport.RequestAsync<StringResponse>(HttpMethod.PUT, $"/_ingest/pipeline/{pipeline}",
+				PostData.String("""{"description":"an empty pipeline for the integration tests","processors":[]}""")).ConfigureAwait(false);
+			response.ApiCallDetails.HasSuccessfulStatusCode.Should().BeTrue("the default pipeline {0} could not be created: {1}", pipeline, response.Body);
+		}
+	}
+
+	/// <summary>The index as <c>GET /{index}</c> answers, or <c>null</c> when it does not exist.</summary>
+	protected async Task<JsonElement?> GetIndexAsync(string index)
+	{
+		var response = await Transport.RequestAsync<StringResponse>(HttpMethod.GET, $"/{index}").ConfigureAwait(false);
+		if (response.ApiCallDetails.HttpStatusCode == 404)
+			return null;
+		response.ApiCallDetails.HasSuccessfulStatusCode.Should().BeTrue("{0}", response.Body);
+		return JsonDocument.Parse(response.Body).RootElement.GetProperty(index).Clone();
+	}
+
+	/// <summary>The name of the lifecycle policy in the settings of an index, when there is one.</summary>
+	protected static string? LifecycleName(JsonElement index) =>
+		index.TryGetProperty("settings", out var settings) && settings.TryGetProperty("index", out var i) && i.TryGetProperty("lifecycle", out var l) && l.TryGetProperty("name", out var n)
+			? n.GetString()
+			: null;
+
+	protected async Task RefreshIndexAsync(string index)
+	{
+		var response = await Transport.RequestAsync<StringResponse>(HttpMethod.POST, $"/{index}/_refresh").ConfigureAwait(false);
+		response.ApiCallDetails.HasSuccessfulStatusCode.Should().BeTrue("{0}", response.Body);
+	}
+
+	/// <summary>Searches <paramref name="index"/> with a request body and reads the parts the tests assert on.</summary>
+	protected async Task<SearchResult<T>> SearchAsync<T>(string index, string body = "{}")
+	{
+		var response = await Transport.RequestAsync<StringResponse>(HttpMethod.POST, $"/{index}/_search?track_total_hits=true", PostData.String(body)).ConfigureAwait(false);
+		response.ApiCallDetails.HasSuccessfulStatusCode.Should().BeTrue("{0}", response.Body);
+		return new SearchResult<T>(JsonDocument.Parse(response.Body).RootElement.Clone());
+	}
+
+	protected sealed class SearchResult<T>(JsonElement root)
+	{
+		private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+
+		public long Total => root.GetProperty("hits").GetProperty("total").GetProperty("value").GetInt64();
+
+		public IReadOnlyList<string> HitIndices => root.GetProperty("hits").GetProperty("hits").EnumerateArray().Select(h => h.GetProperty("_index").GetString()!).ToList();
+
+		public IReadOnlyList<T> Documents => root.GetProperty("hits").GetProperty("hits").EnumerateArray()
+			.Select(h => h.GetProperty("_source").Deserialize<T>(Options)!).ToList();
+
+		public double? Max(string aggregation) =>
+			root.TryGetProperty("aggregations", out var aggs) && aggs.TryGetProperty(aggregation, out var agg) && agg.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number
+				? v.GetDouble()
+				: null;
+
+		/// <summary>The buckets of a terms aggregation on a numeric or date field: the key and the document count.</summary>
+		public IReadOnlyList<(long Key, long DocCount)> Terms(string aggregation) =>
+			root.GetProperty("aggregations").GetProperty(aggregation).GetProperty("buckets").EnumerateArray()
+				.Select(b => (b.GetProperty("key").GetInt64(), b.GetProperty("doc_count").GetInt64())).ToList();
+	}
 
 	/// <summary>
 	/// Deletes indices, data streams, index templates, and component templates

@@ -6,7 +6,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Channels;
-using Elastic.Clients.Elasticsearch.IndexManagement;
 using Elastic.Ingest.Elasticsearch.Indices;
 using Elastic.Ingest.Elasticsearch.Semantic;
 using Elastic.Ingest.Elasticsearch.Strategies;
@@ -52,9 +51,9 @@ namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Semantic;
  *   │ 5. Verify semantic_content analyzer in index settings       │
  *   └─────────────────────────────────────────────────────────────┘
  */
-[ClassDataSource<IngestionCluster>(Shared = SharedType.Keyed, Key = nameof(IngestionCluster))]
-public class SemanticIngestionTests(IngestionCluster cluster)
-	: IntegrationTestBase(cluster)
+[ClassDataSource<TrialCluster>(Shared = SharedType.Keyed, Key = nameof(TrialCluster))]
+public class SemanticIngestionTests(TrialCluster cluster)
+	: IntegrationTestBase<TrialCluster>(cluster)
 {
 	[Before(Test)]
 	public async Task Setup() => await CleanupPrefixAsync("semantic-data");
@@ -100,35 +99,31 @@ public class SemanticIngestionTests(IngestionCluster cluster)
 		var date = DateTimeOffset.Now;
 		var indexName = string.Format(InvariantCulture, options.IndexFormat, date);
 
-		var index = await Client.Indices.GetAsync(new GetIndexRequest(indexName));
-		index.Indices.Should().BeNullOrEmpty();
+		(await GetIndexAsync(indexName)).Should().BeNull();
 
 		channel.TryWrite(new SemanticArticle { Created = date, Title = "Hello World!", Id = "hello-world" });
 		channel.TryWrite(new SemanticArticle { Created = date, Title = "Semantic search is powerful", Id = "hello-world-2" });
 		if (!slim.WaitHandle.WaitOne(TimeSpan.FromSeconds(10)))
 			throw new Exception($"semantic documents were not persisted within 10 seconds: {channel}");
 
-		var refreshResult = await Client.Indices.RefreshAsync(indexName);
-		refreshResult.IsValidResponse.Should().BeTrue("{0}", refreshResult.DebugInformation);
-		var searchResult = await Client.SearchAsync<SemanticArticle>(s => s.Indices(indexName));
+		await RefreshIndexAsync(indexName);
+		var searchResult = await SearchAsync<SemanticArticle>(indexName);
 		searchResult.Total.Should().Be(2);
 
-		var storedDocument = searchResult.Documents.First();
+		var storedDocument = searchResult.Documents[0];
 		storedDocument.Id.Should().Be("hello-world");
 		storedDocument.Title.Should().Be("Hello World!");
 
-		var hit = searchResult.Hits.First();
-		hit.Index.Should().Be(indexName);
+		searchResult.HitIndices[0].Should().Be(indexName);
 
-		index = await Client.Indices.GetAsync(new GetIndexRequest(indexName));
-		index.Indices.Should().NotBeNullOrEmpty();
+		var index = await GetIndexAsync(indexName);
+		index.Should().NotBeNull();
 
-		var lifecycle = index.Indices[indexName].Settings?.Index?.Lifecycle;
-		if (lifecycle?.Name is not null)
-			lifecycle.Name.Should().Be("7-days-default");
+		var lifecycle = LifecycleName(index!.Value);
+		if (lifecycle is not null)
+			lifecycle.Should().Be("7-days-default");
 
-		var indexSettings = index.Indices[indexName].Settings;
-		indexSettings.Should().NotBeNull();
-		indexSettings.Analysis?.Analyzers.Should().ContainKey("semantic_content");
+		var indexSettings = index.Value.GetProperty("settings").GetProperty("index");
+		indexSettings.GetProperty("analysis").GetProperty("analyzer").TryGetProperty("semantic_content", out _).Should().BeTrue("the analyzer is in the settings of the index");
 	}
 }

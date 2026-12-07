@@ -6,7 +6,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Channels;
-using Elastic.Clients.Elasticsearch.IndexManagement;
 using Elastic.Ingest.Elasticsearch.Catalog;
 using Elastic.Ingest.Elasticsearch.Indices;
 using Elastic.Ingest.Elasticsearch.Strategies;
@@ -73,21 +72,19 @@ public class ScriptedHashUpdateIngestionTests(IngestionCluster cluster)
 		var indexName = channel.IndexName;
 		var searchIndex = channel.Options.ActiveSearchAlias;
 
-		var index = await Client.Indices.GetAsync(new GetIndexRequest(indexName));
-		index.Indices.Should().BeNullOrEmpty();
+		(await GetIndexAsync(indexName)).Should().BeNull();
 
 		await WriteInitialDocuments(channel, slim, searchIndex, indexName, expectedVersion: 1);
 
-		index = await Client.Indices.GetAsync(new GetIndexRequest(indexName));
-		index.Indices.Should().NotBeNullOrEmpty();
-		var lifecycle = index.Indices[indexName].Settings?.Index?.Lifecycle;
-		if (lifecycle?.Name is not null)
-			lifecycle.Name.Should().Be("7-days-default");
+		var index = await GetIndexAsync(indexName);
+		index.Should().NotBeNull();
+		var lifecycle = LifecycleName(index!.Value);
+		if (lifecycle is not null)
+			lifecycle.Should().Be("7-days-default");
 
 		await WriteInitialDocuments(channel, slim, searchIndex, indexName, expectedVersion: 1);
 
-		var refreshResult = await Client.Indices.RefreshAsync(indexName);
-		refreshResult.IsValidResponse.Should().BeTrue("{0}", refreshResult.DebugInformation);
+		await RefreshIndexAsync(indexName);
 
 		await UpdateHalfOfDocuments(channel, slim, searchIndex, indexName, expectedVersion: 2);
 
@@ -114,20 +111,16 @@ public class ScriptedHashUpdateIngestionTests(IngestionCluster cluster)
 		await channel.RefreshAsync();
 		await channel.ApplyAliasesAsync();
 
-		var searchResult = await Client.SearchAsync<HashableArticle>(s => s
-			.Indices(searchIndex)
-			.Aggregations(a => a.Add("max", a1 => a1.Max(m => m.Field("_version"))))
-		);
+		var searchResult = await SearchAsync<HashableArticle>(searchIndex, """{"aggs":{"max":{"max":{"field":"_version"}}}}""");
 		searchResult.Total.Should().Be(100);
-		var maxVersion = searchResult.Aggregations?.GetMax("max")?.Value;
+		var maxVersion = searchResult.Max("max");
 		maxVersion.Should().Be(expectedVersion);
 
-		var storedDocument = searchResult.Documents.First();
+		var storedDocument = searchResult.Documents[0];
 		storedDocument.Id.Should().StartWith("hello-world");
 		storedDocument.Title.Should().Be("Hello World!");
 
-		var hit = searchResult.Hits.First();
-		hit.Index.Should().Be(indexName);
+		searchResult.HitIndices[0].Should().Be(indexName);
 
 	}
 
@@ -146,21 +139,14 @@ public class ScriptedHashUpdateIngestionTests(IngestionCluster cluster)
 		slim.Reset();
 		await channel.RefreshAsync();
 		await channel.ApplyAliasesAsync();
-		var searchResult = await Client.SearchAsync<HashableArticle>(s => s
-			.Indices(searchIndex)
-			.Aggregations(a => a
-				.Add("max", a1 => a1.Max(m => m.Field("_version")))
-				.Add("terms", a1 => a1.Terms(m => m.Field("_version")))
-			)
-		);
+		var searchResult = await SearchAsync<HashableArticle>(searchIndex, """{"aggs":{"max":{"max":{"field":"_version"}},"terms":{"terms":{"field":"_version"}}}}""");
 		searchResult.Total.Should().Be(100);
-		var maxVersion = searchResult.Aggregations?.GetMax("max")?.Value;
+		var maxVersion = searchResult.Max("max");
 		maxVersion.Should().Be(expectedVersion);
 
-		var hit = searchResult.Hits.First();
-		hit.Index.Should().Be(indexName);
+		searchResult.HitIndices[0].Should().Be(indexName);
 
-		var terms = searchResult.Aggregations?.GetLongTerms("terms")?.Buckets;
+		var terms = searchResult.Terms("terms");
 		if (expectedVersion > 1)
 		{
 			terms.Should().NotBeNullOrEmpty().And.HaveCount(2);

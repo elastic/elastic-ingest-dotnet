@@ -85,8 +85,8 @@ public class BootstrapTests(IngestionCluster cluster) : IntegrationTestBase(clus
 		var settingsTemplate = await Transport.RequestAsync<StringResponse>(
 			HttpMethod.GET, $"/_component_template/{Prefix}-settings");
 		settingsTemplate.ApiCallDetails.HttpStatusCode.Should().Be(200);
-		settingsTemplate.Body.Should().Contain("\"index.default_pipeline\"");
-		settingsTemplate.Body.Should().Contain("\"logs-default-pipeline\"");
+		// Elasticsearch answers a setting nested under its parts, "index": {"default_pipeline": ...}, not as the dotted name it was given as
+		settingsTemplate.Body.Should().Contain("\"default_pipeline\":\"logs-default-pipeline\"");
 	}
 
 	[Test]
