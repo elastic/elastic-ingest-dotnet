@@ -506,7 +506,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	private async Task<int> ExportBufferOnThreadPoolAsync(ArraySegment<TEvent> items, IOutboundBuffer<TEvent> buffer)
 	{
 		await Task.Yield();
-		return await ExportBufferAsync(items, buffer).ConfigureAwait(false);
+		return await ExportBufferAsync(items, buffer, TokenSource.Token).ConfigureAwait(false);
 	}
 
 	// What an export did, told to adaptive concurrency; a change of the target it makes is counted.
@@ -516,7 +516,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			_metrics?.TargetChanged(change.Before, change.After);
 	}
 
-	private async Task<int> ExportBufferAsync(ArraySegment<TEvent> items, IOutboundBuffer<TEvent> buffer)
+	// ct is the channel's token for pushed buffers; a pull run adds the token of its caller
+	private async Task<int> ExportBufferAsync(ArraySegment<TEvent> items, IOutboundBuffer<TEvent> buffer, CancellationToken ct)
 	{
 		var exhausted = 0;
 		Interlocked.Increment(ref _inflightExportOperations);
@@ -528,11 +529,11 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			// A slot of the limiter this channel shares with others, held until the export is over, however it ends.
 			// A wait that is cancelled leaves the items unattempted, which ends them as abandoned.
 			if (_exportSlots is not null)
-				slot = await _exportSlots.AcquireAsync(TokenSource.Token).ConfigureAwait(false);
+				slot = await _exportSlots.AcquireAsync(ct).ConfigureAwait(false);
 			var maxRetries = Options.BufferOptions.ExportMaxRetries;
 			for (var i = 0; i <= maxRetries && items.Count > 0; i++)
 			{
-				if (TokenSource.Token.IsCancellationRequested)
+				if (ct.IsCancellationRequested)
 					break;
 				if (_signal is { IsSet: true })
 					break;
@@ -548,7 +549,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				var atEndOfRetries = i == maxRetries;
 				try
 				{
-					response = await ExportAsync(items, TokenSource.Token).ConfigureAwait(false);
+					response = await ExportAsync(items, ct).ConfigureAwait(false);
 					_metrics?.Exported(items.Count, false, TimeProvider.GetElapsedTime(started));
 					_callbacks.ExportResponseCallback?.Invoke(
 						response,
@@ -586,7 +587,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 
 				if (items.Count > 0 && !atEndOfRetries)
 				{
-					await TimeProvider.DelayAsync(Options.BufferOptions.ExportBackoffPeriod(i), TokenSource.Token).ConfigureAwait(false);
+					await TimeProvider.DelayAsync(Options.BufferOptions.ExportBackoffPeriod(i), ct).ConfigureAwait(false);
 					_metrics?.Retried(items.Count);
 					_callbacks.ExportRetryCallback?.Invoke(items);
 				}
@@ -758,7 +759,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// <param name="ctx">Cancels reading, batches already in flight are awaited.</param>
 	public async Task<IngestAllResult> IngestAllAsync(IEnumerable<TEvent> source, int? maxConcurrency = null, CancellationToken ctx = default)
 	{
-		var run = new PullRun(this, maxConcurrency, ctx);
+		using var run = new PullRun(this, maxConcurrency, ctx);
 		try
 		{
 			foreach (var item in source)
@@ -780,7 +781,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// <remarks>A partial batch is exported once it is older than <see cref="Channels.BufferOptions.OutboundBufferMaxLifetime"/>, also while waiting on a slow source.</remarks>
 	public async Task<IngestAllResult> IngestAllAsync(IAsyncEnumerable<TEvent> source, int? maxConcurrency = null, CancellationToken ctx = default)
 	{
-		var run = new PullRun(this, maxConcurrency, ctx);
+		using var run = new PullRun(this, maxConcurrency, ctx);
 		var enumerator = source.GetAsyncEnumerator(ctx);
 		try
 		{
@@ -838,10 +839,11 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	internal ArrayPool<TEvent> PullPool { get; set; } = ArrayPool<TEvent>.Shared;
 
 	/// <summary>State of one <c>IngestAllAsync</c> call: the batch being filled and the exports in flight.</summary>
-	private sealed class PullRun
+	private sealed class PullRun : IDisposable
 	{
 		private readonly BufferedChannelBase<TChannelOptions, TEvent, TResponse> _channel;
 		private readonly int _concurrency;
+		private readonly CancellationTokenSource _linked;
 		private readonly int _batchSize;
 		private readonly List<Task<int>> _inflight;
 		private TEvent[]? _batch;
@@ -857,8 +859,11 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			_concurrency = Math.Max(1, maxConcurrency ?? channel.MaxConcurrency);
 			_batchSize = Math.Max(1, channel.BatchExportSize);
 			_inflight = new List<Task<int>>(_concurrency);
-			_ = ctx;
+			// the exports of the run stop when the caller cancels as well as when the channel is cancelled
+			_linked = CancellationTokenSource.CreateLinkedTokenSource(channel.TokenSource.Token, ctx);
 		}
+
+		public void Dispose() => _linked.Dispose();
 
 		public int PendingCount => _count;
 
@@ -891,13 +896,14 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 
 			if (_concurrency == 1)
 			{
-				_exhausted += await _channel.ExportBufferAsync(buffer.GetArraySegment(), buffer).ConfigureAwait(false);
+				_exhausted += await _channel.ExportBufferAsync(buffer.GetArraySegment(), buffer, _linked.Token).ConfigureAwait(false);
 				return;
 			}
 
-			while (_inflight.Count >= _concurrency)
+			// the target is the channel's: lower than the maximum while adaptive concurrency holds the channel back
+			while (_inflight.Count >= Math.Max(1, Math.Min(_concurrency, _channel.ExportConcurrencyTarget)))
 				await ReapOneAsync().ConfigureAwait(false);
-			_inflight.Add(_channel.ExportBufferAsync(buffer.GetArraySegment(), buffer));
+			_inflight.Add(_channel.ExportBufferAsync(buffer.GetArraySegment(), buffer, _linked.Token));
 		}
 
 		private async Task ReapOneAsync()

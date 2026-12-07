@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CsCheck;
 using Elastic.Channels.Diagnostics;
@@ -146,5 +147,77 @@ public class IngestAllTests
 			pool.AssertBalanced();
 			channel.InflightExportOperations.Should().Be(0);
 		}, iter: 300);
+	}
+	[Test]
+	public async Task CancellingTheCallCancelsTheExportsInFlight()
+	{
+		var cancelled = 0;
+		var options = new NoopBufferedChannel.NoopChannelOptions
+		{
+			BufferOptions = new BufferOptions { OutboundBufferMaxSize = 5, ExportMaxConcurrency = 2, ExportMaxRetries = 0 },
+			TrackConcurrency = true,
+			ExportExceptionCallback = e =>
+			{
+				if (e is OperationCanceledException)
+					Interlocked.Increment(ref cancelled);
+			}
+		};
+		using var channel = new NoopBufferedChannel(options);
+		using var cts = new CancellationTokenSource();
+
+		// each export waits 100ms for its token, the call is cancelled while the first two are in flight
+		var run = Task.Run(() => channel.IngestAllAsync(Events(1_000), 2, cts.Token));
+		await Task.Delay(30);
+		cts.Cancel();
+
+		var act = () => run;
+		await act.Should().ThrowAsync<OperationCanceledException>();
+		cancelled.Should().BeGreaterThan(0, "the token of the call has to reach the exports, not only the reading");
+		channel.InflightExportOperations.Should().Be(0);
+	}
+
+	[Test]
+	public async Task APulledRunFollowsTheTargetWhileAdaptiveConcurrencyHoldsTheChannelBack()
+	{
+		using var channel = new HoldBackChannel(failures: 4);
+		// exports that throw are push back: the target goes to its minimum, and stays there (IncreaseAfter is out of reach)
+		await channel.IngestAllAsync(Events(40), 1);
+		channel.ExportConcurrencyTarget.Should().Be(1);
+
+		await channel.IngestAllAsync(Events(80), 8);
+		channel.Observed.Should().Be(1);
+	}
+
+	private sealed class HoldBackChannel : BufferedChannelBase<HoldBackChannel.Opts, NoopBufferedChannel.NoopEvent, NoopBufferedChannel.NoopResponse>
+	{
+		private int _failuresLeft;
+		private int _current;
+
+		public HoldBackChannel(int failures) : base(new Opts
+		{
+			BufferOptions = new BufferOptions
+			{
+				OutboundBufferMaxSize = 10,
+				ExportMaxConcurrency = 8,
+				ExportMaxRetries = 0,
+				AdaptiveConcurrency = new AdaptiveConcurrency { Min = 1, DecreaseCooldown = TimeSpan.Zero, DecreaseFactor = 0.1, IncreaseAfter = int.MaxValue }
+			}
+		}) => _failuresLeft = failures;
+
+		public int Observed { get; private set; }
+
+		public sealed class Opts : ChannelOptionsBase<NoopBufferedChannel.NoopEvent, NoopBufferedChannel.NoopResponse>;
+
+		protected override async Task<NoopBufferedChannel.NoopResponse> ExportAsync(ArraySegment<NoopBufferedChannel.NoopEvent> buffer, CancellationToken ctx = default)
+		{
+			if (Interlocked.Decrement(ref _failuresLeft) >= 0)
+				throw new InvalidOperationException("push back");
+			var now = Interlocked.Increment(ref _current);
+			lock (this)
+				Observed = Math.Max(Observed, now);
+			await Task.Delay(20, ctx).ConfigureAwait(false);
+			Interlocked.Decrement(ref _current);
+			return new NoopBufferedChannel.NoopResponse();
+		}
 	}
 }

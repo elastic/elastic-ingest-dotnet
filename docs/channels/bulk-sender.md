@@ -218,7 +218,7 @@ if (result.Failures.Count > 0)
         Console.WriteLine($"{f.Position}: {f.Item.Status} {f.Item.Error?.Reason}");
 ```
 
-It batches the source (`BatchSize`, default 1,000), sends up to `MaxConcurrency` requests at a time (default: processor count, `1` keeps strict order), retries with `BulkRetryPolicy.Default` unless `IngestAllOptions.Retry` says otherwise, and returns when every batch settled. `Failures` are the items that were still failing after retries, with their position in the source. Arrays and lists are sliced without copying; other sequences are copied into pooled arrays. There is an `IAsyncEnumerable<T>` overload, and the same methods exist as instance methods on a configured `BulkSender`.
+It batches the source (`BatchSize`, default 1,000), sends up to `MaxConcurrency` requests at a time (default: 128, the same ceiling as a channel; `1` keeps strict order), retries with `BulkRetryPolicy.Default` unless `IngestAllOptions.Retry` says otherwise, and returns when every batch settled. `Failures` are the items that were still failing after retries, with their position in the source. Arrays are sliced without copying; lists and other sequences are copied into pooled arrays. There is an `IAsyncEnumerable<T>` overload, and the same methods exist as instance methods on a configured `BulkSender`.
 
 ## Pulling through a channel
 
@@ -228,7 +228,7 @@ When you want a channel's strategies, bootstrap and callbacks but already hold a
 IngestAllResult result = await channel.IngestAllAsync(products, maxConcurrency: 1, ctx);
 ```
 
-The channel fills batches of `BatchExportSize` straight from the source and exports them with the same retry and callback machinery used for pushed events. It bypasses the inbound buffer: no threads are started, `InflightEvents` is untouched, the channel is not completed, and the task completes exactly when every batch settled, so no `WaitForDrainAsync` is needed. The channel stays usable: call `IngestAllAsync` repeatedly, or mix it with `TryWrite`.
+The channel fills batches of `BatchExportSize` straight from the source and exports them with the same retry and callback machinery used for pushed events. It bypasses the inbound buffer: no threads are started by the call (the channel's own loops run as for any channel), `InflightEvents` is untouched, the channel is not completed, and the task completes exactly when every batch settled, so no `WaitForDrainAsync` is needed. The channel stays usable: call `IngestAllAsync` repeatedly, or mix it with `TryWrite`.
 
 - `maxConcurrency` defaults to the channel's `MaxConcurrency`; `1` preserves order.
 - For `IAsyncEnumerable` sources a partial batch older than `OutboundBufferMaxLifetime` is exported even while the source is stalled.
