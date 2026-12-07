@@ -112,6 +112,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			SettleDrain();
 	}
 
+	private void HoldPending(long count) => Interlocked.Add(ref _pendingItems, count);
+
 	private void SettleDrain()
 	{
 		if (IsIdle && TryTransition(ChannelPhase.Completing, ChannelPhase.Drained))
@@ -883,6 +885,9 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			_batch = null;
 			_count = 0;
 			_batches++;
+			// the export gives these items back when it ends, so they are counted pending first: without it the count of a channel that
+			// was pulled from goes negative and a pushed event can never bring it back to zero, the drain would not settle
+			_channel.HoldPending(buffer.GetArraySegment().Count);
 
 			if (_concurrency == 1)
 			{
