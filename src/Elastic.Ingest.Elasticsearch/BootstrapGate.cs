@@ -5,6 +5,11 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+#if NET9_0_OR_GREATER
+using LockObject = System.Threading.Lock;
+#else
+using LockObject = object;
+#endif
 
 namespace Elastic.Ingest.Elasticsearch;
 
@@ -40,7 +45,7 @@ internal enum BootstrapGateRole
 /// </summary>
 internal sealed class BootstrapGate
 {
-	private readonly object _lock = new();
+	private readonly LockObject _lock = new();
 	private BootstrapGateState _state = BootstrapGateState.NotBootstrapped;
 	private TaskCompletionSource<bool>? _run;
 
