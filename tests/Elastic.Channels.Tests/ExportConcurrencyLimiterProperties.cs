@@ -20,6 +20,9 @@ namespace Elastic.Channels.Tests;
 /// Properties of <see cref="ExportConcurrencyLimiter"/>, written from <c>docs/architecture/export-concurrency.md</c>: a model of the rules, run
 /// against generated sequences of operations; the linearizability of the operations under real concurrency; and channels that share a limiter.
 /// </summary>
+// Alone, not next to the other classes: each granted acquisition continues on the thread pool, and a CI runner whose pool the other tests keep busy
+// (a Windows run timed out on a grant that the same seed gives at once on a laptop) is a reason to fail that says nothing about the limiter.
+[NotInParallel]
 public class ExportConcurrencyLimiterProperties
 {
 	private enum Status { Queued, Granted, Cancelled, Failed }
@@ -113,7 +116,7 @@ public class ExportConcurrencyLimiterProperties
 				foreach (var w in allWaiters.Where(w => w.Status == Status.Granted && !w.Collected).ToList())
 				{
 					w.Collected = true;
-					model.Leases.Add((w.Reg, await w.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false)));
+					model.Leases.Add((w.Reg, await w.Task.WaitAsync(TimeSpan.FromSeconds(60)).ConfigureAwait(false)));
 				}
 			}
 
@@ -364,7 +367,7 @@ public class ExportConcurrencyLimiterProperties
 						(await channel.WaitToWriteAsync(new Item(i)).ConfigureAwait(false)).Should().BeTrue();
 						written[c].Add(i);
 					}
-					(await channel.WaitForDrainAsync(TimeSpan.FromSeconds(20)).ConfigureAwait(false)).Should().BeTrue("the channel drains");
+					(await channel.WaitForDrainAsync(TimeSpan.FromSeconds(60)).ConfigureAwait(false)).Should().BeTrue("the channel drains");
 				}))).ConfigureAwait(false);
 
 				highest.Should().BeLessThanOrEqualTo(total, "the exports of all channels together never exceed the slots of the limiter");
