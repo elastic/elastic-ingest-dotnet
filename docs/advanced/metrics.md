@@ -37,6 +37,9 @@ dotnet-counters monitor --counters Elastic.Channels
 | `elastic.channels.items.pending` | gauge | `{item}` | items accepted and not done yet: the backlog |
 | `elastic.channels.exports` | counter | `{export}` | calls to the export, tagged `outcome`: `response` or `exception` |
 | `elastic.channels.exports.inflight` | gauge | `{export}` | exports running now |
+| `elastic.channels.exports.target` | gauge | `{export}` | exports that may run at once now; below `MaxConcurrency` while adaptive concurrency holds the channel back |
+| `elastic.channels.exports.target.changes` | counter | `{change}` | times adaptive concurrency moved that number, tagged `direction`: `decrease` or `increase` |
+| `elastic.channels.exports.slots.held` | gauge | `{slot}` | slots of the shared export limiter this channel holds (only with a `SharedExportLimiter`) |
 | `elastic.channels.export.items` | histogram | `{item}` | items in each export |
 | `elastic.channels.export.duration` | histogram | `s` | how long each export took |
 | `elastic.channels.buffer.duration` | histogram | `s` | how long a buffer waited from its first item to its flush |
@@ -46,6 +49,8 @@ dotnet-counters monitor --counters Elastic.Channels
 
 - **The backlog is growing** when `items.pending` keeps rising. `writes.blocked` rising with it means producers are waiting on the channel: exports are the bottleneck.
 - **Nothing is lost silently** when `items.ended{end="exhausted"}` and `items.ended{end="dropped"}` stay at zero. An exhausted item used up its retries, a dropped one was evicted by a full channel set to drop.
+- **The server is pushing back** when `exports.target` drops below `MaxConcurrency` and `exports.target.changes{direction="decrease"}` rises. The target climbs back by one for every ten clean exports (`increase`), so a target that stays low means exports keep asking for retries. Chart `exports.target` next to `exports.inflight`: inflight cannot pass the target.
+- **Channels are competing for slots** when `exports.slots.held` of several channels adds up to the limiter's total while `items.pending` grows.
 - **Retries** show as `items.retried` and as `exports` with more calls than buffers.
 - **Latency** is `buffer.duration` (waiting to be sent, set by `OutboundBufferMaxLifetime` and the batch size) plus `export.duration` (sending).
 

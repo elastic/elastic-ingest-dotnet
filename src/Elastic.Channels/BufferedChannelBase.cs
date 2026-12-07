@@ -229,7 +229,9 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				options.MetricsName ?? GetType().Name,
 				options.MetricsTags,
 				() => Interlocked.Read(ref _pendingItems),
-				() => Volatile.Read(ref _inflightExportOperations)
+				() => Volatile.Read(ref _inflightExportOperations),
+				() => ExportConcurrencyTarget,
+				_exportSlots is null ? null : () => _exportSlots.HeldSlots
 			)
 			: null;
 
@@ -505,6 +507,13 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		return await ExportBufferAsync(items, buffer).ConfigureAwait(false);
 	}
 
+	// What an export did, told to adaptive concurrency; a change of the target it makes is counted.
+	private void ObserveExport(bool pushedBack)
+	{
+		if (_adaptive?.Observe(pushedBack, TimeProvider.GetElapsedTime(_startedAt)) is { } change)
+			_metrics?.TargetChanged(change.Before, change.After);
+	}
+
 	private async Task<int> ExportBufferAsync(ArraySegment<TEvent> items, IOutboundBuffer<TEvent> buffer)
 	{
 		var exhausted = 0;
@@ -553,7 +562,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				{
 					threw = true;
 					_metrics?.Exported(items.Count, true, TimeProvider.GetElapsedTime(started));
-					_adaptive?.Observe(true, TimeProvider.GetElapsedTime(_startedAt));
+					ObserveExport(true);
 					_callbacks.ExportExceptionCallback?.Invoke(e);
 					// An exception is not a response to pick retryable items from. Unless the caller said this one is safe to try again,
 					// the items are given up on and reported, instead of being sent again with unknown idempotence or dropped silently.
@@ -569,7 +578,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				items = threw ? items : response == null ? EmptyArraySegments<TEvent>.Empty : RetryBuffer(response, items, outboundBuffer);
 				// an export that threw was observed where it threw; one that came back is a push back when it asks for items to be tried again
 				if (!threw)
-					_adaptive?.Observe(items.Count > 0, TimeProvider.GetElapsedTime(_startedAt));
+					ObserveExport(items.Count > 0);
 				if (items.Count > 0 && i == 0)
 					_callbacks.ExportRetryableCountCallback?.Invoke(items.Count);
 
