@@ -2,6 +2,7 @@
 // Elasticsearch B.V licenses this file to you under the Apache 2.0 License.
 // See the LICENSE file in the project root for more information
 
+using Elastic.Ingest.Elasticsearch.Steps;
 using System.Threading.Tasks;
 using Elastic.Channels;
 using Elastic.Ingest.Elasticsearch.Strategies;
@@ -123,7 +124,7 @@ public class LifecycleTests(IngestionCluster cluster) : IntegrationTestBase(clus
 
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
 		var strategy = IngestStrategies.DataStream<ServerMetricsEvent>(ctx,
-			BootstrapStrategies.DataStreamWithIlm("logs-srvmetrics-policy"));
+			BootstrapPlans.DataStreamWithIlm("logs-srvmetrics-policy"));
 		var options = new IngestChannelOptions<ServerMetricsEvent>(Transport, strategy, ctx)
 		{
 			BufferOptions = new BufferOptions { OutboundBufferMaxSize = 1 }

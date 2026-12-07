@@ -65,7 +65,6 @@ That's it. No strategy configuration, no template JSON, no bulk request assembly
                                  • EntityTarget    → Index / DataStream / WiredStream
                                  • Bootstrap       → Templates, ILM, lifecycle
                                  • Ingest          → Bulk operation headers
-                                 • Provisioning    → Create or reuse indices
                                  • Alias           → Read/write aliases
 ```
 
@@ -75,7 +74,7 @@ See [mapping context](getting-started/mapping-context.md) for the full reference
 
 ## Common strategies
 
-When you need more control than zero-config provides, use the `IngestStrategies` and `BootstrapStrategies` factory methods:
+When you need more control than zero-config provides, use the `IngestStrategies` and `BootstrapPlans` factory methods:
 
 ```csharp
 // Data stream with 30-day retention
@@ -84,11 +83,11 @@ var options = new IngestChannelOptions<LogEntry>(transport, strategy, context);
 
 // Data stream with ILM policy
 var strategy = IngestStrategies.DataStream<LogEntry>(context,
-    BootstrapStrategies.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
+    BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 
 // Index with ILM policy
 var strategy = IngestStrategies.Index<Product>(context,
-    BootstrapStrategies.IndexWithIlm("products-policy"));
+    BootstrapPlans.IndexWithIlm("products-policy"));
 ```
 
 See [strategies](strategies/index.md) for the full list of factory methods and customization options.

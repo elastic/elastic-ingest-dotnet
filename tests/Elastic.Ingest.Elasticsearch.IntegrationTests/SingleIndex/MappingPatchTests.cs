@@ -2,6 +2,7 @@
 // Elasticsearch B.V licenses this file to you under the Apache 2.0 License.
 // See the LICENSE file in the project root for more information
 
+using Elastic.Ingest.Elasticsearch.Steps;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -114,7 +115,7 @@ public class MappingPatchTests(IngestionCluster cluster) : IntegrationTestBase(c
 		await CreateV1IndexAsync();
 
 		var strategy = IngestStrategies.Index<ProductCatalogV2>(
-			TestMappingContext.ProductCatalogV2.Context, BootstrapStrategies.Index(patchExistingMappings: false));
+			TestMappingContext.ProductCatalogV2.Context, BootstrapPlans.Index(patchExistingMappings: false));
 		var channel = new IngestChannel<ProductCatalogV2>(
 			new IngestChannelOptions<ProductCatalogV2>(Transport, strategy));
 		(await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure)).Should().BeTrue();

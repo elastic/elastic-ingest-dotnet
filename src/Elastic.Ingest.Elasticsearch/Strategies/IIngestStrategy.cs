@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information
 
 using System;
+using Elastic.Ingest.Elasticsearch.Steps;
 
 namespace Elastic.Ingest.Elasticsearch.Strategies;
 
@@ -13,14 +14,11 @@ namespace Elastic.Ingest.Elasticsearch.Strategies;
 /// </summary>
 public interface IIngestStrategy<TEvent> where TEvent : class
 {
-	/// <summary> Bootstrap strategy controlling index/component template creation. </summary>
-	IBootstrapStrategy Bootstrap { get; }
+	/// <summary> The plan of steps that creates the index and component templates, run by the channel's bootstrap. </summary>
+	StepPlan Bootstrap { get; }
 
 	/// <summary> Where documents go: the bulk operation header, the bulk URL and the names to refresh. </summary>
 	IngestTarget<TEvent> Target { get; }
-
-	/// <summary> Provisioning strategy controlling whether to create new or reuse existing indices. </summary>
-	IIndexProvisioningStrategy Provisioning { get; }
 
 	/// <summary> Alias strategy controlling alias management after indexing. </summary>
 	IAliasStrategy AliasStrategy { get; }

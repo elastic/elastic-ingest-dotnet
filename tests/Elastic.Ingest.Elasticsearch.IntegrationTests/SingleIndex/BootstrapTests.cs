@@ -2,6 +2,7 @@
 // Elasticsearch B.V licenses this file to you under the Apache 2.0 License.
 // See the LICENSE file in the project root for more information
 
+using Elastic.Ingest.Elasticsearch.Steps;
 using System.Threading.Tasks;
 using Elastic.Channels;
 using Elastic.Ingest.Elasticsearch.Strategies;
@@ -96,7 +97,7 @@ public class BootstrapTests(IngestionCluster cluster) : IntegrationTestBase(clus
 
 		var ctx = TestMappingContext.ProductCatalog.Context;
 		var strategy = IngestStrategies.Index<ProductCatalog>(ctx,
-			BootstrapStrategies.IndexWithIlm("idx-products-policy"));
+			BootstrapPlans.IndexWithIlm("idx-products-policy"));
 		var options = new IngestChannelOptions<ProductCatalog>(Transport, strategy, ctx)
 		{
 			BufferOptions = new BufferOptions { OutboundBufferMaxSize = 1 }

@@ -54,21 +54,21 @@ public static partial class AuditContext;
 ```csharp
 var strategy = IngestStrategies.DataStream<AuditEvent>(
     AuditContext.AuditEvent.Context,
-    BootstrapStrategies.DataStreamWithIlm("audit-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
+    BootstrapPlans.DataStreamWithIlm("audit-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<AuditEvent>(transport, strategy, AuditContext.AuditEvent.Context);
 using var channel = new IngestChannel<AuditEvent>(options);
 
 await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 ```
 
-`BootstrapStrategies.DataStreamWithIlm` creates three bootstrap steps in order:
+`BootstrapPlans.DataStreamWithIlm` creates three bootstrap steps in order:
 1. `IlmPolicyStep` -- creates `PUT _ilm/policy/audit-policy`
 2. `ComponentTemplateStep` -- creates settings and mappings component templates (references the ILM policy)
 3. `DataStreamTemplateStep` -- creates the index template
 
 ## Custom ILM phases
 
-For full control over the policy, compose the bootstrap steps manually:
+For full control over the policy, compose the bootstrap plan manually:
 
 ```csharp
 var policyJson = """
@@ -90,11 +90,12 @@ var policyJson = """
     }
 }
 """;
-var bootstrap = new DefaultBootstrapStrategy(
+var bootstrap = StepPlan.Create(BootstrapKeys.Available,
+[
     new IlmPolicyStep("audit-policy", policyJson),
     new ComponentTemplateStep("audit-policy"),
     new DataStreamTemplateStep()
-);
+]);
 var strategy = IngestStrategies.DataStream<AuditEvent>(
     AuditContext.AuditEvent.Context, bootstrap);
 var options = new IngestChannelOptions<AuditEvent>(transport, strategy, AuditContext.AuditEvent.Context);

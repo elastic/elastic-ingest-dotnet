@@ -2,13 +2,12 @@
 // Elasticsearch B.V licenses this file to you under the Apache 2.0 License.
 // See the LICENSE file in the project root for more information
 
-using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Elastic.Ingest.Elasticsearch.Steps;
 using Elastic.Ingest.Elasticsearch.Strategies;
-using Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps;
 using Elastic.Ingest.Transport;
 using Elastic.Mapping;
 using AwesomeAssertions;
@@ -20,40 +19,32 @@ public class AiIndexTemplateTests
 {
 	private sealed class IndexStep : IndexTemplateStep
 	{
-		public string Body(BootstrapContext context) => BuildIndexTemplateBody(context);
+		public string Body(BootstrapInputs inputs) => BuildIndexTemplateBody(inputs, "abc123");
 	}
 
 	private sealed class DataStreamStep : DataStreamTemplateStep
 	{
-		public string Body(BootstrapContext context) => BuildIndexTemplateBody(context);
+		public string Body(BootstrapInputs inputs) => BuildIndexTemplateBody(inputs, "abc123");
 	}
 
-	private sealed class RecordingBootstrap : IBootstrapStrategy
+	private sealed class RecordingStep : BootstrapStep
 	{
-		public BootstrapContext Context { get; private set; }
+		public BootstrapInputs Inputs { get; private set; }
 
-		public IReadOnlyList<IBootstrapStep> Steps => [];
+		public override string Name => "Recording";
 
-		public Task<bool> BootstrapAsync(BootstrapContext context, CancellationToken ctx = default)
+		public override Task<StepOutcome> RunAsync(IngestContext context, CancellationToken ctx = default)
 		{
-			Context = context;
-			return Task.FromResult(true);
-		}
-
-		public bool Bootstrap(BootstrapContext context)
-		{
-			Context = context;
-			return true;
+			Inputs = context.Get(BootstrapKeys.Inputs);
+			return Task.FromResult(StepOutcome.Succeeded());
 		}
 	}
 
-	private static BootstrapContext Context(bool aiIndex) =>
+	private static BootstrapInputs Context(bool aiIndex) =>
 		new()
 		{
-			Transport = TestSetup.SharedTransport,
 			TemplateName = "docs-template",
 			TemplateWildcard = "docs*",
-			ChannelHash = "abc123",
 			DataStreamType = "logs",
 			AiIndex = aiIndex
 		};
@@ -133,7 +124,7 @@ public class AiIndexTemplateTests
 	[Test]
 	[Arguments(true)]
 	[Arguments(false)]
-	public void ChannelPassesTheTypeContextsAiIndexFlagToBootstrap(bool aiIndex)
+	public async Task ChannelPassesTheTypeContextsAiIndexFlagToBootstrap(bool aiIndex)
 	{
 		var typeContext = new ElasticsearchTypeContext(
 			() => "{}",
@@ -149,15 +140,15 @@ public class AiIndexTemplateTests
 			AiIndex: aiIndex
 		);
 		var real = IngestStrategies.ForContext<TestDocument>(typeContext);
-		var recording = new RecordingBootstrap();
+		var recording = new RecordingStep();
 		var strategy = new IngestStrategy<TestDocument>(
-			real.TemplateName, real.TemplateWildcard, recording, real.Target, real.Provisioning, real.AliasStrategy);
+			real.TemplateName, real.TemplateWildcard, StepPlan.Create(BootstrapKeys.Available, [recording]), real.Target, real.AliasStrategy);
 		var options = new IngestChannelOptions<TestDocument>(TestSetup.SharedTransport, strategy, typeContext);
 
 		using var channel = new IngestChannel<TestDocument>(options);
-		channel.BootstrapElasticsearch(BootstrapMethod.Failure);
+		await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 
-		recording.Context.Should().NotBeNull();
-		recording.Context.AiIndex.Should().Be(aiIndex);
+		recording.Inputs.Should().NotBeNull();
+		recording.Inputs.AiIndex.Should().Be(aiIndex);
 	}
 }

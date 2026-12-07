@@ -137,45 +137,22 @@ namespace Elastic.Ingest.Elasticsearch
   abstract class IngestChannelBase<TDocument, TChannelOptions> : TransportChannelBase<TChannelOptions, TDocument, BulkResponse, BulkResponseItem> where TDocument : class where TChannelOptions : IngestChannelOptionsBase<TDocument>
     protected IngestChannelBase(TChannelOptions options, ICollection<IChannelCallbacks<TDocument, BulkResponse>>? callbackListeners)
     protected IngestChannelBase(TChannelOptions options)
-    protected virtual bool AlwaysBootstrapComponentTemplates { get; }
     protected virtual string BulkPathAndQuery { get; }
     string ChannelHash { get; protected set; }
     protected override TimeSpan DrainRequestTimeout { get; }
-    protected virtual string? MappingVersion { get; }
     protected abstract string RefreshTargets { get; }
-    protected abstract string TemplateName { get; }
-    protected abstract string TemplateWildcard { get; }
     protected override bool AllItemsSucceeded(BulkResponse response)
-    virtual bool BootstrapElasticsearch(BootstrapMethod bootstrapMethod)
-    virtual Task<bool> BootstrapElasticsearchAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
+    abstract Task<bool> BootstrapElasticsearchAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
     protected abstract BulkAction CreateBulkOperationHeader(TDocument document)
     Task<BulkResponse> DirectWriteAsync(params TDocument[] documents)
     Task<BulkResponse> DirectWriteAsync(IReadOnlyList<TDocument> documents, int retries, TimeSpan? backoffPeriod = default, CancellationToken ctx = default)
     Task<BulkResponse> DirectWriteAsync(IReadOnlyList<TDocument> documents, CancellationToken ctx = default)
     protected override Task<BulkResponse> ExportAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx = default)
-    protected void GenerateChannelHash(BootstrapMethod bootstrapMethod, out string settingsName, out string settingsBody, out string mappingsName, out string mappingsBody)
-    protected virtual IReadOnlyDictionary<string, string> GetDefaultComponentIndexSettings()
-    protected (string, string) GetDefaultComponentSettings(BootstrapMethod bootstrapMethod, string indexTemplateName)
-    protected abstract (string, string) GetDefaultIndexTemplate(string name, string match, string mappingsName, string settingsName, string hash)
-    TemplateMetadata GetIndexTemplateMeta()
-    Task<TemplateMetadata> GetIndexTemplateMetaAsync(CancellationToken ctx = default)
-    protected virtual string? GetMappingSettings()
-    protected virtual string? GetMappings()
-    protected bool IndexTemplateExists(string name)
-    protected Task<bool> IndexTemplateExistsAsync(string name, CancellationToken ctx = default)
-    protected bool IsServerless(BootstrapMethod bootstrapMethod)
-    protected bool PutComponentTemplate(BootstrapMethod bootstrapMethod, string name, string body)
-    protected Task<bool> PutComponentTemplateAsync(BootstrapMethod bootstrapMethod, string name, string body, CancellationToken ctx = default)
-    protected bool PutIndexTemplate(BootstrapMethod bootstrapMethod, string name, string body)
-    protected Task<bool> PutIndexTemplateAsync(BootstrapMethod bootstrapMethod, string name, string body, CancellationToken ctx = default)
-    bool Refresh()
     Task<bool> RefreshAsync(CancellationToken ctx = default)
     protected override bool RejectEvent((TDocument, BulkResponseItem) item)
     protected override bool Retry(BulkResponse response)
     protected override bool RetryAllItems(BulkResponse response)
     protected override bool RetryEvent((TDocument, BulkResponseItem) item)
-    bool ShouldSkipBootstrap(string hash)
-    Task<bool> ShouldSkipBootstrapAsync(string hash, CancellationToken ctx = default)
     protected override List<(TDocument, BulkResponseItem)> Zip(BulkResponse response, IReadOnlyCollection<TDocument> page)
     protected class HeadIndexTemplateResponse : ElasticsearchResponse
       HeadIndexTemplateResponse()
@@ -218,16 +195,12 @@ namespace Elastic.Ingest.Elasticsearch
     protected override string BulkPathAndQuery { get; }
     string IndexName { get; }
     IReadOnlyList<string> MappingConflicts { get; }
-    IIndexProvisioningStrategy ProvisioningStrategy { get; }
     protected override string RefreshTargets { get; }
-    protected override string TemplateName { get; }
-    protected override string TemplateWildcard { get; }
     bool ApplyAliases(string indexName)
     Task<bool> ApplyAliasesAsync(string indexName, CancellationToken ctx = default)
-    override bool BootstrapElasticsearch(BootstrapMethod bootstrapMethod)
     override Task<bool> BootstrapElasticsearchAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
     protected override BulkAction CreateBulkOperationHeader(TEvent document)
-    protected override (string, string) GetDefaultIndexTemplate(string name, string match, string mappingsName, string settingsName, string hash)
+    Task<TemplateMetadata> GetIndexTemplateMetaAsync(CancellationToken ctx = default)
     bool Rollover(string? maxAge = null, string? maxSize = null, long? maxDocs = default)
     Task<bool> RolloverAsync(string? maxAge = null, string? maxSize = null, long? maxDocs = default, CancellationToken ctx = default)
 
@@ -798,6 +771,58 @@ namespace Elastic.Ingest.Elasticsearch.Serialization
     int? RetryOnConflict { get; init; }
 
 namespace Elastic.Ingest.Elasticsearch.Steps
+  sealed record BootstrapInputs : IEquatable<BootstrapInputs>
+    BootstrapInputs()
+    bool AiIndex { get; init; }
+    string? DataStreamType { get; init; }
+    Func<string>? GetMappingSettings { get; init; }
+    Func<string>? GetMappingsJson { get; init; }
+    string? IndexName { get; init; }
+    IReadOnlyDictionary<string, string>? IndexSettings { get; init; }
+    string? MappingVersion { get; init; }
+    string? PatchExistingIndexOnlyWithHash { get; init; }
+    required string TemplateName { get; init; }
+    required string TemplateWildcard { get; init; }
+    BootstrapInputs <Clone>$()
+    bool Equals(BootstrapInputs? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    override string ToString()
+    static bool operator ==(BootstrapInputs? left, BootstrapInputs? right)
+    static bool operator !=(BootstrapInputs? left, BootstrapInputs? right)
+
+  static class BootstrapKeys
+    static readonly ContextKey<string> ChannelHash
+    static readonly ContextKey<BootstrapInputs> Inputs
+    static readonly ContextKey<bool> IsServerless
+    static readonly ContextKey<IReadOnlyList<string>> MappingConflicts
+    static IReadOnlyList<ContextKey> Available { get; }
+
+  static class BootstrapPlans
+    static StepPlan DataStream()
+    static StepPlan DataStream(string retention)
+    static StepPlan DataStreamWithIlm(string ilmPolicyName, string? hotMaxAge = null, string? deleteMinAge = null)
+    static StepPlan Index(bool patchExistingMappings = true)
+    static StepPlan IndexWithIlm(string ilmPolicyName, string? hotMaxAge = null, string? deleteMinAge = null, bool patchExistingMappings = true)
+    static StepPlan None()
+
+  abstract class BootstrapStep : IIngestStep
+    protected BootstrapStep()
+    virtual bool MutatesCluster { get; }
+    abstract string Name { get; }
+    virtual IReadOnlyCollection<ContextKey> Provides { get; }
+    virtual IReadOnlyCollection<ContextKey> Requires { get; }
+    protected static StepOutcome Fail(string message, Exception? inner = null)
+    abstract Task<StepOutcome> RunAsync(IngestContext context, CancellationToken ctx = default)
+
+  class ComponentTemplateStep : BootstrapStep
+    ComponentTemplateStep()
+    ComponentTemplateStep(string ilmPolicy)
+    override string Name { get; }
+    override IReadOnlyCollection<ContextKey> Provides { get; }
+    override IReadOnlyCollection<ContextKey> Requires { get; }
+    override Task<StepOutcome> RunAsync(IngestContext context, CancellationToken ctx = default)
+
   abstract class ContextKey
     string Name { get; }
     override string ToString()
@@ -805,12 +830,46 @@ namespace Elastic.Ingest.Elasticsearch.Steps
   sealed class ContextKey<T> : ContextKey
     ContextKey(string name)
 
+  class DataStreamTemplateStep : IndexTemplateStep
+    DataStreamTemplateStep()
+    DataStreamTemplateStep(string dataRetention)
+    override string Name { get; }
+    protected override string BuildIndexTemplateBody(BootstrapInputs inputs, string channelHash)
+    protected static List<string> GetInferredComponentTemplates(BootstrapInputs inputs)
+
   interface IIngestStep
     bool MutatesCluster { get; }
     string Name { get; }
     IReadOnlyCollection<ContextKey> Provides { get; }
     IReadOnlyCollection<ContextKey> Requires { get; }
     Task<StepOutcome> RunAsync(IngestContext context, CancellationToken ctx = default)
+
+  class IlmPolicyStep : BootstrapStep
+    IlmPolicyStep(string policyName, string? hotMaxAge, string? deleteMinAge)
+    IlmPolicyStep(string policyName, string policyJson)
+    override string Name { get; }
+    override IReadOnlyCollection<ContextKey> Requires { get; }
+    override Task<StepOutcome> RunAsync(IngestContext context, CancellationToken ctx = default)
+
+  class IndexMappingPatchStep : BootstrapStep
+    IndexMappingPatchStep()
+    override string Name { get; }
+    override IReadOnlyCollection<ContextKey> Provides { get; }
+    override IReadOnlyCollection<ContextKey> Requires { get; }
+    override Task<StepOutcome> RunAsync(IngestContext context, CancellationToken ctx = default)
+
+  class IndexTemplateStep : BootstrapStep
+    IndexTemplateStep()
+    override string Name { get; }
+    override IReadOnlyCollection<ContextKey> Requires { get; }
+    protected virtual string BuildIndexTemplateBody(BootstrapInputs inputs, string channelHash)
+    override Task<StepOutcome> RunAsync(IngestContext context, CancellationToken ctx = default)
+
+  class InferenceEndpointStep : BootstrapStep
+    InferenceEndpointStep(string inferenceId, int numThreads = 1, bool usePreexisting = false, TimeSpan? createTimeout = default)
+    override string Name { get; }
+    override IReadOnlyCollection<ContextKey> Requires { get; }
+    override Task<StepOutcome> RunAsync(IngestContext context, CancellationToken ctx = default)
 
   sealed class IngestContext
     IngestContext(ITransport transport, BootstrapMethod bootstrapMethod = BootstrapMethod.Failure, TimeProvider? timeProvider = null)
@@ -877,80 +936,16 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     required string IndexPattern { get; init; }
     required ITransport Transport { get; init; }
 
-  class AlwaysCreateProvisioning : IIndexProvisioningStrategy
-    AlwaysCreateProvisioning()
-    ProvisioningDecision Decide(BootstrapContext context)
-    Task<ProvisioningDecision> DecideAsync(BootstrapContext context, CancellationToken ctx = default)
-    string? ResolveExistingIndex(string indexPattern, string latestAlias, ITransport transport)
-    Task<string?> ResolveExistingIndexAsync(string indexPattern, string latestAlias, ITransport transport, CancellationToken ctx = default)
-
-  class BootstrapContext
-    BootstrapContext()
-    bool AiIndex { get; init; }
-    BootstrapMethod BootstrapMethod { get; init; }
-    string ChannelHash { get; }
-    string? DataStreamLifecycleRetention { get; }
-    string? DataStreamType { get; init; }
-    Func<string>? GetMappingSettings { get; init; }
-    Func<string>? GetMappingsJson { get; init; }
-    string? IndexName { get; init; }
-    IReadOnlyDictionary<string, string>? IndexSettings { get; init; }
-    bool IsServerless { get; }
-    IReadOnlyList<string> MappingConflicts { get; }
-    string? MappingVersion { get; init; }
-    required string TemplateName { get; init; }
-    required string TemplateWildcard { get; init; }
-    required ITransport Transport { get; init; }
-
-  static class BootstrapStrategies
-    static IBootstrapStrategy DataStream()
-    static IBootstrapStrategy DataStream(string retention)
-    static IBootstrapStrategy DataStreamWithIlm(string ilmPolicyName, string? hotMaxAge = null, string? deleteMinAge = null)
-    static IBootstrapStrategy Index(bool patchExistingMappings = true)
-    static IBootstrapStrategy IndexWithIlm(string ilmPolicyName, string? hotMaxAge = null, string? deleteMinAge = null, bool patchExistingMappings = true)
-    static IBootstrapStrategy None()
-
-  class DefaultBootstrapStrategy : IBootstrapStrategy
-    DefaultBootstrapStrategy(params IBootstrapStep[] steps)
-    DefaultBootstrapStrategy(IReadOnlyList<IBootstrapStep> steps)
-    IReadOnlyList<IBootstrapStep> Steps { get; }
-    bool Bootstrap(BootstrapContext context)
-    Task<bool> BootstrapAsync(BootstrapContext context, CancellationToken ctx = default)
-
-  class HashBasedReuseProvisioning : IIndexProvisioningStrategy
-    HashBasedReuseProvisioning()
-    ProvisioningDecision Decide(BootstrapContext context)
-    Task<ProvisioningDecision> DecideAsync(BootstrapContext context, CancellationToken ctx = default)
-    string? ResolveExistingIndex(string indexPattern, string latestAlias, ITransport transport)
-    Task<string?> ResolveExistingIndexAsync(string indexPattern, string latestAlias, ITransport transport, CancellationToken ctx = default)
-
   interface IAliasStrategy
     bool ApplyAliases(AliasContext context)
     Task<bool> ApplyAliasesAsync(AliasContext context, CancellationToken ctx = default)
 
-  interface IBootstrapStep
-    string Name { get; }
-    bool Execute(BootstrapContext context)
-    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
-
-  interface IBootstrapStrategy
-    IReadOnlyList<IBootstrapStep> Steps { get; }
-    bool Bootstrap(BootstrapContext context)
-    Task<bool> BootstrapAsync(BootstrapContext context, CancellationToken ctx = default)
-
-  interface IIndexProvisioningStrategy
-    ProvisioningDecision Decide(BootstrapContext context)
-    Task<ProvisioningDecision> DecideAsync(BootstrapContext context, CancellationToken ctx = default)
-    string? ResolveExistingIndex(string indexPattern, string latestAlias, ITransport transport)
-    Task<string?> ResolveExistingIndexAsync(string indexPattern, string latestAlias, ITransport transport, CancellationToken ctx = default)
-
   interface IIngestStrategy<TEvent> where TEvent : class
     IAliasStrategy AliasStrategy { get; }
-    IBootstrapStrategy Bootstrap { get; }
+    StepPlan Bootstrap { get; }
     string? DataStreamType { get; }
     Func<string>? GetMappingSettings { get; }
     Func<string>? GetMappingsJson { get; }
-    IIndexProvisioningStrategy Provisioning { get; }
     IRolloverStrategy? Rollover { get; }
     IngestTarget<TEvent> Target { get; }
     string TemplateName { get; }
@@ -961,21 +956,20 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     Task<bool> RolloverAsync(RolloverContext context, CancellationToken ctx = default)
 
   static class IngestStrategies
-    static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, IBootstrapStrategy? bootstrap = null) where TEvent : class
+    static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, StepPlan? bootstrap = null) where TEvent : class
     static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, string retention) where TEvent : class
     static IIngestStrategy<TEvent> ForContext<TEvent>(ElasticsearchTypeContext tc, DateTimeOffset? batchTimestamp = default, string? indexNameOverride = null) where TEvent : class
-    static IIngestStrategy<TEvent> Index<TEvent>(ElasticsearchTypeContext tc, IBootstrapStrategy? bootstrap = null, DateTimeOffset? batchTimestamp = default, string? indexNameOverride = null) where TEvent : class
+    static IIngestStrategy<TEvent> Index<TEvent>(ElasticsearchTypeContext tc, StepPlan? bootstrap = null, DateTimeOffset? batchTimestamp = default, string? indexNameOverride = null) where TEvent : class
     static IIngestStrategy<TEvent> WiredStream<TEvent>(ElasticsearchTypeContext tc) where TEvent : class
 
   class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : class
-    IngestStrategy(ElasticsearchTypeContext typeContext, IBootstrapStrategy bootstrap, IngestTarget<TEvent> target, IIndexProvisioningStrategy provisioning, IAliasStrategy alias, IRolloverStrategy? rollover = null)
-    IngestStrategy(string templateName, string templateWildcard, IBootstrapStrategy bootstrap, IngestTarget<TEvent> target, IIndexProvisioningStrategy provisioning, IAliasStrategy alias, Func<string>? getMappingsJson = null, Func<string>? getMappingSettings = null, string? dataStreamType = null, IRolloverStrategy? rollover = null)
+    IngestStrategy(ElasticsearchTypeContext typeContext, StepPlan bootstrap, IngestTarget<TEvent> target, IAliasStrategy alias, IRolloverStrategy? rollover = null)
+    IngestStrategy(string templateName, string templateWildcard, StepPlan bootstrap, IngestTarget<TEvent> target, IAliasStrategy alias, Func<string>? getMappingsJson = null, Func<string>? getMappingSettings = null, string? dataStreamType = null, IRolloverStrategy? rollover = null)
     IAliasStrategy AliasStrategy { get; }
-    IBootstrapStrategy Bootstrap { get; }
+    StepPlan Bootstrap { get; }
     string? DataStreamType { get; }
     Func<string>? GetMappingSettings { get; }
     Func<string>? GetMappingsJson { get; }
-    IIndexProvisioningStrategy Provisioning { get; }
     IRolloverStrategy? Rollover { get; }
     IngestTarget<TEvent> Target { get; }
     string TemplateName { get; }
@@ -1014,10 +1008,6 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     bool Rollover(RolloverContext context)
     Task<bool> RolloverAsync(RolloverContext context, CancellationToken ctx = default)
 
-  enum ProvisioningDecision
-    CreateNew = 0
-    ReuseExisting = 1
-
   class RolloverContext
     RolloverContext()
     string? MaxAge { get; init; }
@@ -1049,55 +1039,3 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     static Task<TemplateMetadata> FetchMetaAsync(ITransport transport, string templateName, CancellationToken ctx = default)
     static TemplateMetadata ReadMeta(string responseBody)
     static bool ShouldSkipBootstrap(TemplateMetadata remote, string localHash, string? localMappingVersion)
-
-namespace Elastic.Ingest.Elasticsearch.Strategies.BootstrapSteps
-  class ComponentTemplateStep : IBootstrapStep
-    ComponentTemplateStep()
-    ComponentTemplateStep(string ilmPolicy)
-    string Name { get; }
-    bool Execute(BootstrapContext context)
-    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
-
-  class DataStreamLifecycleStep : IBootstrapStep
-    DataStreamLifecycleStep(string dataRetention)
-    string Name { get; }
-    bool Execute(BootstrapContext context)
-    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
-
-  class DataStreamTemplateStep : IndexTemplateStep
-    DataStreamTemplateStep()
-    override string Name { get; }
-    protected override string BuildIndexTemplateBody(BootstrapContext context)
-    protected static List<string> GetInferredComponentTemplates(BootstrapContext context)
-
-  class IlmPolicyStep : IBootstrapStep
-    IlmPolicyStep(string policyName, string? hotMaxAge, string? deleteMinAge)
-    IlmPolicyStep(string policyName, string policyJson)
-    string Name { get; }
-    bool Execute(BootstrapContext context)
-    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
-
-  class IndexMappingPatchStep : IBootstrapStep
-    IndexMappingPatchStep()
-    string Name { get; }
-    bool Execute(BootstrapContext context)
-    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
-
-  class IndexTemplateStep : IBootstrapStep
-    IndexTemplateStep()
-    virtual string Name { get; }
-    protected virtual string BuildIndexTemplateBody(BootstrapContext context)
-    bool Execute(BootstrapContext context)
-    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
-
-  class InferenceEndpointStep : IBootstrapStep
-    InferenceEndpointStep(string inferenceId, int numThreads = 1, bool usePreexisting = false, TimeSpan? createTimeout = default)
-    string Name { get; }
-    bool Execute(BootstrapContext context)
-    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
-
-  class NoopBootstrapStep : IBootstrapStep
-    NoopBootstrapStep()
-    string Name { get; }
-    bool Execute(BootstrapContext context)
-    Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)

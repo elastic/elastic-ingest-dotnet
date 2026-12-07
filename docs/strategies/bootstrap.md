@@ -2,83 +2,74 @@
 navigation_title: Bootstrap
 ---
 
-# Bootstrap strategies
+# Bootstrap plans
 
-Bootstrap strategies control how Elasticsearch infrastructure (templates, policies, endpoints) is created before ingestion begins.
+A bootstrap plan controls how Elasticsearch infrastructure (templates, policies, endpoints) is created before ingestion begins.
 
 ## Why
 
-Your channel needs Elasticsearch infrastructure to exist before it can write data: component templates define your mappings and settings, index templates tie them together, and optional ILM policies or lifecycle configurations manage data retention. Bootstrap strategies create all of this automatically so you don't have to manage it manually.
+Your channel needs Elasticsearch infrastructure to exist before it can write data: component templates define your mappings and settings, index templates tie them together, and optional ILM policies or lifecycle configurations manage data retention. A bootstrap plan creates all of this automatically so you don't have to manage it manually.
 
-## BootstrapStrategies factory
+## BootstrapPlans factory
 
-The easiest way to create bootstrap strategies is through the `BootstrapStrategies` factory:
+The easiest way to create a bootstrap plan is through the `BootstrapPlans` factory:
 
 ```csharp
 // Data stream (component + data stream templates)
-BootstrapStrategies.DataStream()
+BootstrapPlans.DataStream()
 
-// Data stream with retention
-BootstrapStrategies.DataStream("30d")
+// Data stream with retention (a data stream lifecycle, serverless-compatible)
+BootstrapPlans.DataStream("30d")
 
 // Data stream with ILM
-BootstrapStrategies.DataStreamWithIlm("my-policy", hotMaxAge: "7d", deleteMinAge: "90d")
+BootstrapPlans.DataStreamWithIlm("my-policy", hotMaxAge: "7d", deleteMinAge: "90d")
 
 // Index (component + index templates)
-BootstrapStrategies.Index()
+BootstrapPlans.Index()
 
 // Index with ILM
-BootstrapStrategies.IndexWithIlm("my-policy", hotMaxAge: "30d", deleteMinAge: "180d")
+BootstrapPlans.IndexWithIlm("my-policy", hotMaxAge: "30d", deleteMinAge: "180d")
 
-// No-op (wired streams)
-BootstrapStrategies.None()
+// No steps (wired streams)
+BootstrapPlans.None()
 ```
 
 Pass the result to an `IngestStrategies` factory method:
 
 ```csharp
 var strategy = IngestStrategies.DataStream<LogEntry>(context,
-    BootstrapStrategies.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
+    BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, context);
 ```
 
-## IBootstrapStrategy
+## StepPlan
 
-The `IBootstrapStrategy` interface orchestrates an ordered list of `IBootstrapStep` instances:
-
-```csharp
-public interface IBootstrapStrategy
-{
-    IReadOnlyList<IBootstrapStep> Steps { get; }
-    Task<bool> BootstrapAsync(BootstrapContext context, CancellationToken ctx = default);
-    bool Bootstrap(BootstrapContext context);
-}
-```
-
-## DefaultBootstrapStrategy
-
-The built-in implementation runs steps sequentially, stopping on the first failure:
+A bootstrap plan is a `StepPlan`: an ordered list of `IIngestStep` instances (namespace `Elastic.Ingest.Elasticsearch.Steps`). `StepPlan.Create` checks the plan when it is built: a step that needs a context key (for example the channel hash) must come after a step that provides it.
 
 ```csharp
-var strategy = new DefaultBootstrapStrategy(
+var plan = StepPlan.Create(BootstrapKeys.Available,
+[
     new ComponentTemplateStep(),
     new DataStreamTemplateStep()
-);
+]);
 ```
+
+`StepPlanRunner` runs the steps in order and stops at the first failure. The channel runs the plan for you when it bootstraps; bootstrap is async only (`BootstrapElasticsearchAsync`).
 
 ## Bootstrap steps
 
-Each step implements `IBootstrapStep` and performs a single bootstrap action:
+Each step performs a single bootstrap action:
 
 | Step | Purpose |
 |------|---------|
-| `ComponentTemplateStep` | Creates settings and mappings component templates |
+| `ComponentTemplateStep` | Creates settings and mappings component templates, and provides the channel hash |
 | `IndexTemplateStep` | Creates an index template (without data stream) |
-| `DataStreamTemplateStep` | Creates an index template with `"data_stream": {}` |
+| `DataStreamTemplateStep` | Creates an index template with `"data_stream": {}`; takes the data retention in its constructor |
+| `IndexMappingPatchStep` | Adds missing fields to the mapping of an existing index |
 | `InferenceEndpointStep` | Creates ELSER inference endpoints |
 | `IlmPolicyStep` | Creates an ILM policy (skipped on serverless) |
-| `DataStreamLifecycleStep` | Configures data stream lifecycle retention |
-| `NoopBootstrapStep` | No-op step for wired streams |
+
+A wired stream needs no steps: `BootstrapPlans.None()` is an empty plan.
 
 ## Bootstrap methods
 
@@ -87,38 +78,62 @@ The `BootstrapMethod` enum controls error handling:
 | Method | Behavior |
 |--------|----------|
 | `None` | Skip bootstrap entirely |
-| `Silent` | Return `false` on failure, don't throw |
-| `Failure` | Throw an exception on failure |
+| `Silent` | Never throw: the bootstrap returns `false` on failure |
+| `Failure` | Throw the failure once |
 
 ## Step ordering
 
-Steps run in the order they're provided. Common orderings:
+Steps run in the order they're provided; what a step needs is declared as `Requires`. Common orderings:
 
 **Data stream with ILM:**
 ```csharp
-new DefaultBootstrapStrategy(
-    new IlmPolicyStep("my-policy", hotMaxAge: "30d", deleteMinAge: "90d"),
-    new ComponentTemplateStep(),
+StepPlan.Create(BootstrapKeys.Available,
+[
+    new IlmPolicyStep("my-policy", "30d", "90d"),
+    new ComponentTemplateStep("my-policy"),
     new DataStreamTemplateStep()
-);
+]);
 ```
 
 **Data stream with lifecycle (serverless-compatible):**
 ```csharp
-new DefaultBootstrapStrategy(
+StepPlan.Create(BootstrapKeys.Available,
+[
     new ComponentTemplateStep(),
-    new DataStreamLifecycleStep("30d"),
-    new DataStreamTemplateStep()
-);
+    new DataStreamTemplateStep("30d")
+]);
 ```
 
 **Semantic index:**
 ```csharp
-new DefaultBootstrapStrategy(
+StepPlan.Create(BootstrapKeys.Available,
+[
     new InferenceEndpointStep("my-elser"),
     new ComponentTemplateStep(),
     new IndexTemplateStep()
-);
+]);
+```
+
+## Custom steps
+
+Derive from `BootstrapStep` and declare what the step reads and sets. The keys of `BootstrapKeys` are `Inputs` (what the channel tells the step about itself), `IsServerless`, `ChannelHash` and `MappingConflicts`.
+
+```csharp
+public class CustomPipelineStep : BootstrapStep
+{
+    public override string Name => "CustomPipeline";
+
+    public override async Task<StepOutcome> RunAsync(IngestContext context, CancellationToken ctx = default)
+    {
+        var inputs = context.Get(BootstrapKeys.Inputs);
+        var response = await context.Transport.RequestAsync<StringResponse>(
+            HttpMethod.PUT, "_ingest/pipeline/my-pipeline", PostData.String("{}"), cancellationToken: ctx);
+
+        return response.ApiCallDetails.HasSuccessfulStatusCode
+            ? StepOutcome.Succeeded()
+            : Fail($"Failure to create the pipeline for {inputs.TemplateWildcard}: {response}");
+    }
+}
 ```
 
 ## Hash-based short-circuit
@@ -185,38 +200,3 @@ var appVersion = typeof(MyMappingContext).Assembly.GetName().Version?.ToString()
 var context = MyMappingContext.Product.Context with { MappingVersion = appVersion };
 var options = new IngestChannelOptions<Product>(transport, context);
 ```
-
-Or set it on `BootstrapContext` when using custom bootstrap strategies:
-
-```csharp
-var bootstrapContext = new BootstrapContext
-{
-    Transport = transport,
-    BootstrapMethod = BootstrapMethod.Failure,
-    TemplateName = "my-template",
-    TemplateWildcard = "my-index-*",
-    MappingVersion = "1.2.0"
-};
-```
-
-### Decision logic
-
-When `MappingVersion` is set, bootstrap checks two conditions. **Both** must pass for bootstrap to be skipped — if either indicates a change is needed, bootstrap proceeds:
-
-| Remote version vs local | Hash | Result |
-|------------------------|------|--------|
-| Remote **newer** than local | _any_ | **Skip** — don't downgrade |
-| Equal or local newer | **Matches** | **Skip** — nothing changed |
-| Equal or local newer | **Differs** | **Proceed** — templates changed, upgrade |
-| Remote has no version | **Matches** | **Skip** — hash says nothing changed |
-| Remote has no version | **Differs** | **Proceed** — hash says templates changed |
-
-In other words:
-
-1. **Version guard**: If the remote `mapping_version` is **strictly greater** than the local one (compared as `System.Version`), **skip**. The cluster already has a newer deployment's templates — don't overwrite them.
-2. **Hash check**: If the content hashes match, **skip**. The templates are identical.
-3. Otherwise: **proceed** with bootstrap. The local version is equal or newer and the templates have actually changed.
-
-Bootstrap only proceeds when the hash differs **and** the remote version is not newer. This is the key protection: an older pod sees a different hash (because its mappings are older) but also sees that the remote version is higher, so it backs off.
-
-When `MappingVersion` is *not* set (null), only the hash check applies — the original behavior.

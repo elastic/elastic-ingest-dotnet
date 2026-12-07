@@ -34,10 +34,10 @@ The target-specific attribute on your mapping context (`[Index<T>]`, `[DataStrea
 
 ## How bootstrap works
 
-When you call `BootstrapElasticsearchAsync`, the channel executes its bootstrap strategy steps in order:
+When you call `BootstrapElasticsearchAsync`, the channel runs the steps of its bootstrap plan in order:
 
 1. **ComponentTemplateStep**: creates settings and mappings component templates, computes a content hash
 2. **IndexTemplateStep** or **DataStreamTemplateStep**: creates the index template referencing the component templates
-3. Optional steps: `IlmPolicyStep`, `DataStreamLifecycleStep`, `InferenceEndpointStep`
+3. Optional steps: `IlmPolicyStep`, `InferenceEndpointStep` (data retention is an argument of `DataStreamTemplateStep`)
 
 If the index template already exists with the same content hash, the PUT is skipped entirely. This makes bootstrap safe to call on every startup.

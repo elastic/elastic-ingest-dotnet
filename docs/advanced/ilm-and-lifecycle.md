@@ -10,23 +10,23 @@ Elastic.Ingest.Elasticsearch supports two approaches to data retention managemen
 
 ILM is the traditional approach for managing index lifecycle on self-managed and Elastic Cloud clusters. It defines phases (hot, warm, cold, frozen, delete) with actions and conditions.
 
-### Using BootstrapStrategies factory
+### Using BootstrapPlans factory
 
-The simplest way to add ILM is through the `BootstrapStrategies.DataStreamWithIlm` factory:
+The simplest way to add ILM is through the `BootstrapPlans.DataStreamWithIlm` factory:
 
 ```csharp
 var strategy = IngestStrategies.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context,
-    BootstrapStrategies.DataStreamWithIlm("my-policy", hotMaxAge: "30d", deleteMinAge: "90d"));
+    BootstrapPlans.DataStreamWithIlm("my-policy", hotMaxAge: "30d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
 ```
 
-For indices, use `BootstrapStrategies.IndexWithIlm`:
+For indices, use `BootstrapPlans.IndexWithIlm`:
 
 ```csharp
 var strategy = IngestStrategies.Index<Product>(
     CatalogContext.Product.Context,
-    BootstrapStrategies.IndexWithIlm("my-policy", hotMaxAge: "30d", deleteMinAge: "90d"));
+    BootstrapPlans.IndexWithIlm("my-policy", hotMaxAge: "30d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<Product>(transport, strategy, CatalogContext.Product.Context);
 ```
 
@@ -50,11 +50,12 @@ var policyJson = """
     }
 }
 """;
-var bootstrap = new DefaultBootstrapStrategy(
+var bootstrap = StepPlan.Create(BootstrapKeys.Available,
+[
     new IlmPolicyStep("my-policy", policyJson),
     new ComponentTemplateStep("my-policy"),
     new DataStreamTemplateStep()
-);
+]);
 var strategy = IngestStrategies.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context, bootstrap);
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
@@ -62,7 +63,7 @@ var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingCon
 
 ### ILM policy reference
 
-The `ComponentTemplateStep` automatically adds `"index.lifecycle.name"` to the settings component template when `BootstrapContext.IlmPolicy` is set (and not on serverless).
+The `ComponentTemplateStep` automatically adds `"index.lifecycle.name"` to the settings component template when it is created with an ILM policy name, as `new ComponentTemplateStep("my-policy")` (and not on serverless).
 
 ## Data Stream Lifecycle (DSL)
 
@@ -86,14 +87,14 @@ This produces a template with:
 }
 ```
 
-### Using BootstrapStrategies.DataStream explicitly
+### Using BootstrapPlans.DataStream explicitly
 
-For explicit bootstrap strategy composition:
+For explicit bootstrap plan composition:
 
 ```csharp
 var strategy = IngestStrategies.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context,
-    BootstrapStrategies.DataStream("30d"));
+    BootstrapPlans.DataStream("30d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
 ```
 

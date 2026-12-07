@@ -69,7 +69,7 @@ await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 
 The `IngestStrategies.DataStream` factory creates a strategy that:
 - Uses the data stream `IngestTarget`: `create` operations (append-only)
-- Bootstraps with `ComponentTemplateStep` + `DataStreamLifecycleStep` + `DataStreamTemplateStep`
+- Bootstraps with `ComponentTemplateStep` + `DataStreamTemplateStep("30d")`
 - Sets 30-day data stream lifecycle retention
 
 ## Writing data
@@ -131,12 +131,12 @@ var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingCon
 
 ### ILM (self-managed only)
 
-For multi-phase lifecycle policies (hot/warm/cold/delete), use the `BootstrapStrategies.DataStreamWithIlm` factory:
+For multi-phase lifecycle policies (hot/warm/cold/delete), use the `BootstrapPlans.DataStreamWithIlm` factory:
 
 ```csharp
 var strategy = IngestStrategies.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context,
-    BootstrapStrategies.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
+    BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
 ```
 

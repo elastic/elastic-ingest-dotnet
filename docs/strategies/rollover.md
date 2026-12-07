@@ -29,9 +29,8 @@ Calls `POST {target}/_rollover` with optional conditions. To use it, compose a f
 ```csharp
 var strategy = new IngestStrategy<LogEntry>(
     LoggingContext.LogEntry.Context,
-    BootstrapStrategies.DataStream(),
+    BootstrapPlans.DataStream(),
     IngestTarget.ForDataStream<LogEntry>("logs-myapp-production", "_bulk"),
-    new AlwaysCreateProvisioning(),
     new NoAliasStrategy(),
     new ManualRolloverStrategy()
 );

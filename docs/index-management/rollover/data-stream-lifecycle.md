@@ -29,21 +29,20 @@ This produces an index template with:
 
 ## Explicit step
 
-For manual bootstrap strategy composition, use `BootstrapStrategies.DataStream` with a retention argument:
+For manual bootstrap plan composition, use `BootstrapPlans.DataStream` with a retention argument:
 
 ```csharp
 var strategy = IngestStrategies.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context,
-    BootstrapStrategies.DataStream("30d"));
+    BootstrapPlans.DataStream("30d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
 ```
 
-The `DataStreamLifecycleStep` must execute **before** `DataStreamTemplateStep`, because it sets the retention value that the template step embeds in the template.
+The retention is the constructor argument of `DataStreamTemplateStep`, so there is no separate lifecycle step and no ordering to get right.
 
 ## How it works
 
-- `DataStreamLifecycleStep` stores the retention period in `BootstrapContext.Properties`
-- `DataStreamTemplateStep` reads it and adds a `lifecycle` block to the template
+- `DataStreamTemplateStep` adds a `lifecycle` block with the retention period to the template
 - Elasticsearch automatically rolls over backing indices and deletes expired data
 - No ILM policy is needed
 

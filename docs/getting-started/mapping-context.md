@@ -40,8 +40,7 @@ Each Elasticsearch target type has its own attribute with properties that make s
 |---|---|---|---|
 | **Ingest** | index `IngestTarget` | data stream `IngestTarget` | wired stream `IngestTarget` |
 | **Bulk operation** | `index` (upsert) | `create` (append) | `create` (append) |
-| **Bootstrap** | Component + index templates | Component + data stream templates | No-op |
-| **Provisioning** | Hash-based reuse or always create | Always create | Always create |
+| **Bootstrap** | Component + index templates | Component + data stream templates | No steps |
 | **Alias** | Configured or none | None | None |
 
 ## Document attributes
@@ -52,7 +51,7 @@ Attributes on your document class further refine the resolved strategy:
 |-----------|-------------------|
 | `[Id]` | Bulk headers include `_id` field, enabling upserts instead of blind inserts |
 | `[Timestamp]` | Required for data streams. Used for date-based index naming when `DatePattern` is set |
-| `[ContentHash]` | Enables `HashBasedReuseProvisioning` -- the channel checks if the existing index has the same schema hash and reuses it instead of creating a new one |
+| `[ContentHash]` | Enables hash-based updates -- a document whose content hash is unchanged is not rewritten |
 | `[Keyword]` | Maps to `keyword` field type in the component template |
 | `[Text]` | Maps to `text` field type in the component template |
 | `[Dimension]` | Marks a TSDB dimension field (requires `DataStreamMode = DataStreamMode.Tsdb`) |
@@ -191,7 +190,7 @@ Use variants with `IncrementalSyncOrchestrator` to coordinate multiple indices o
 
 ## Overriding inferred strategies
 
-When the auto-resolved strategy isn't enough, use the `IngestStrategies` and `BootstrapStrategies` factory methods:
+When the auto-resolved strategy isn't enough, use the `IngestStrategies` and `BootstrapPlans` factory methods:
 
 ```csharp
 // Add 30-day retention to a data stream
@@ -200,7 +199,7 @@ var options = new IngestChannelOptions<LogEntry>(transport, strategy, context);
 
 // Add ILM to an index
 var strategy = IngestStrategies.Index<Product>(context,
-    BootstrapStrategies.IndexWithIlm("products-policy"));
+    BootstrapPlans.IndexWithIlm("products-policy"));
 var options = new IngestChannelOptions<Product>(transport, strategy, context);
 ```
 

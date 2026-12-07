@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Elastic.Channels.Diagnostics;
 using Elastic.Ingest.Elasticsearch.Bulk;
 using Elastic.Ingest.Elasticsearch.Serialization;
+using Elastic.Ingest.Elasticsearch.Steps;
 using Elastic.Ingest.Elasticsearch.Strategies;
 using Elastic.Ingest.Transport;
 
@@ -39,12 +40,6 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 	}
 
 	/// <inheritdoc />
-	protected override string TemplateName => _strategy.TemplateName;
-
-	/// <inheritdoc />
-	protected override string TemplateWildcard => _strategy.TemplateWildcard;
-
-	/// <inheritdoc />
 	protected override string RefreshTargets => _strategy.Target.RefreshTargets;
 
 	/// <inheritdoc />
@@ -60,27 +55,19 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 		if (bootstrapMethod == BootstrapMethod.None)
 			return true;
 
-		var context = CreateBootstrapContext(bootstrapMethod);
-		context.IsServerless = await DetectServerlessAsync(bootstrapMethod, ctx).ConfigureAwait(false);
-		var result = await _strategy.Bootstrap.BootstrapAsync(context, ctx).ConfigureAwait(false);
-		ChannelHash = context.ChannelHash;
-		MappingConflicts = context.MappingConflicts;
-		return result;
+		var context = new IngestContext(Options.Transport, bootstrapMethod);
+		context.Set(BootstrapKeys.Inputs, CreateBootstrapInputs());
+		context.Set(BootstrapKeys.IsServerless, await DetectServerlessAsync(bootstrapMethod, ctx).ConfigureAwait(false));
+		var result = await StepPlanRunner.RunAsync(_strategy.Bootstrap, context, ctx).ConfigureAwait(false);
+		if (context.TryGet(BootstrapKeys.ChannelHash, out var hash))
+			ChannelHash = hash;
+		MappingConflicts = context.TryGet(BootstrapKeys.MappingConflicts, out var conflicts) ? conflicts : Array.Empty<string>();
+		return result.Completed;
 	}
 
-	/// <inheritdoc />
-	public override bool BootstrapElasticsearch(BootstrapMethod bootstrapMethod)
-	{
-		if (bootstrapMethod == BootstrapMethod.None)
-			return true;
-
-		var context = CreateBootstrapContext(bootstrapMethod);
-		context.IsServerless = DetectServerless(bootstrapMethod);
-		var result = _strategy.Bootstrap.Bootstrap(context);
-		ChannelHash = context.ChannelHash;
-		MappingConflicts = context.MappingConflicts;
-		return result;
-	}
+	/// <summary> Get the stored metadata on the index template if available </summary>
+	public Task<TemplateMetadata> GetIndexTemplateMetaAsync(CancellationToken ctx = default) =>
+		TemplateMetadataHelper.FetchMetaAsync(Options.Transport, _strategy.TemplateName, ctx);
 
 	/// <summary>
 	/// Applies alias management after indexing is complete.
@@ -111,11 +98,6 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 		};
 		return _strategy.AliasStrategy.ApplyAliases(context);
 	}
-
-	/// <summary>
-	/// Gets the provisioning strategy for external use (e.g., by orchestrators).
-	/// </summary>
-	public IIndexProvisioningStrategy ProvisioningStrategy => _strategy.Provisioning;
 
 	/// <summary>
 	/// The concrete index name or pattern used for refresh and alias operations.
@@ -164,25 +146,6 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 		return _strategy.Rollover.Rollover(context);
 	}
 
-	/// <inheritdoc />
-	protected override (string, string) GetDefaultIndexTemplate(string name, string match, string mappingsName, string settingsName, string hash)
-	{
-		// Not used in strategy-based bootstrap flow, but required by abstract base
-		var mappingVersionFragment = Strategies.TemplateMetadataHelper.BuildMappingVersionFragment(Options.TypeContext?.MappingVersion);
-		var indexTemplateBody =
-			@$"{{
-                ""index_patterns"": [""{match}""],
-                ""composed_of"": [ ""{mappingsName}"", ""{settingsName}"" ],
-                ""priority"": 201,
-                ""_meta"": {{
-                    ""description"": ""Template installed by .NET ingest libraries (https://github.com/elastic/elastic-ingest-dotnet)"",
-                    ""assembly_version"": ""{LibraryVersion.Current}"",
-                    ""hash"": ""{hash}""{mappingVersionFragment}
-                }}
-            }}";
-		return (name, indexTemplateBody);
-	}
-
 	/// <summary>
 	/// Fields of the index this channel writes to that have another type than its mapping wants, as found by the last bootstrap. A mapping
 	/// update cannot change the type of a field, only a new index can: the channel carries on writing to the index it has, and the caller
@@ -207,25 +170,9 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 		}
 	}
 
-	private bool DetectServerless(BootstrapMethod bootstrapMethod)
-	{
-		if (_serverless.HasValue)
-			return _serverless.Value;
-		try
-		{
-			return (_serverless = ElasticsearchServerDetection.IsServerless(Options.Transport)).Value;
-		}
-		catch (Exception) when (bootstrapMethod == BootstrapMethod.Silent)
-		{
-			return false;
-		}
-	}
-
-	private BootstrapContext CreateBootstrapContext(BootstrapMethod bootstrapMethod) =>
+	private BootstrapInputs CreateBootstrapInputs() =>
 		new()
 		{
-			Transport = Options.Transport,
-			BootstrapMethod = bootstrapMethod,
 			TemplateName = _strategy.TemplateName,
 			TemplateWildcard = _strategy.TemplateWildcard,
 			// Only a single concrete index can be patched; a wildcard target would touch every historical index.

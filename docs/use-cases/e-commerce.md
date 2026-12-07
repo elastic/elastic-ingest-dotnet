@@ -86,7 +86,6 @@ await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 
 With this configuration, the channel auto-selects:
 - The index `IngestTarget`: uses `[Id]` for upserts (`index` operations instead of `create`)
-- `HashBasedReuseProvisioning`: reuses the existing index if the content hash matches (skips reindex when schema is unchanged)
 - `LatestAndSearchAliasStrategy`: swaps the `products` alias to the latest index after drain
 
 ## Sync loop
@@ -104,7 +103,7 @@ await channel.ApplyAliasesAsync(string.Empty, ctx);
 - Set `BufferOptions.InboundBufferMaxSize` higher for large catalogs (millions of products)
 - Use `WaitToWriteAsync` instead of `TryWrite` if you want backpressure when the buffer is full
 - Schedule syncs during off-peak hours for large full reindexes
-- The `[ContentHash]` attribute enables the provisioning strategy to detect unchanged schemas and reuse the existing index
+- The `[ContentHash]` attribute enables hash-based updates, so unchanged documents are not rewritten
 
 ## Next steps
 
@@ -112,6 +111,5 @@ For a complete sync workflow that handles alias swapping and old-index cleanup a
 
 ## Related
 
-- [Provisioning strategies](../strategies/provisioning.md): how hash-based reuse works
 - [Alias strategies](../strategies/alias.md): how alias swapping works
 - [Incremental sync](../orchestration/incremental-sync.md): full orchestration workflow

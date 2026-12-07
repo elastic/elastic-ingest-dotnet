@@ -8,26 +8,26 @@ Index Lifecycle Management (ILM) automates rollover and data retention on self-m
 
 ## Configuration
 
-Use the `BootstrapStrategies.DataStreamWithIlm` factory to create a strategy with an ILM policy:
+Use the `BootstrapPlans.DataStreamWithIlm` factory to create a strategy with an ILM policy:
 
 ```csharp
 var strategy = IngestStrategies.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context,
-    BootstrapStrategies.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
+    BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
 using var channel = new IngestChannel<LogEntry>(options);
 
 await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 ```
 
-The `BootstrapStrategies.DataStreamWithIlm` factory creates an `IlmPolicyStep` ordered **before** the component template step, so the `ComponentTemplateStep` can automatically add `index.lifecycle.name` to the settings component template.
+The `BootstrapPlans.DataStreamWithIlm` factory creates an `IlmPolicyStep` ordered **before** the component template step, so the `ComponentTemplateStep` can automatically add `index.lifecycle.name` to the settings component template.
 
-For indices (not data streams), use `BootstrapStrategies.IndexWithIlm`:
+For indices (not data streams), use `BootstrapPlans.IndexWithIlm`:
 
 ```csharp
 var strategy = IngestStrategies.Index<Product>(
     CatalogContext.Product.Context,
-    BootstrapStrategies.IndexWithIlm("products-policy", hotMaxAge: "30d", deleteMinAge: "180d"));
+    BootstrapPlans.IndexWithIlm("products-policy", hotMaxAge: "30d", deleteMinAge: "180d"));
 var options = new IngestChannelOptions<Product>(transport, strategy, CatalogContext.Product.Context);
 ```
 
@@ -45,7 +45,7 @@ ILM supports multiple phases:
 
 ## Custom policy JSON
 
-For full control over phases and actions, use `IlmPolicyStep` with raw JSON and compose a `DefaultBootstrapStrategy` manually:
+For full control over phases and actions, use `IlmPolicyStep` with raw JSON and compose a `StepPlan` manually:
 
 ```csharp
 var policyJson = """
@@ -67,11 +67,12 @@ var policyJson = """
     }
 }
 """;
-var bootstrap = new DefaultBootstrapStrategy(
+var bootstrap = StepPlan.Create(BootstrapKeys.Available,
+[
     new IlmPolicyStep("logs-policy", policyJson),
     new ComponentTemplateStep("logs-policy"),
     new DataStreamTemplateStep()
-);
+]);
 var strategy = IngestStrategies.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context, bootstrap);
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
@@ -88,4 +89,4 @@ var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingCon
 
 - [ILM and lifecycle](../../advanced/ilm-and-lifecycle.md): detailed comparison of ILM vs DSL
 - [Data stream lifecycle](data-stream-lifecycle.md): serverless-compatible alternative
-- [Bootstrap strategy](../../strategies/bootstrap.md): how bootstrap steps are ordered
+- [Bootstrap plans](../../strategies/bootstrap.md): how bootstrap steps are ordered
