@@ -108,6 +108,36 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : Tr
 	protected override Task<BulkResponse> ExportAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx = default)
 	{
 		ctx = ctx == default ? TokenSource.Token : ctx;
+		return Options.BootstrapMode == BootstrapMode.Manual ? ExportBulkAsync(transport, page, ctx) : ExportAfterBootstrapAsync(transport, page, ctx);
+	}
+
+	private readonly BootstrapGate _bootstrapGate = new();
+
+	// Every export waits at the gate. The first one runs the bootstrap, and none of them reaches the cluster before it is done. An export
+	// that fails here fails like one that failed on the wire: its items go through the retry and rejection of the channel.
+	private async Task<BulkResponse> ExportAfterBootstrapAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx)
+	{
+		try
+		{
+			await _bootstrapGate.EnsureAsync(
+				async token =>
+				{
+					var ok = await BootstrapElasticsearchAsync(Options.BootstrapMethod, token).ConfigureAwait(false);
+					if (!ok && Options.BootstrapMethod != BootstrapMethod.Silent)
+						throw new InvalidOperationException("The bootstrap before the first export did not succeed.");
+				},
+				ctx
+			).ConfigureAwait(false);
+		}
+		catch (Exception) when (Options.BootstrapMethod == BootstrapMethod.Silent)
+		{
+			// a bootstrap that is allowed to fail did: go on and write
+		}
+		return await ExportBulkAsync(transport, page, ctx).ConfigureAwait(false);
+	}
+
+	private Task<BulkResponse> ExportBulkAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx)
+	{
 #if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
 		if (Options.BufferOptions.OutboundBufferMaxBytes is { } maxBytes)
 			return ExportWithSubBatchingAsync(transport, page, maxBytes, ctx);

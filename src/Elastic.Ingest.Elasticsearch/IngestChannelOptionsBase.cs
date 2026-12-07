@@ -25,6 +25,18 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 	{ }
 
 	/// <summary>
+	/// When the channel bootstraps its templates and index. Defaults to <see cref="BootstrapMode.Manual"/>: the caller does, before writing.
+	/// <see cref="BootstrapMode.BeforeFirstExport"/> makes the channel do it itself, once, without blocking a constructor or a write.
+	/// </summary>
+	public BootstrapMode BootstrapMode { get; set; } = BootstrapMode.Manual;
+
+	/// <summary>
+	/// How a failed bootstrap is handled when <see cref="BootstrapMode"/> is <see cref="BootstrapMode.BeforeFirstExport"/>. Defaults to
+	/// <see cref="Elasticsearch.BootstrapMethod.Failure"/>.
+	/// </summary>
+	public BootstrapMethod BootstrapMethod { get; set; } = BootstrapMethod.Failure;
+
+	/// <summary>
 	/// Export option, Optionally provide a custom write implementation for <typeparamref name="TEvent"/>
 	/// </summary>
 	public IElasticsearchEventWriter<TEvent>? EventWriter { get; set; }
