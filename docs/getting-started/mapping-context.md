@@ -38,7 +38,7 @@ Each Elasticsearch target type has its own attribute with properties that make s
 
 | | Index | DataStream | WiredStream |
 |---|---|---|---|
-| **Ingest** | `TypeContextIndexIngestStrategy` | `DataStreamIngestStrategy` | `WiredStreamIngestStrategy` |
+| **Ingest** | index `IngestTarget` | data stream `IngestTarget` | wired stream `IngestTarget` |
 | **Bulk operation** | `index` (upsert) | `create` (append) | `create` (append) |
 | **Bootstrap** | Component + index templates | Component + data stream templates | No-op |
 | **Provisioning** | Hash-based reuse or always create | Always create | Always create |

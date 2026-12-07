@@ -37,7 +37,7 @@ public static class IngestStrategies
 		new IngestStrategy<TEvent>(
 			tc,
 			bootstrap ?? BootstrapStrategies.DataStream(),
-			new DataStreamIngestStrategy<TEvent>(tc.ResolveDataStreamName(), DefaultBulkPathAndQuery),
+			IngestTarget.ForDataStream<TEvent>(tc.ResolveDataStreamName(), DefaultBulkPathAndQuery),
 			new AlwaysCreateProvisioning(),
 			new NoAliasStrategy()
 		);
@@ -76,11 +76,11 @@ public static class IngestStrategies
 			indexFormat = tc.ResolveIndexFormat(batchDate);
 		}
 
-		var documentIngestStrategy = new TypeContextIndexIngestStrategy<TEvent>(tc, indexFormat, DefaultBulkPathAndQuery);
+		var target = IngestTarget.ForIndex<TEvent>(tc, indexFormat, DefaultBulkPathAndQuery);
 		IIndexProvisioningStrategy provisionStrategy = tc.GetContentHash != null ? new HashBasedReuseProvisioning() : new AlwaysCreateProvisioning();
 		var resolveAliasStrategy = ResolveAliasStrategy(tc);
 
-		return new IngestStrategy<TEvent>(tc, bootstrap, documentIngestStrategy, provisionStrategy, resolveAliasStrategy);
+		return new IngestStrategy<TEvent>(tc, bootstrap, target, provisionStrategy, resolveAliasStrategy);
 	}
 
 	/// <summary>
@@ -91,7 +91,7 @@ public static class IngestStrategies
 		new IngestStrategy<TEvent>(
 			tc,
 			BootstrapStrategies.None(),
-			new WiredStreamIngestStrategy<TEvent>(DefaultBulkPathAndQuery, tc.WiredStreamIngestEndpoint),
+			IngestTarget.ForWiredStream<TEvent>(DefaultBulkPathAndQuery, tc.WiredStreamIngestEndpoint),
 			new AlwaysCreateProvisioning(),
 			new NoAliasStrategy()
 		);

@@ -52,7 +52,7 @@ await channel.WaitForDrainAsync(TimeSpan.FromSeconds(10), ctx);
 
 | Behavior | Strategy | Why |
 |----------|----------|-----|
-| Ingest | `WiredStreamIngestStrategy` | Sends to `{endpoint}/_bulk` with `create` ops |
+| Ingest | `IngestTarget` (wired stream) | Sends to `{endpoint}/_bulk` with `create` ops |
 | Bootstrap | `NoopBootstrapStep` | Elasticsearch manages all templates |
 | Provisioning | `AlwaysCreateProvisioning` | No local index management |
 | Alias | `NoAliasStrategy` | Elasticsearch manages routing |

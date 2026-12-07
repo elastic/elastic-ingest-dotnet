@@ -211,18 +211,10 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 		var (reusePrimary, reusePrimaryHash) = await TryResolveReusableIndexAsync(_primaryTypeContext, _primaryWriteAlias, ctx).ConfigureAwait(false);
 		var primaryOpts = new IngestChannelOptions<TEvent>(_transport, _primaryTypeContext, _batchTimestamp, indexNameOverride: reusePrimary)
 		{
-			PatchExistingIndexOnlyWithHash = reusePrimary != null ? reusePrimaryHash : null
-		};
-		ConfigurePrimary?.Invoke(primaryOpts);
-		_primaryChannel = new IngestChannel<TEvent>(primaryOpts);
-
-		if (
-			_primaryTypeContext.GetContentHash != null &&
-			_primaryChannel.Options.Strategy.DocumentIngest is TypeContextIndexIngestStrategy<TEvent> primaryStrategy
-		)
-		{
-			primaryStrategy.HashInfoFactory =
-				(_, fieldName, combinedHash) => new HashedBulkUpdate(
+			PatchExistingIndexOnlyWithHash = reusePrimary != null ? reusePrimaryHash : null,
+			// a document that did not change only gets the batch date of this run
+			HashUpdate = _primaryTypeContext.GetContentHash != null
+				? (fieldName, combinedHash) => new HashedBulkUpdate(
 					fieldName,
 					combinedHash,
 					$"ctx._source.{BatchIndexDateField} = params.{BatchIndexDateField}",
@@ -230,8 +222,11 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 					{
 						[BatchIndexDateField] = _batchTimestamp.ToString("o")
 					}
-				);
-		}
+				)
+				: null
+		};
+		ConfigurePrimary?.Invoke(primaryOpts);
+		_primaryChannel = new IngestChannel<TEvent>(primaryOpts);
 
 		var primaryMeta = await _primaryChannel.GetIndexTemplateMetaAsync(ctx).ConfigureAwait(false);
 		var primaryServerHash = primaryMeta.Hash ?? string.Empty;

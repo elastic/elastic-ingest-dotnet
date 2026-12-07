@@ -35,7 +35,7 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 		)
 	{
 		_strategy = options.Strategy;
-		_bulkUrl = _strategy.DocumentIngest.GetBulkUrl(base.BulkPathAndQuery);
+		_bulkUrl = _strategy.Target.BulkUrl;
 	}
 
 	/// <inheritdoc />
@@ -45,13 +45,14 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 	protected override string TemplateWildcard => _strategy.TemplateWildcard;
 
 	/// <inheritdoc />
-	protected override string RefreshTargets => _strategy.DocumentIngest.RefreshTargets;
+	protected override string RefreshTargets => _strategy.Target.RefreshTargets;
 
 	/// <inheritdoc />
 	protected override string BulkPathAndQuery => _bulkUrl;
 
 	/// <inheritdoc />
-	protected override BulkAction CreateBulkOperationHeader(TEvent document) => _strategy.DocumentIngest.CreateBulkOperationHeader(document, ChannelHash);
+	protected override BulkAction CreateBulkOperationHeader(TEvent document) =>
+		_strategy.Target.CreateBulkOperationHeader(document, ChannelHash, Options.HashUpdate);
 
 	/// <inheritdoc />
 	public override async Task<bool> BootstrapElasticsearchAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
@@ -121,7 +122,7 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 	/// For batch-date indices (<see cref="Mapping.ElasticsearchTypeContext.IndexPatternUseBatchDate"/>),
 	/// this is the fixed concrete index name (e.g., <c>my-index-2026.02.22.143055</c>).
 	/// </summary>
-	public string IndexName => _strategy.DocumentIngest.RefreshTargets;
+	public string IndexName => _strategy.Target.RefreshTargets;
 
 	/// <summary>
 	/// Triggers a manual rollover of the target index or data stream.
@@ -135,7 +136,7 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 		var context = new RolloverContext
 		{
 			Transport = Options.Transport,
-			Target = _strategy.DocumentIngest.RefreshTargets,
+			Target = _strategy.Target.RefreshTargets,
 			MaxAge = maxAge,
 			MaxSize = maxSize,
 			MaxDocs = maxDocs
@@ -155,7 +156,7 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 		var context = new RolloverContext
 		{
 			Transport = Options.Transport,
-			Target = _strategy.DocumentIngest.RefreshTargets,
+			Target = _strategy.Target.RefreshTargets,
 			MaxAge = maxAge,
 			MaxSize = maxSize,
 			MaxDocs = maxDocs
@@ -228,7 +229,7 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 			TemplateName = _strategy.TemplateName,
 			TemplateWildcard = _strategy.TemplateWildcard,
 			// Only a single concrete index can be patched; a wildcard target would touch every historical index.
-			IndexName = _strategy.DocumentIngest.RefreshTargets.IndexOf('*') < 0 ? _strategy.DocumentIngest.RefreshTargets : null,
+			IndexName = _strategy.Target.RefreshTargets.IndexOf('*') < 0 ? _strategy.Target.RefreshTargets : null,
 			GetMappingsJson = _strategy.GetMappingsJson,
 			GetMappingSettings = _strategy.GetMappingSettings,
 			DataStreamType = _strategy.DataStreamType,

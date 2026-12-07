@@ -20,14 +20,14 @@ public class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : cla
 	public IngestStrategy(
 		ElasticsearchTypeContext typeContext,
 		IBootstrapStrategy bootstrap,
-		IDocumentIngestStrategy<TEvent> documentIngest,
+		IngestTarget<TEvent> target,
 		IIndexProvisioningStrategy provisioning,
 		IAliasStrategy alias,
 		IRolloverStrategy? rollover = null
 	)
 	{
 		Bootstrap = bootstrap ?? throw new ArgumentNullException(nameof(bootstrap));
-		DocumentIngest = documentIngest ?? throw new ArgumentNullException(nameof(documentIngest));
+		Target = target ?? throw new ArgumentNullException(nameof(target));
 		Provisioning = provisioning ?? throw new ArgumentNullException(nameof(provisioning));
 		AliasStrategy = alias ?? throw new ArgumentNullException(nameof(alias));
 		Rollover = rollover;
@@ -46,7 +46,7 @@ public class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : cla
 		string templateName,
 		string templateWildcard,
 		IBootstrapStrategy bootstrap,
-		IDocumentIngestStrategy<TEvent> documentIngest,
+		IngestTarget<TEvent> target,
 		IIndexProvisioningStrategy provisioning,
 		IAliasStrategy alias,
 		Func<string>? getMappingsJson = null,
@@ -58,7 +58,7 @@ public class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : cla
 		TemplateName = templateName ?? throw new ArgumentNullException(nameof(templateName));
 		TemplateWildcard = templateWildcard ?? throw new ArgumentNullException(nameof(templateWildcard));
 		Bootstrap = bootstrap ?? throw new ArgumentNullException(nameof(bootstrap));
-		DocumentIngest = documentIngest ?? throw new ArgumentNullException(nameof(documentIngest));
+		Target = target ?? throw new ArgumentNullException(nameof(target));
 		Provisioning = provisioning ?? throw new ArgumentNullException(nameof(provisioning));
 		AliasStrategy = alias ?? throw new ArgumentNullException(nameof(alias));
 		GetMappingsJson = getMappingsJson;
@@ -71,7 +71,7 @@ public class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : cla
 	public IBootstrapStrategy Bootstrap { get; }
 
 	/// <inheritdoc />
-	public IDocumentIngestStrategy<TEvent> DocumentIngest { get; }
+	public IngestTarget<TEvent> Target { get; }
 
 	/// <inheritdoc />
 	public IIndexProvisioningStrategy Provisioning { get; }

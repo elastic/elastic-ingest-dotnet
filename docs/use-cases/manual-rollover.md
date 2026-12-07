@@ -53,10 +53,10 @@ var tc = AppEventContext.AppEvent.Context;
 var strategy = new IngestStrategy<AppEvent>(
     tc,
     BootstrapStrategies.DataStream(),
-    new DataStreamIngestStrategy<AppEvent>(
+    IngestTarget.ForDataStream<AppEvent>(
         tc.IndexStrategy?.DataStreamName
             ?? throw new InvalidOperationException("DataStreamName required"),
-        "/_bulk"),
+        "_bulk"),
     new AlwaysCreateProvisioning(),
     new NoAliasStrategy(),
     new ManualRolloverStrategy()

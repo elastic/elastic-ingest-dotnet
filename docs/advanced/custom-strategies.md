@@ -65,30 +65,9 @@ public class CustomPipelineStep : IBootstrapStep
 }
 ```
 
-## Implementing IDocumentIngestStrategy&lt;T&gt;
+## Where documents go
 
-Custom ingest strategies control the per-document bulk action (operation, index and id):
-
-```csharp
-public class IdIngestStrategy<T> : IDocumentIngestStrategy<T>
-{
-    private readonly Func<T, string> _idSelector;
-    private readonly string _indexName;
-
-    public IdIngestStrategy(string indexName, Func<T, string> idSelector)
-    {
-        _indexName = indexName;
-        _idSelector = idSelector;
-    }
-
-    public string RefreshTargets => _indexName;
-
-    public string GetBulkUrl(string defaultPath) => defaultPath;
-
-    public BulkAction CreateBulkOperationHeader(T document, string channelHash) =>
-        BulkAction.Index(id: _idSelector(document), index: _indexName);
-}
-```
+There is no interface to implement for the per-document bulk action. An `IngestTarget<T>` is data, created by `IngestTarget.ForIndex`, `ForDataStream` and `ForWiredStream`. The id, the content hash and the timestamp of a document come from `[Id]`, `[ContentHash]` and `[Timestamp]` on the document type, through the `ElasticsearchTypeContext`. See [ingest targets](../strategies/ingest.md).
 
 ## Key patterns
 
