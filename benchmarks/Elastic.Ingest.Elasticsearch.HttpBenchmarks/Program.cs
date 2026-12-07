@@ -22,6 +22,7 @@ using Performance.Common;
 //   --batch LIST        OutboundBufferMaxSize values, e.g. 1000,5000
 //   --compression LIST  off,on
 //   --readonly LIST     false,true (UseReadOnlyMemory)
+//   --body              instead of the channel: the same batches as PostData.ReadOnlyMemory and as PostData.PipeWriter (uses --concurrency, --batch, --compression; --arm memory|pipe runs one, to measure its memory in a process of its own)
 //
 // The server runs in a child process, so the CPU the client uses is its own.
 
@@ -64,6 +65,12 @@ try
 	var data = StockData.CreateSampleData(events);
 	Console.WriteLine($"{events:N0} documents, scenario {scenario}, {Environment.ProcessorCount} cores, server on port {serverPort}");
 	Console.WriteLine();
+	if (args.Contains("--body"))
+	{
+		await BodyBenchmark.RunAsync(data, serverPort, http, batches, concurrencies, compressions, Arg("--arm", "both"));
+		return;
+	}
+
 	Console.WriteLine("| producers | concurrency | batch | gzip | readonly | events/s | MB/s | cpu % | cpu ms/1k | B/event | gen0 | gen2 | blocked % | drain ms | slot util % | server cpu ms/1k | server ops | accepted - written | reported | lost |");
 	Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
 
