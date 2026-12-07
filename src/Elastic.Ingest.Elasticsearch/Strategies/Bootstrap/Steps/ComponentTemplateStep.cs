@@ -40,10 +40,18 @@ public class ComponentTemplateStep : IBootstrapStep
 	public async Task<bool> ExecuteAsync(BootstrapContext context, CancellationToken ctx = default)
 	{
 		var (settingsName, settingsBody) = GetSettingsComponentTemplate(context);
+		var (mappingsName, mappingsBody) = GetMappingsComponentTemplate(context);
+
+		// a newer deployment's templates are left alone, before any of them is written
+		var remote = await TemplateMetadataHelper.FetchMetaAsync(context.Transport, context.TemplateName, ctx).ConfigureAwait(false);
+		if (TemplateMetadataHelper.RemoteIsNewer(remote, context.MappingVersion))
+		{
+			context.ChannelHash = HashedBulkUpdate.CreateHash(settingsName, settingsBody, mappingsName, mappingsBody);
+			return true;
+		}
+
 		if (!await PutComponentTemplateAsync(context, settingsName, settingsBody, ctx).ConfigureAwait(false))
 			return false;
-
-		var (mappingsName, mappingsBody) = GetMappingsComponentTemplate(context);
 		if (!await PutComponentTemplateAsync(context, mappingsName, mappingsBody, ctx).ConfigureAwait(false))
 			return false;
 
@@ -56,10 +64,17 @@ public class ComponentTemplateStep : IBootstrapStep
 	public bool Execute(BootstrapContext context)
 	{
 		var (settingsName, settingsBody) = GetSettingsComponentTemplate(context);
+		var (mappingsName, mappingsBody) = GetMappingsComponentTemplate(context);
+
+		var remote = TemplateMetadataHelper.FetchMeta(context.Transport, context.TemplateName);
+		if (TemplateMetadataHelper.RemoteIsNewer(remote, context.MappingVersion))
+		{
+			context.ChannelHash = HashedBulkUpdate.CreateHash(settingsName, settingsBody, mappingsName, mappingsBody);
+			return true;
+		}
+
 		if (!PutComponentTemplate(context, settingsName, settingsBody))
 			return false;
-
-		var (mappingsName, mappingsBody) = GetMappingsComponentTemplate(context);
 		if (!PutComponentTemplate(context, mappingsName, mappingsBody))
 			return false;
 

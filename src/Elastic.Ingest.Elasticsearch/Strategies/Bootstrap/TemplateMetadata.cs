@@ -96,6 +96,16 @@ public static class TemplateMetadataHelper
 	}
 
 	/// <summary>
+	/// Version guard: both sides have a parseable <c>mapping_version</c> and the remote one is strictly greater, so the cluster already has
+	/// the templates of a newer deployment and an older one must not write any of them, the component templates included.
+	/// </summary>
+	internal static bool RemoteIsNewer(TemplateMetadata remote, string? localMappingVersion) =>
+		localMappingVersion != null && remote.MappingVersion != null && Version.TryParse(remote.MappingVersion, out var remoteVersion) && Version.TryParse(
+			localMappingVersion,
+			out var localVersion
+		) && remoteVersion > localVersion;
+
+	/// <summary>
 	/// Determines whether bootstrap should be skipped based on remote metadata and local state.
 	/// <para>
 	/// Bootstrap is skipped (returns <see langword="true"/>) when <b>either</b> condition is met:
@@ -117,16 +127,8 @@ public static class TemplateMetadataHelper
 	/// </summary>
 	public static bool ShouldSkipBootstrap(TemplateMetadata remote, string localHash, string? localMappingVersion)
 	{
-		// Version guard: if both sides have a parseable mapping_version and remote is newer, skip
-		if (
-			localMappingVersion != null && remote.MappingVersion != null && Version.TryParse(remote.MappingVersion, out var remoteVersion) && Version.TryParse(
-				localMappingVersion,
-				out var localVersion
-			) && remoteVersion > localVersion
-		)
-		{
+		if (RemoteIsNewer(remote, localMappingVersion))
 			return true;
-		}
 
 		// Hash check: if hashes match, nothing changed
 		if (!string.IsNullOrWhiteSpace(remote.Hash) && remote.Hash == localHash)

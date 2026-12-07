@@ -112,21 +112,20 @@ public class KnownBugScenarioTests
 	// ---- A5: an older deployment must not overwrite a newer one's templates ---------------------------------------------------
 
 	[Test]
-	public async Task AnOlderDeploymentLeavesTheComponentTemplatesOfANewerOneAlone() =>
-		await KnownBug.Expect("A5", "the mapping_version guard is checked after the component templates were put", async () =>
-		{
-			var c = new ModelCluster();
-			var newer = ModelScenario.Context("docs", "docs-search", extraFields: ["from_v2"], mappingVersion: "2.0.0");
-			var older = ModelScenario.Context("docs", "docs-search", extraFields: ["from_v1"], mappingVersion: "1.0.0");
-			using (var pod2 = new IngestChannel<ModelDocument>(new IngestChannelOptions<ModelDocument>(c.Transport, newer, DateTimeOffset.UtcNow)))
-				(await pod2.BootstrapElasticsearchAsync(BootstrapMethod.Failure)).Should().BeTrue();
+	public async Task AnOlderDeploymentLeavesTheComponentTemplatesOfANewerOneAlone()
+	{
+		var c = new ModelCluster();
+		var newer = ModelScenario.Context("docs", "docs-search", extraFields: ["from_v2"], mappingVersion: "2.0.0");
+		var older = ModelScenario.Context("docs", "docs-search", extraFields: ["from_v1"], mappingVersion: "1.0.0");
+		using (var pod2 = new IngestChannel<ModelDocument>(new IngestChannelOptions<ModelDocument>(c.Transport, newer, DateTimeOffset.UtcNow)))
+			(await pod2.BootstrapElasticsearchAsync(BootstrapMethod.Failure)).Should().BeTrue();
 
-			using (var pod1 = new IngestChannel<ModelDocument>(new IngestChannelOptions<ModelDocument>(c.Transport, older, DateTimeOffset.UtcNow)))
-				await pod1.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
+		using (var pod1 = new IngestChannel<ModelDocument>(new IngestChannelOptions<ModelDocument>(c.Transport, older, DateTimeOffset.UtcNow)))
+			await pod1.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 
-			c.TemplateMappingVersion("docs-template").Should().Be("2.0.0", "the index template is guarded");
-			c.ComponentTemplateBody("docs-template-mappings").Should().Contain("from_v2").And.NotContain("from_v1", "the component templates are guarded too");
-		});
+		c.TemplateMappingVersion("docs-template").Should().Be("2.0.0", "the index template is guarded");
+		c.ComponentTemplateBody("docs-template-mappings").Should().Contain("from_v2").And.NotContain("from_v1", "the component templates are guarded too");
+	}
 
 	// ---- A6: decide on reuse before anything is written to an index that may be abandoned ------------------------------------
 
