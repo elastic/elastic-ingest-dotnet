@@ -36,42 +36,39 @@ public class KnownBugScenarioTests
 	// ---- A1: a task that completes with failures is a failed task --------------------------------------------------------------
 
 	[Test]
-	public async Task AReindexThatCompletesWithFailuresDoesNotCompleteTheSync() =>
-		await KnownBug.Expect("A1", "the failures of a _reindex task are only forwarded to the progress callback", async () =>
-		{
-			var c = new ModelCluster();
-			var d = new SyncDriver(c, SyncKind.Incremental);
-			await d.RunAsync(Docs("a", "b"));
-			c.TaskFails = r => r.Path.Contains("_reindex", StringComparison.Ordinal);
+	public async Task AReindexThatCompletesWithFailuresDoesNotCompleteTheSync()
+	{
+		var c = new ModelCluster();
+		var d = new SyncDriver(c, SyncKind.Incremental);
+		await d.RunAsync(Docs("a", "b"));
+		c.TaskFails = r => r.Path.Contains("_reindex", StringComparison.Ordinal);
 
-			await NotCompleted(() => d.RunAsync(Docs("b", "c")));
-		});
-
-	[Test]
-	public async Task ADeleteByQueryThatCompletesWithFailuresDoesNotCompleteTheSync() =>
-		await KnownBug.Expect("A1", "the failures of a _delete_by_query task are only forwarded to the progress callback", async () =>
-		{
-			var c = new ModelCluster { TaskFails = r => r.Path.Contains("_delete_by_query", StringComparison.Ordinal) };
-			var d = new SyncDriver(c, SyncKind.Incremental);
-
-			await NotCompleted(() => d.RunAsync(Docs("a", "b")));
-		});
+		await NotCompleted(() => d.RunAsync(Docs("b", "c")));
+	}
 
 	[Test]
-	public async Task TheProgressOfADeleteByQueryThatFailedSaysSo() =>
-		await KnownBug.Expect("A1", "DeleteByQuery reads response.failures, which is an array, as a string", async () =>
+	public async Task ADeleteByQueryThatCompletesWithFailuresDoesNotCompleteTheSync()
+	{
+		var c = new ModelCluster { TaskFails = r => r.Path.Contains("_delete_by_query", StringComparison.Ordinal) };
+		var d = new SyncDriver(c, SyncKind.Incremental);
+
+		await NotCompleted(() => d.RunAsync(Docs("a", "b")));
+	}
+
+	[Test]
+	public async Task TheProgressOfADeleteByQueryThatFailedSaysSo()
+	{
+		var c = new ModelCluster { TaskFails = r => r.Path.Contains("_delete_by_query", StringComparison.Ordinal) };
+		await c.Transport.RequestAsync<StringResponse>(HttpMethod.PUT, "docs-1", PostData.String("{}"));
+		await c.Transport.RequestAsync<StringResponse>(HttpMethod.POST, "docs-1/_bulk", PostData.String("{\"index\":{\"_id\":\"1\"}}\n{\"batch_index_date\":\"2026-01-01T00:00:00+00:00\"}\n"));
+
+		var progress = await new DeleteByQuery(c.Transport, new DeleteByQueryOptions
 		{
-			var c = new ModelCluster { TaskFails = r => r.Path.Contains("_delete_by_query", StringComparison.Ordinal) };
-			await c.Transport.RequestAsync<StringResponse>(HttpMethod.PUT, "docs-1", PostData.String("{}"));
-			await c.Transport.RequestAsync<StringResponse>(HttpMethod.POST, "docs-1/_bulk", PostData.String("{\"index\":{\"_id\":\"1\"}}\n{\"batch_index_date\":\"2026-01-01T00:00:00+00:00\"}\n"));
+			Index = "docs-1", QueryBody = """{"range":{"batch_index_date":{"lt":"2026-02-01T00:00:00+00:00"}}}"""
+		}).RunAsync();
 
-			var progress = await new DeleteByQuery(c.Transport, new DeleteByQueryOptions
-			{
-				Index = "docs-1", QueryBody = """{"range":{"batch_index_date":{"lt":"2026-02-01T00:00:00+00:00"}}}"""
-			}).RunAsync();
-
-			progress.Error.Should().NotBeNullOrEmpty();
-		});
+		progress.Error.Should().NotBeNullOrEmpty();
+	}
 
 	// ---- A2: the answers of the alias and refresh calls are read ---------------------------------------------------------------
 

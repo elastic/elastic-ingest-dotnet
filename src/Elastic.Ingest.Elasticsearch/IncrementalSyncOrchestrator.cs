@@ -655,7 +655,10 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 			}
 		);
 		await foreach (var progress in reindex.MonitorAsync(ctx).ConfigureAwait(false))
+		{
 			OnReindexProgress?.Invoke(label, progress);
+			TaskFailure.ThrowIfFailed(label, progress.IsCompleted, progress.Error);
+		}
 	}
 
 	private async Task ReindexWithDeleteScriptAsync(string label, string source, string dest, string query, CancellationToken ctx)
@@ -678,7 +681,10 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 			}
 		);
 		await foreach (var progress in reindex.MonitorAsync(ctx).ConfigureAwait(false))
+		{
 			OnReindexProgress?.Invoke(label, progress);
+			TaskFailure.ThrowIfFailed(label, progress.IsCompleted, progress.Error);
+		}
 	}
 
 	private async Task DeleteOldDocumentsAsync(string label, string alias, CancellationToken ctx)
@@ -693,7 +699,10 @@ public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> whe
 			}
 		);
 		await foreach (var progress in dbq.MonitorAsync(ctx).ConfigureAwait(false))
+		{
 			OnDeleteByQueryProgress?.Invoke(label, progress);
+			TaskFailure.ThrowIfFailed(label, progress.IsCompleted, progress.Error);
+		}
 	}
 
 	private string BuildRangeQuery(string field, string op, DateTimeOffset? timestamp = null) =>

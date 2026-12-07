@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Transport;
@@ -88,11 +89,11 @@ public sealed class DeleteByQuery
 		var completed = response.Get<bool>("completed");
 		var error = response.Get<string>("error.reason");
 
-		if (completed)
+		// the failures of a finished task are an array of { index, id, status, cause: { type, reason } }
+		if (completed && response.Body?["response"]?["failures"] is JsonArray { Count: > 0 } failures)
 		{
-			var respError = response.Get<string>("response.failures");
-			if (!string.IsNullOrEmpty(respError))
-				error ??= respError;
+			var cause = failures[0]?["cause"];
+			error ??= $"{failures.Count} document(s) failed: {cause?["reason"]?.GetValue<string>() ?? cause?["type"]?.GetValue<string>() ?? "unknown"}";
 		}
 
 		return new DeleteByQueryProgress

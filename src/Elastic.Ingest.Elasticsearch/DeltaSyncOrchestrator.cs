@@ -383,6 +383,7 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 					Completed = p.IsCompleted,
 				};
 				OnReindexProgress?.Invoke(label, p);
+				TaskFailure.ThrowIfFailed(label, p.IsCompleted, p.Error);
 				yield return progress;
 			}
 
@@ -653,7 +654,10 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 			}
 		);
 		await foreach (var progress in reindex.MonitorAsync(ctx).ConfigureAwait(false))
+		{
 			OnReindexProgress?.Invoke(label, progress);
+			TaskFailure.ThrowIfFailed(label, progress.IsCompleted, progress.Error);
+		}
 	}
 
 	private string BuildRangeQuery(string field, string op, DateTimeOffset? timestamp = null) =>
