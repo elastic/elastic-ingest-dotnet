@@ -58,8 +58,10 @@ public interface IBufferedChannel<in TEvent> : IDisposable
 /// <typeparam name="TResponse">The type of responses we are expecting to get back from <see cref="ExportAsync"/></typeparam>
 public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : ChannelWriter<TEvent>, IBufferedChannel<TEvent> where TChannelOptions : ChannelOptionsBase<TEvent, TResponse> where TResponse : class, new() where TEvent : class
 {
-	private readonly Task _inTask;
-	private readonly Task _outTask;
+	private Task? _inTask;
+	private Task? _outTask;
+	// serializes the start of the loops with Dispose, so a channel is never started while it is being disposed
+	private readonly object _startLock = new();
 	private readonly CountdownEvent? _signal;
 	private readonly ExportConcurrencyLimiter.Registration? _exportSlots;
 	private readonly AdaptiveController? _adaptive;
@@ -98,9 +100,10 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	private long _pendingItems;
 	private bool IsIdle => Interlocked.Read(ref _pendingItems) == 0;
 
-	// Where the channel is in its life. Running until TryComplete (or WaitForDrainAsync, which completes) closes the inbound channel,
+	// Where the channel is in its life. NotStarted until the first write (or a completion): a channel that is only pulled from, or never used,
+	// starts no threads. Running until TryComplete (or WaitForDrainAsync, which completes) closes the inbound channel,
 	// Completing until the last accepted item reached an end, then Drained. Dispose ends it from any state.
-	private int _phase = (int)ChannelPhase.Running;
+	private int _phase = (int)ChannelPhase.NotStarted;
 	private readonly TaskCompletionSource<bool> _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
 	private bool TryTransition(ChannelPhase from, ChannelPhase to) => Interlocked.CompareExchange(ref _phase, (int)to, (int)from) == (int)from;
@@ -160,6 +163,9 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	private readonly ExportGate _gate;
 	// the exports the push loop started and did not see end, awaited when the outbound channel completes
 	private List<Task> _taskList;
+
+	/// <summary>Whether the first write started the loops: false for a channel that was only pulled from, completed or disposed before that.</summary>
+	internal bool LoopsStarted => Volatile.Read(ref _outTask) is not null;
 
 	/// <summary> </summary>
 	public bool OutboundStarted => _waitForOutboundRead.IsSet;
@@ -267,20 +273,31 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		);
 
 		InboundBuffer = new InboundBuffer<TEvent>(BatchExportSize, BufferOptions.OutboundBufferMaxLifetime, TimeProvider);
+	}
 
-		_outTask = Task.Factory.StartNew(
-			async () => await ConsumeOutboundEventsAsync().ConfigureAwait(false),
-			CancellationToken.None,
-			TaskCreationOptions.LongRunning | TaskCreationOptions.PreferFairness,
-			TaskScheduler.Default
-		);
+	/// <summary>The first write starts the two loops; a channel that was completed or disposed before that never does.</summary>
+	private void EnsureStarted()
+	{
+		if (Volatile.Read(ref _phase) != (int)ChannelPhase.NotStarted)
+			return;
+		lock (_startLock)
+		{
+			if (!TryTransition(ChannelPhase.NotStarted, ChannelPhase.Running))
+				return;
+			_outTask = Task.Factory.StartNew(
+				async () => await ConsumeOutboundEventsAsync().ConfigureAwait(false),
+				CancellationToken.None,
+				TaskCreationOptions.LongRunning | TaskCreationOptions.PreferFairness,
+				TaskScheduler.Default
+			);
 
-		_inTask = Task.Factory.StartNew(
-			async () => await ConsumeInboundEventsAsync(BatchExportSize, BufferOptions.OutboundBufferMaxLifetime).ConfigureAwait(false),
-			CancellationToken.None,
-			TaskCreationOptions.LongRunning | TaskCreationOptions.PreferFairness,
-			TaskScheduler.Default
-		);
+			_inTask = Task.Factory.StartNew(
+				async () => await ConsumeInboundEventsAsync(BatchExportSize, BufferOptions.OutboundBufferMaxLifetime).ConfigureAwait(false),
+				CancellationToken.None,
+				TaskCreationOptions.LongRunning | TaskCreationOptions.PreferFairness,
+				TaskScheduler.Default
+			);
+		}
 	}
 
 	/// <summary>
@@ -302,6 +319,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// <inheritdoc cref="ChannelWriter{T}.WaitToWriteAsync"/>
 	public override async ValueTask<bool> WaitToWriteAsync(CancellationToken cancellationToken = default)
 	{
+		EnsureStarted();
 		if (BufferOptions.BoundedChannelFullMode == BoundedChannelFullMode.Wait && _inflightEvents >= BufferOptions.InboundBufferMaxSize - DrainSize)
 		{
 			_metrics?.WriteBlocked();
@@ -365,7 +383,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		var completed = InChannel.Writer.TryComplete(error);
 		if (completed)
 		{
-			_ = TryTransition(ChannelPhase.Running, ChannelPhase.Completing);
+			// from NotStarted the loops never ran and never will: there is nothing in the buffers to finish
+			_ = TryTransition(ChannelPhase.Running, ChannelPhase.Completing) || TryTransition(ChannelPhase.NotStarted, ChannelPhase.Completing);
 			SettleDrain();
 		}
 		return completed;
@@ -374,6 +393,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// <inheritdoc cref="ChannelWriter{T}.TryWrite"/>
 	public override bool TryWrite(TEvent item)
 	{
+		EnsureStarted();
 		// Counted before it can be read: the reader takes the count off again, so counting after the write could see it go below zero.
 		Interlocked.Increment(ref _inflightEvents);
 		Interlocked.Increment(ref _pendingItems);
@@ -979,7 +999,9 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	public virtual void Dispose()
 	{
 		// once: a second call, or a call from a finalizer, finds the channel disposed already
-		var before = (ChannelPhase)Interlocked.Exchange(ref _phase, (int)ChannelPhase.Disposed);
+		ChannelPhase before;
+		lock (_startLock)
+			before = (ChannelPhase)Interlocked.Exchange(ref _phase, (int)ChannelPhase.Disposed);
 		if (before == ChannelPhase.Disposed)
 			return;
 		// a waiter for the drain is told it did not happen, unless it did
@@ -990,7 +1012,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			// Mark inchannel completed to flush buffer and end task, signaling the end to the out channel
 			InChannel.Writer.TryComplete();
 			// Wait a reasonable duration for the out channel to complete before disposing the rest
-			if (!_exitCancelSource.IsCancellationRequested)
+			if (_outTask is not null && !_exitCancelSource.IsCancellationRequested)
 			{
 				// Allow one retry before we exit
 				var maxWaitForComplete = Options.BufferOptions.ExportBackoffPeriod(1);
@@ -1009,7 +1031,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		_exportSlots?.Dispose();
 		try
 		{
-			_inTask.Dispose();
+			_inTask?.Dispose();
 		}
 		catch
 		{
@@ -1017,7 +1039,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		}
 		try
 		{
-			_outTask.Dispose();
+			_outTask?.Dispose();
 		}
 		catch
 		{
@@ -1029,6 +1051,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 /// <summary>The life of a buffered channel: it accepts items until completed, finishes the ones it accepted, then is done.</summary>
 internal enum ChannelPhase
 {
+	/// <summary>Nothing was written yet and no thread runs.</summary>
+	NotStarted,
 	/// <summary>Accepting items.</summary>
 	Running,
 	/// <summary>No more items are accepted; the ones that were are still on their way through the buffers and exports.</summary>

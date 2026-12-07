@@ -10,7 +10,10 @@ A buffered channel accepts items until it is completed, finishes the items it ac
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Running
+    [*] --> NotStarted
+    NotStarted --> Running: the first write starts the loops
+    NotStarted --> Completing: TryComplete / WaitForDrainAsync
+    NotStarted --> Disposed: Dispose
     Running --> Completing: TryComplete / WaitForDrainAsync
     Completing --> Drained: the last accepted item reached an end
     Running --> Disposed: Dispose
@@ -19,7 +22,8 @@ stateDiagram-v2
     Disposed --> [*]
 ```
 
-- **Running.** `TryWrite` and `WaitToWriteAsync` accept items.
+- **NotStarted.** The channel was built and nothing was written. No thread runs and no timer is armed, so a channel that is only pulled from (`IngestAllAsync`) or never used costs nothing. `WaitForDrainAsync` returns `true` at once; `Dispose` does not wait for loops that never ran; a write after completion or disposal does not start them.
+- **Running.** The first `TryWrite` or `WaitToWriteAsync` started the two loops (once, however many writers race: a compare-and-swap out of `NotStarted`, taken under the lock `Dispose` also takes, so a channel is never started while it is disposed). `TryWrite` and `WaitToWriteAsync` accept items.
 - **Completing.** The inbound channel is closed. The items that were accepted are still moving through the inbound buffer, the outbound channel and the exports.
 - **Drained.** Every accepted item reached an end. `WaitForDrainAsync` returns `true`.
 - **Disposed.** Terminal. A waiter for the drain is released with `false`, unless the channel had drained.
