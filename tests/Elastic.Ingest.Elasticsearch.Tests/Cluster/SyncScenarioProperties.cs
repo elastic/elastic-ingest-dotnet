@@ -19,14 +19,15 @@ namespace Elastic.Ingest.Elasticsearch.Tests.Cluster;
 /// <param name="Docs">Content per document id of the pool, <c>null</c> for a document the run does not send</param>
 /// <param name="PrimaryVariant">0 is the base schema, 1 adds a field: another template hash</param>
 /// <param name="SecondaryVariant">As <paramref name="PrimaryVariant"/>, for the secondary</param>
-public sealed record GeneratedRun(string?[] Docs, int PrimaryVariant, int SecondaryVariant)
+/// <param name="Silent">Starts with <see cref="BootstrapMethod.Silent"/> instead of <see cref="BootstrapMethod.Failure"/>: on a healthy cluster that changes nothing</param>
+public sealed record GeneratedRun(string?[] Docs, int PrimaryVariant, int SecondaryVariant, bool Silent = false)
 {
 	public const int Pool = 6;
 
 	public (string Id, string Content)[] Sent => Docs.Select((c, i) => (Id: "d" + i, Content: c)).Where(d => d.Content is not null).Select(d => (d.Id, d.Content!)).ToArray();
 
 	public override string ToString() =>
-		$"[{string.Join(" ", Docs.Select((c, i) => c is null ? "-" : $"d{i}={c}"))}] primary=v{PrimaryVariant} secondary=v{SecondaryVariant}";
+		$"[{string.Join(" ", Docs.Select((c, i) => c is null ? "-" : $"d{i}={c}"))}] primary=v{PrimaryVariant} secondary=v{SecondaryVariant}{(Silent ? " silent" : "")}";
 }
 
 /// <summary>
@@ -81,9 +82,9 @@ public sealed class SyncReference(SyncKind kind)
 public class SyncScenarioProperties
 {
 	private static readonly Gen<GeneratedRun> Run =
-		Gen.Select(Gen.Int[0, 2].Array[GeneratedRun.Pool], Gen.Int[0, 1], Gen.Int[0, 1])
+		Gen.Select(Gen.Int[0, 2].Array[GeneratedRun.Pool], Gen.Int[0, 1], Gen.Int[0, 1], Gen.Bool)
 			.Where(x => x.Item1.Any(d => d > 0))
-			.Select(x => new GeneratedRun(x.Item1.Select(d => d switch { 1 => "x", 2 => "y", _ => (string?)null }).ToArray(), x.Item2, x.Item3));
+			.Select(x => new GeneratedRun(x.Item1.Select(d => d switch { 1 => "x", 2 => "y", _ => (string?)null }).ToArray(), x.Item2, x.Item3, x.Item4));
 
 	private static ElasticsearchTypeContextPair Contexts(GeneratedRun run) =>
 		new(SyncDriver.Primary(run.PrimaryVariant == 1 ? ["added"] : null), SyncDriver.Secondary(run.SecondaryVariant == 1 ? ["added"] : null));
@@ -106,7 +107,7 @@ public class SyncScenarioProperties
 			var contexts = Contexts(run);
 			var batch = driver.NextBatch;
 
-			var outcome = await driver.RunAsync(run.Sent, contexts.Primary, contexts.Secondary);
+			var outcome = await driver.RunAsync(run.Sent, contexts.Primary, contexts.Secondary, method: run.Silent ? BootstrapMethod.Silent : BootstrapMethod.Failure);
 
 			outcome.Completed.Should().BeTrue(where);
 			outcome.Strategy.Should().Be(expected.Strategy, where);
