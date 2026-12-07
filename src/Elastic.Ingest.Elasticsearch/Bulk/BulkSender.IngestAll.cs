@@ -21,8 +21,10 @@ public sealed record IngestAllOptions
 	/// <summary>The number of items per <c>_bulk</c> request. Defaults to 1,000.</summary>
 	public int BatchSize { get; init; } = 1_000;
 
-	/// <summary>The maximum number of requests in flight, <c>1</c> sends batches strictly in order. Defaults to the processor count.</summary>
-	public int MaxConcurrency { get; init; } = Environment.ProcessorCount;
+	/// <summary>The maximum number of requests in flight, <c>1</c> sends batches strictly in order. Defaults to 128, the same ceiling as a channel: a request waits for the server, so the processor count says nothing about how many are useful.</summary>
+	public int MaxConcurrency { get; init; } = DefaultMaxConcurrency;
+
+	internal const int DefaultMaxConcurrency = 128;
 
 	/// <summary>Overrides the retry policy of the sender for this call.</summary>
 	public BulkRetryPolicy? Retry { get; init; }
@@ -156,7 +158,7 @@ public sealed partial class BulkSender<TItem, TBody>
 			_ct = ct;
 			_retry = options?.Retry ?? sender._retry;
 			BatchSize = Math.Max(1, options?.BatchSize ?? 1_000);
-			_concurrency = Math.Max(1, options?.MaxConcurrency ?? Environment.ProcessorCount);
+			_concurrency = Math.Max(1, options?.MaxConcurrency ?? IngestAllOptions.DefaultMaxConcurrency);
 		}
 
 		public int BatchSize { get; }
