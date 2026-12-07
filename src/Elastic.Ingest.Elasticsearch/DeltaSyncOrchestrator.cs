@@ -12,6 +12,7 @@ using Elastic.Channels;
 using Elastic.Channels.Diagnostics;
 using Elastic.Ingest.Elasticsearch.Helpers;
 using Elastic.Ingest.Elasticsearch.Indices;
+using Elastic.Ingest.Elasticsearch.Steps;
 using Elastic.Ingest.Elasticsearch.Strategies;
 using Elastic.Mapping;
 using Elastic.Transport;
@@ -467,44 +468,8 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 		)
 			return false;
 
-		TaskFailure.Require(await _primaryChannel!.RefreshAsync(ctx).ConfigureAwait(false), "refresh of the primary");
-		TaskFailure.Require(await _primaryChannel.ApplyAliasesAsync(_primaryIndexName!, ctx).ConfigureAwait(false), "alias switch of the primary");
-
-		if (_strategy == IngestSyncStrategy.Multiplex)
-		{
-			TaskFailure.Require(await _secondaryChannel!.RefreshAsync(ctx).ConfigureAwait(false), "refresh of the secondary");
-			TaskFailure.Require(await _secondaryChannel.ApplyAliasesAsync(_secondaryIndexName!, ctx).ConfigureAwait(false), "alias switch of the secondary");
-		}
-		else // Reindex — propagate changes via last_updated range query
-		{
-			var secondaryTarget = _secondaryReindexTarget;
-			if (!await Probe.ExistsAsync(_transport, _secondaryWriteAlias!, ctx).ConfigureAwait(false))
-			{
-				await _secondaryChannel!.BootstrapElasticsearchAsync(BootstrapMethod.Failure, ctx).ConfigureAwait(false);
-				secondaryTarget = _secondaryWriteAlias;
-				await _transport.PutAsync<StringResponse>(secondaryTarget!, PostData.String("{}"), ctx).ConfigureAwait(false);
-			}
-
-			if (string.IsNullOrEmpty(secondaryTarget))
-				secondaryTarget = _secondaryWriteAlias;
-
-			// Reindex only new/changed docs (last_updated > reindexCutoff).
-			// Strict "gt" so docs already reindexed in the previous batch are not re-sent —
-			// re-reindexing would wipe AI-enriched fields on the secondary.
-			await ReindexAsync(
-				"reindex-updates",
-				_primaryWriteAlias!,
-				secondaryTarget!,
-				BuildRangeQuery(LastUpdatedField, "gt", _reindexCutoff),
-				ctx
-			).ConfigureAwait(false);
-
-			TaskFailure.Require(await _primaryChannel.ApplyAliasesAsync(_primaryIndexName!, ctx).ConfigureAwait(false), "alias switch of the primary");
-			TaskFailure.Require(await _secondaryChannel!.ApplyAliasesAsync(_secondaryIndexName!, ctx).ConfigureAwait(false), "alias switch of the secondary");
-
-			TaskFailure.Require(await _primaryChannel.RefreshAsync(ctx).ConfigureAwait(false), "refresh of the primary");
-			TaskFailure.Require(await _secondaryChannel.RefreshAsync(ctx).ConfigureAwait(false), "refresh of the secondary");
-		}
+		var completion = CreateCompletion();
+		await completion.RunAsync(completion.DeltaPlan(_strategy), ctx).ConfigureAwait(false);
 
 		if (OnPostComplete != null && _context != null)
 			await OnPostComplete(_context, _transport, ctx).ConfigureAwait(false);
@@ -571,101 +536,31 @@ public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEv
 		return await ResolveExistingIndexAsync(alias, ctx).ConfigureAwait(false);
 	}
 
-	private async Task<string?> ResolveExistingIndexAsync(string alias, CancellationToken ctx)
-	{
-		var rq = new RequestConfiguration
+	private SyncCompletion<TEvent> CreateCompletion() =>
+		new()
 		{
-			Accept = "text/plain"
+			Transport = _transport,
+			Primary = _primaryChannel!,
+			Secondary = _secondaryChannel!,
+			PrimaryWriteAlias = _primaryWriteAlias!,
+			SecondaryWriteAlias = _secondaryWriteAlias!,
+			PrimaryIndexName = _primaryIndexName!,
+			SecondaryIndexName = _secondaryIndexName!,
+			SecondaryReindexTarget = _secondaryReindexTarget,
+			ReindexCutoff = _reindexCutoff,
+			BatchTimestamp = _batchTimestamp,
+			LastUpdatedField = LastUpdatedField,
+			BatchIndexDateField = BatchIndexDateField,
+			OnReindexProgress = OnReindexProgress,
 		};
-		var response = await _transport.RequestAsync<StringResponse>(HttpMethod.GET, $"_cat/aliases/{alias}?h=index", null, rq, ctx).ConfigureAwait(false);
-		if (!Probe.Interpret(response.ApiCallDetails, $"_cat/aliases/{alias}"))
-			return null;
-		var indices = (response.Body ?? string.Empty).Split(
-			[
-				'\r',
-				'\n'
-			],
-			StringSplitOptions.RemoveEmptyEntries
-		);
-		if (indices.Length > 1)
-			throw new InvalidOperationException(
-				$"The alias '{alias}' points at {indices.Length} indices ({string.Join(", ", indices)}); a run cannot tell which one it replaces. Remove the alias from all but one of them."
-			);
-		return indices.Length == 0 ? null : indices[0].Trim();
-	}
 
-	private async Task<(string? Index, string? Hash)> TryResolveReusableIndexAsync(ElasticsearchTypeContext tc, string writeAlias, CancellationToken ctx)
-	{
-		if (tc.IndexStrategy?.DatePattern == null)
-			return (null, null);
+	private Task<string?> ResolveExistingIndexAsync(string alias, CancellationToken ctx) => SyncOps.ResolveExistingIndexAsync(_transport, alias, ctx);
 
-		if (!await Probe.ExistsAsync(_transport, writeAlias, ctx).ConfigureAwait(false))
-			return (null, null);
+	private Task<(string? Index, string? Hash)> TryResolveReusableIndexAsync(ElasticsearchTypeContext tc, string writeAlias, CancellationToken ctx) =>
+		SyncOps.TryResolveReusableIndexAsync(_transport, tc, writeAlias, ctx);
 
-		var templateName = $"{tc.IndexStrategy.WriteTarget}-template";
-		var meta = await Strategies.TemplateMetadataHelper.FetchMetaOrThrowAsync(_transport, templateName, ctx).ConfigureAwait(false);
-
-		if (string.IsNullOrEmpty(meta.Hash))
-			return (null, null);
-
-		return (await ResolveExistingIndexAsync(writeAlias, ctx).ConfigureAwait(false), meta.Hash);
-	}
-
-	private async Task<DateTimeOffset> QueryMaxBatchDateAsync(string index, CancellationToken ctx)
-	{
-		var body =
-			$$"""
-		{
-			"size": 0,
-			"aggs": { "max_batch": { "max": { "field": "{{BatchIndexDateField}}" } } }
-		}
-		""";
-		var response = await _transport.RequestAsync<StringResponse>(
-			HttpMethod.POST,
-			$"{index}/_search",
-			PostData.String(body),
-			cancellationToken: ctx
-		).ConfigureAwait(false);
-
-		if (response.ApiCallDetails.HttpStatusCode is not 200)
-			return DateTimeOffset.MinValue;
-
-		using var doc = JsonDocument.Parse(response.Body);
-		if (
-			doc.RootElement.TryGetProperty("aggregations", out var aggs) && aggs.TryGetProperty("max_batch", out var maxBatch) && maxBatch.TryGetProperty(
-				"value_as_string",
-				out var valueStr
-			)
-		)
-		{
-			if (DateTimeOffset.TryParse(valueStr.GetString(), out var parsed))
-				return parsed;
-		}
-
-		return DateTimeOffset.MinValue;
-	}
-
-	private async Task ReindexAsync(string label, string source, string dest, string query, CancellationToken ctx)
-	{
-		var reindex = new ServerReindex(
-			_transport,
-			new ServerReindexOptions
-			{
-				TimeProvider = _primaryChannel!.Options.BufferOptions.TimeProvider,
-				Source = source,
-				Destination = dest,
-				Query = query,
-			}
-		);
-		await foreach (var progress in reindex.MonitorAsync(ctx).ConfigureAwait(false))
-		{
-			OnReindexProgress?.Invoke(label, progress);
-			TaskFailure.ThrowIfFailed(label, progress.IsCompleted, progress.Error);
-		}
-	}
-
-	private string BuildRangeQuery(string field, string op, DateTimeOffset? timestamp = null) =>
-		$$"""{ "range": { "{{field}}": { "{{op}}": "{{timestamp ?? _batchTimestamp:o}}" } } }""";
+	private Task<DateTimeOffset> QueryMaxBatchDateAsync(string index, CancellationToken ctx) =>
+		SyncOps.QueryMaxBatchDateAsync(_transport, index, BatchIndexDateField, ctx);
 
 	/// <summary>
 	/// Atomically removes <paramref name="writeAlias"/> from all <c>{writeTarget}-*</c> indices
