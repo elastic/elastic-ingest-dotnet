@@ -781,197 +781,74 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// <param name="ctx">Cancels reading, batches already in flight are awaited.</param>
 	public async Task<IngestAllResult> IngestAllAsync(IEnumerable<TEvent> source, int? maxConcurrency = null, CancellationToken ctx = default)
 	{
-		using var run = new PullRun(this, maxConcurrency, ctx);
-		try
-		{
-			foreach (var item in source)
-			{
-				ctx.ThrowIfCancellationRequested();
-				await run.AddAsync(item).ConfigureAwait(false);
-			}
-			await run.FlushAsync().ConfigureAwait(false);
-			return await run.CompleteAsync().ConfigureAwait(false);
-		}
-		catch
-		{
-			await run.AbortAsync().ConfigureAwait(false);
-			throw;
-		}
+		// the exports of the run stop when the caller cancels as well as when the channel is cancelled
+		using var linked = CancellationTokenSource.CreateLinkedTokenSource(TokenSource.Token, ctx);
+		var pull = NewPull(maxConcurrency, linked.Token);
+		await pull.Pump.RunAsync(source, ctx).ConfigureAwait(false);
+		return pull.Result();
 	}
 
 	/// <inheritdoc cref="IngestAllAsync(IEnumerable{TEvent},int?,CancellationToken)"/>
 	/// <remarks>A partial batch is exported once it is older than <see cref="Channels.BufferOptions.OutboundBufferMaxLifetime"/>, also while waiting on a slow source.</remarks>
 	public async Task<IngestAllResult> IngestAllAsync(IAsyncEnumerable<TEvent> source, int? maxConcurrency = null, CancellationToken ctx = default)
 	{
-		using var run = new PullRun(this, maxConcurrency, ctx);
-		var enumerator = source.GetAsyncEnumerator(ctx);
-		try
-		{
-			var maxLifetime = Options.BufferOptions.OutboundBufferMaxLifetime;
-			while (true)
-			{
-				var next = enumerator.MoveNextAsync();
-				bool hasNext;
-				if (next.IsCompleted || run.PendingCount == 0)
-					hasNext = await next.ConfigureAwait(false);
-				else
-				{
-					// slow source with a partial batch waiting: flush it when it gets too old instead of holding it hostage
-					var moveNext = next.AsTask();
-					var remaining = maxLifetime - run.BatchAge;
-					if (remaining > TimeSpan.Zero)
-					{
-						using var cts = CancellationTokenSource.CreateLinkedTokenSource(ctx);
-						var delay = TimeProvider.DelayAsync(remaining, cts.Token);
-						var winner = await Task.WhenAny(moveNext, delay).ConfigureAwait(false);
-						if (winner == moveNext)
-						{
-#if NET8_0_OR_GREATER
-							await cts.CancelAsync().ConfigureAwait(false);
-#else
-							cts.Cancel();
-#endif
-						}
-						else
-							await run.FlushAsync().ConfigureAwait(false);
-					}
-					else
-						await run.FlushAsync().ConfigureAwait(false);
-					hasNext = await moveNext.ConfigureAwait(false);
-				}
-				if (!hasNext)
-					break;
-				await run.AddAsync(enumerator.Current).ConfigureAwait(false);
-			}
-			await run.FlushAsync().ConfigureAwait(false);
-			return await run.CompleteAsync().ConfigureAwait(false);
-		}
-		catch
-		{
-			await run.AbortAsync().ConfigureAwait(false);
-			throw;
-		}
-		finally
-		{
-			await enumerator.DisposeAsync().ConfigureAwait(false);
-		}
+		using var linked = CancellationTokenSource.CreateLinkedTokenSource(TokenSource.Token, ctx);
+		var pull = NewPull(maxConcurrency, linked.Token);
+		await pull.Pump.RunAsync(source, ctx).ConfigureAwait(false);
+		return pull.Result();
 	}
 
 	// injectable so tests can prove every pulled batch array is returned
 	internal ArrayPool<TEvent> PullPool { get; set; } = ArrayPool<TEvent>.Shared;
 
-	/// <summary>State of one <c>IngestAllAsync</c> call: the batch being filled and the exports in flight.</summary>
-	private sealed class PullRun : IDisposable
+	private PullState NewPull(int? maxConcurrency, CancellationToken exportToken) => new(this, maxConcurrency, exportToken);
+
+	/// <summary>One <c>IngestAllAsync</c> call: the pump, and what the exports of its batches add up to.</summary>
+	private sealed class PullState
 	{
 		private readonly BufferedChannelBase<TChannelOptions, TEvent, TResponse> _channel;
-		private readonly int _concurrency;
-		private readonly CancellationTokenSource _linked;
-		private readonly int _batchSize;
-		private readonly List<Task<int>> _inflight;
-		private TEvent[]? _batch;
-		private int _count;
-		private long _batchStart;
-		private long _read;
-		private long _batches;
+		private readonly CancellationToken _exportToken;
 		private long _exhausted;
 
-		public PullRun(BufferedChannelBase<TChannelOptions, TEvent, TResponse> channel, int? maxConcurrency, CancellationToken ctx)
+		public PullState(BufferedChannelBase<TChannelOptions, TEvent, TResponse> channel, int? maxConcurrency, CancellationToken exportToken)
 		{
 			_channel = channel;
-			_concurrency = Math.Max(1, maxConcurrency ?? channel.MaxConcurrency);
-			_batchSize = Math.Max(1, channel.BatchExportSize);
-			_inflight = new List<Task<int>>(_concurrency);
-			// the exports of the run stop when the caller cancels as well as when the channel is cancelled
-			_linked = CancellationTokenSource.CreateLinkedTokenSource(channel.TokenSource.Token, ctx);
+			_exportToken = exportToken;
+			var concurrency = Math.Max(1, maxConcurrency ?? channel.MaxConcurrency);
+			Pump = new BatchPump<TEvent, int>(
+				channel.PullPool,
+				Math.Max(1, channel.BatchExportSize),
+				() => concurrency,
+				channel.TimeProvider,
+				channel.Options.BufferOptions.OutboundBufferMaxLifetime,
+				ExportAsync,
+				(_, exhausted) => _exhausted += exhausted,
+				// the gate of the channel, which the push loop and other pull runs share and which follows the target adaptive concurrency sets.
+				// It does not take the token: a batch that was read is exported (or ends as abandoned under a cancelled token), so its
+				// pending items always come back.
+				admit: () => channel._gate.EnterAsync()
+			);
 		}
 
-		public void Dispose() => _linked.Dispose();
+		public BatchPump<TEvent, int> Pump { get; }
 
-		public int PendingCount => _count;
+		public IngestAllResult Result() => new(Pump.Read, Pump.Batches, _exhausted);
 
-		public TimeSpan BatchAge => _count == 0 ? TimeSpan.Zero : _channel.TimeProvider.GetElapsedTime(_batchStart);
-
-		public ValueTask AddAsync(TEvent item)
-		{
-			if (_batch is null)
-			{
-				_batch = _channel.PullPool.Rent(_batchSize);
-				_batchStart = _channel.TimeProvider.GetTimestamp();
-			}
-			_batch[_count++] = item;
-			_read++;
-			return _count >= _batchSize ? new ValueTask(FlushAsync()) : default;
-		}
-
-		public async Task FlushAsync()
-		{
-			if (_count == 0 || _batch is null)
-				return;
-
-			var buffer = new PullBuffer<TEvent>(_batch, _count, BatchAge, _channel.PullPool);
-			_batch = null;
-			_count = 0;
-			_batches++;
-			// the export gives these items back when it ends, so they are counted pending first: without it the count of a channel that
-			// was pulled from goes negative and a pushed event can never bring it back to zero, the drain would not settle
-			_channel.HoldPending(buffer.GetArraySegment().Count);
-
-			// the cap of this call first, then the gate of the channel, which the push loop and other pull runs share and which follows the
-			// target adaptive concurrency sets. The gate wait does not take the token: a batch that was read is exported (or ended as
-			// abandoned by a cancelled token), so its array and its pending items always come back.
-			while (_inflight.Count >= _concurrency)
-				await ReapOneAsync().ConfigureAwait(false);
-			await _channel._gate.EnterAsync().ConfigureAwait(false);
-			var export = ExportGatedAsync(buffer);
-			if (_concurrency == 1)
-				_exhausted += await export.ConfigureAwait(false);
-			else
-				_inflight.Add(export);
-		}
-
-		private async Task<int> ExportGatedAsync(PullBuffer<TEvent> buffer)
+		private async Task<int> ExportAsync(PumpBatch<TEvent> batch)
 		{
 			try
 			{
-				return await _channel.ExportBufferAsync(buffer.GetArraySegment(), buffer, _linked.Token).ConfigureAwait(false);
+				// the buffer gives the array back when the export ends, so the pump lets go of it
+				var buffer = new PullBuffer<TEvent>(batch.Items, batch.Count, batch.Age, _channel.PullPool);
+				batch.Detach();
+				// the export gives these items back when it ends, so they are counted pending first: without it the count of a channel that
+				// was pulled from goes negative and a pushed event can never bring it back to zero, the drain would not settle
+				_channel.HoldPending(batch.Count);
+				return await _channel.ExportBufferAsync(buffer.GetArraySegment(), buffer, _exportToken).ConfigureAwait(false);
 			}
 			finally
 			{
 				_channel._gate.Exit();
-			}
-		}
-
-		private async Task ReapOneAsync()
-		{
-			var done = await Task.WhenAny(_inflight).ConfigureAwait(false);
-			_inflight.Remove(done);
-			_exhausted += await done.ConfigureAwait(false);
-		}
-
-		public async Task<IngestAllResult> CompleteAsync()
-		{
-			while (_inflight.Count > 0)
-				await ReapOneAsync().ConfigureAwait(false);
-			return new IngestAllResult(_read, _batches, _exhausted);
-		}
-
-		/// <summary>Returns the unsent batch and waits for exports in flight so nothing outlives the call.</summary>
-		public async Task AbortAsync()
-		{
-			if (_batch is not null)
-			{
-				Array.Clear(_batch, 0, _count);
-				_channel.PullPool.Return(_batch);
-				_batch = null;
-				_count = 0;
-			}
-			try
-			{
-				await Task.WhenAll(_inflight).ConfigureAwait(false);
-			}
-			catch
-			{
-				// the original failure is the one that matters
 			}
 		}
 	}

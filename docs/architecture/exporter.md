@@ -43,6 +43,14 @@ flowchart LR
 | Failures | counts (`Exhausted`) | every failure with its position, unbounded |
 | Progress | none | none |
 
+## The pump
+
+`BatchPump<T,TResult>` (internal) is the one loop of both pull fronts. It reads the source into pooled batches (`BatchSize`; an array handed to a sender is sliced, not copied), keeps at most `limit()` exports of its own in flight, optionally hands over a partial batch older than a maximum age, and reaps finished exports one at a time, so the result of a batch is reported to the caller serially. How a batch is exported is the caller's delegate; a channel also passes an `admit` step, which enters the shared gate before the export starts.
+
+It differs from the plan's sketch in one respect: in flight is a bounded list reaped with `Task.WhenAny`, not a bounded `Channel<Batch>` with a worker per slot. The workers would add a queue and a second place the limit lives without bounding memory any better: batches alive are at most the limit plus the one being filled.
+
+A batch's array belongs to the pump until the export lets go: the pump gives it back when the export ends, however it ends, unless the export `Detach`ed it (the channel's outbound buffer returns it itself) or released it earlier (the sender, once the request is serialized).
+
 ## Pull run
 
 ```mermaid
