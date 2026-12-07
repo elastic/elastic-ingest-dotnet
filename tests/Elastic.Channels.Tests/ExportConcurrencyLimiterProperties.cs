@@ -287,15 +287,21 @@ public class ExportConcurrencyLimiterProperties
 			Gen.Int[0, 2].Operation<Rig, SequentialModel>(
 				(rig, i) =>
 				{
-					if (rig.Regs[i % rig.Regs.Length].TryAcquire() is { } lease)
-						rig.Leases[i % rig.Regs.Length].Push(lease);
+					// taking a slot and keeping the lease is one operation of the registration: without the lock a release that runs between the
+					// two finds no lease to give back while the limiter already counts the slot, and no order of whole operations explains that
+					var leases = rig.Leases[i % rig.Regs.Length];
+					lock (leases)
+						if (rig.Regs[i % rig.Regs.Length].TryAcquire() is { } lease)
+							leases.Push(lease);
 				},
 				(model, i) => model.TryAcquire(i % model.Held.Length)),
 			Gen.Int[0, 2].Operation<Rig, SequentialModel>(
 				(rig, i) =>
 				{
-					if (rig.Leases[i % rig.Regs.Length].TryPop(out var lease))
-						lease.Dispose();
+					var leases = rig.Leases[i % rig.Regs.Length];
+					lock (leases)
+						if (leases.TryPop(out var lease))
+							lease.Dispose();
 				},
 				(model, i) => model.Release(i % model.Held.Length)),
 			(rig, model) => rig.Limiter.Held == model.Held.Sum() && rig.Regs.Select((r, i) => r.HeldSlots == model.Held[i]).All(b => b),
