@@ -8,7 +8,7 @@ using Elastic.Mapping: AiIndexActor, AiInfrastructure, ElasticsearchTypeContext,
 using struct Elastic.Mapping: WiredStreamIngestEndpoint
 using Elastic.Transport: ITransport, JsonResponse
 using Elastic.Transport.Products.Elasticsearch: ElasticsearchResponse, ErrorCause
-using System: Action<,>, Action<>, FlagsAttribute, Func<,,,>, Func<,,>, Func<,>, Func<>, ObsoleteAttribute, Type
+using System: Action<,>, Action<>, FlagsAttribute, Func<,,,>, Func<,,>, Func<,>, Func<>, ObsoleteAttribute, TimeProvider, Type
 using struct System: ArraySegment<>, DateTimeOffset, ReadOnlyMemory<>, ReadOnlySpan<>, TimeSpan
 using interface System: IAsyncDisposable, IDisposable, IEquatable<>
 using System.Buffers: ArrayBufferWriter<>
@@ -386,6 +386,7 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     string? Routing { get; init; }
     TimeSpan? ServerTimeout { get; init; }
     string? Target { get; init; }
+    TimeProvider? TimeProvider { get; init; }
     required ITransport Transport { get; init; }
     string? WaitForActiveShards { get; init; }
 

@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
+using Elastic.Channels;
 using Elastic.Ingest.Elasticsearch.Serialization;
 using Elastic.Transport;
 using static Elastic.Ingest.Elasticsearch.IngestChannelStatics;
@@ -44,6 +45,8 @@ public sealed partial class BulkSender<TItem, TBody>
 	public BulkSender(BulkSenderOptions<TItem, TBody> options) : this(options, ArrayPool<byte>.Shared, ArrayPool<int>.Shared, ArrayPool<TItem>.Shared)
 	{ }
 
+	private readonly TimeProvider _time;
+
 	// the pools are injectable so tests can prove every rented array is returned
 	internal BulkSender(BulkSenderOptions<TItem, TBody> options, ArrayPool<byte> bytePool, ArrayPool<int> intPool, ArrayPool<TItem> itemPool)
 	{
@@ -57,6 +60,7 @@ public sealed partial class BulkSender<TItem, TBody>
 		_body = options.Body;
 		_typeInfo = options.ApplyLibrarySerializerDefaults ? WithLibraryDefaults(options.BodyTypeInfo) : options.BodyTypeInfo;
 		_retry = options.Retry;
+		_time = options.TimeProvider ?? TimeProvider.System;
 		_url = BuildUrl(
 			options.Target,
 			options.Refresh,
@@ -314,7 +318,7 @@ public sealed partial class BulkSender<TItem, TBody>
 					}
 				}
 
-				await Task.Delay(retry.Backoff(attempt), ct).ConfigureAwait(false);
+				await _time.DelayAsync(retry.Backoff(attempt), ct).ConfigureAwait(false);
 				response = await RequestAsync(buffer, ct).ConfigureAwait(false);
 			}
 

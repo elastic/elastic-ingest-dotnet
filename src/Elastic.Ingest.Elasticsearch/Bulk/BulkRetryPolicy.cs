@@ -19,7 +19,7 @@ public sealed record BulkRetryPolicy
 		MaxRetries = 0
 	};
 
-	/// <summary>Three retries of items that failed with 429, 502, 503 or 504, backing off two seconds.</summary>
+	/// <summary>Three retries of items that failed with 429, 502, 503 or 504, backing off two, four and six seconds, as a channel does.</summary>
 	public static BulkRetryPolicy Default { get; } = new()
 	{
 		MaxRetries = 3
@@ -28,8 +28,8 @@ public sealed record BulkRetryPolicy
 	/// <summary>The maximum number of times failed items are re-sent.</summary>
 	public int MaxRetries { get; init; }
 
-	/// <summary>Delay before retry attempt <c>n</c> (starting at 0). Defaults to two seconds.</summary>
-	public Func<int, TimeSpan> Backoff { get; init; } = static _ => TimeSpan.FromSeconds(2);
+	/// <summary>Delay before retry attempt <c>n</c> (starting at 0). Defaults to two seconds times the attempt number plus one (2s, 4s, 6s), the same as the channel's <c>ExportBackoffPeriod</c>.</summary>
+	public Func<int, TimeSpan> Backoff { get; init; } = static n => TimeSpan.FromSeconds(2 * (n + 1));
 
 	/// <summary>Decides if a failed item should be re-sent. Defaults to the 429, 502, 503 and 504 status codes.</summary>
 	public Func<BulkResponseItem, bool> IsRetryable { get; init; } = static item => IngestChannelStatics.RetryStatusCodes.Contains(item.Status);

@@ -140,4 +140,10 @@ public sealed class BulkSenderOptions<TItem, TBody>
 
 	/// <summary>The retry policy, defaults to <see cref="BulkRetryPolicy.None"/>.</summary>
 	public BulkRetryPolicy Retry { get; init; } = BulkRetryPolicy.None;
+
+	/// <summary>
+	/// The clock the backoff between retries runs on. Defaults to <see cref="System.TimeProvider.System"/>, the same as a channel's
+	/// <c>BufferOptions.TimeProvider</c>. Pass a <c>FakeTimeProvider</c> in a test and a backoff takes as long as the test says.
+	/// </summary>
+	public TimeProvider? TimeProvider { get; init; }
 }
