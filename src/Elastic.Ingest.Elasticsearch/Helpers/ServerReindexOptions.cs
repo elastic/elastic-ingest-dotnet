@@ -82,6 +82,12 @@ public class ServerReindexOptions
 	public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(5);
 
 	/// <summary>
+	/// The clock the wait between two polls runs on. Defaults to <see cref="System.TimeProvider.System"/>; the sync orchestrators pass the
+	/// one of their channels' <c>BufferOptions</c>, so that a test with a fake clock moves the polls too.
+	/// </summary>
+	public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
+	/// <summary>
 	/// Remote Elasticsearch cluster to read source documents from.
 	/// When set, the <c>source.remote</c> block is included in the <c>_reindex</c> request body.
 	/// <see cref="Source"/> is still required — it specifies the index on the remote cluster.

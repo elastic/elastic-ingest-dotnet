@@ -53,7 +53,7 @@ public sealed class ServerReindex
 	{
 		var taskId = await StartReindexAsync(ctx).ConfigureAwait(false);
 
-		await foreach (var result in ReindexTaskMonitor.PollAsync(_transport, taskId, _options.PollInterval, ctx).ConfigureAwait(false))
+		await foreach (var result in ReindexTaskMonitor.PollAsync(_transport, taskId, _options.PollInterval, _options.TimeProvider, ctx).ConfigureAwait(false))
 		{
 			yield return ParseProgress(taskId, result.Response, result.Shape);
 		}

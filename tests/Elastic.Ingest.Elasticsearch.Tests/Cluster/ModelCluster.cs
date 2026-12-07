@@ -758,26 +758,34 @@ public sealed partial class ModelCluster
 		return Ok(new JsonObject { ["task"] = id }.ToJsonString());
 	}
 
+	private readonly Dictionary<string, int> _taskPolls = [];
+
+	/// <summary>How many polls of a task answer that it is still running before it completes. 0: it has completed by the first.</summary>
+	public int TaskPollsBeforeCompletion { get; set; }
+
 	private Answer TaskStatus(string id, bool reindexShape)
 	{
 		if (!_tasks.TryGetValue(id, out var task))
 			return Error(404, "resource_not_found_exception", $"task [{id}] isn't running and hasn't stored its results");
+		_taskPolls[id] = _taskPolls.GetValueOrDefault(id) + 1;
+		var done = _taskPolls[id] > TaskPollsBeforeCompletion;
 		var c = task.Counts;
 		var status = new JsonObject
 		{
 			["total"] = c.Total, ["created"] = c.Created, ["updated"] = c.Updated, ["deleted"] = c.Deleted, ["noops"] = c.Noops, ["version_conflicts"] = c.VersionConflicts
 		};
 		var response = new JsonObject();
-		if (task.Failures is not null)
+		if (done && task.Failures is not null)
 			response["failures"] = task.Failures.DeepClone();
-		var result = new JsonObject { ["completed"] = true };
+		var result = new JsonObject { ["completed"] = done };
 		if (reindexShape)
 		{
 			result["id"] = id; result["status"] = status; result["running_time_in_nanos"] = 1_000_000L;
 		}
 		else
 			result["task"] = new JsonObject { ["status"] = status, ["running_time_in_nanos"] = 1_000_000L };
-		result["response"] = response;
+		if (done)
+			result["response"] = response;
 		return Ok(result.ToJsonString());
 	}
 

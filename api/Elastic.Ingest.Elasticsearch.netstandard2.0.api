@@ -577,6 +577,7 @@ namespace Elastic.Ingest.Elasticsearch.Helpers
     required string QueryBody { get; init; }
     float? RequestsPerSecond { get; init; }
     string? Slices { get; init; }
+    TimeProvider TimeProvider { get; init; }
     ElasticsearchTypeContext? TypeContext { get; init; }
 
   class DeleteByQueryProgress
@@ -693,6 +694,7 @@ namespace Elastic.Ingest.Elasticsearch.Helpers
     string? Source { get; init; }
     ElasticsearchTypeContext? SourceContext { get; init; }
     int? SourceSize { get; init; }
+    TimeProvider TimeProvider { get; init; }
 
 namespace Elastic.Ingest.Elasticsearch.Indices
   record HashedBulkUpdate : IEquatable<HashedBulkUpdate>
