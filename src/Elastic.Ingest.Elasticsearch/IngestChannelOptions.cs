@@ -32,6 +32,13 @@ public class IngestChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent> whe
 	{ }
 
 	/// <summary>
+	/// Set by the sync orchestrators when the channel writes to an index it found behind the write alias: the template hash that made it
+	/// reusable. The mapping of that index is only patched when the channel's own hash is the same, because otherwise the run moves to a
+	/// new index and the old one must be left as it was.
+	/// </summary>
+	internal string? PatchExistingIndexOnlyWithHash { get; init; }
+
+	/// <summary>
 	/// Explicit strategy with optional mapping context.
 	/// </summary>
 	public IngestChannelOptions(ITransport transport, IIngestStrategy<TEvent> strategy, ElasticsearchTypeContext? typeContext = null) : base(transport)

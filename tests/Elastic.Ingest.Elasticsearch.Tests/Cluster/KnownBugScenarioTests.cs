@@ -128,34 +128,32 @@ public class KnownBugScenarioTests
 	// ---- A6: decide on reuse before anything is written to an index that may be abandoned ------------------------------------
 
 	[Test]
-	public async Task AnIndexTheRunAbandonsIsNotPatchedFirst() =>
-		await KnownBug.Expect("A6", "the primary is bootstrapped against the index it reuses before the hash says it cannot be reused", async () =>
-		{
-			var c = new ModelCluster();
-			var d = new SyncDriver(c, SyncKind.Incremental);
-			await d.RunAsync(Docs("a"));
-			var oldPrimary = c.IndicesOf(PrimaryRead).Single();
+	public async Task AnIndexTheRunAbandonsIsNotPatchedFirst()
+	{
+		var c = new ModelCluster();
+		var d = new SyncDriver(c, SyncKind.Incremental);
+		await d.RunAsync(Docs("a"));
+		var oldPrimary = c.IndicesOf(PrimaryRead).Single();
 
-			await d.RunAsync(Docs("a"), primary: Primary(extraFields: ["added"]));
+		await d.RunAsync(Docs("a"), primary: Primary(extraFields: ["added"]));
 
-			c.PropertiesOf(oldPrimary)!.Keys.Should().NotContain("added", "the run moved to a new index, the old one must not take the new mapping");
-		});
+		c.PropertiesOf(oldPrimary)!.Keys.Should().NotContain("added", "the run moved to a new index, the old one must not take the new mapping");
+	}
 
 	[Test]
-	public async Task AnAliasOverSeveralIndicesIsRefusedAtStart() =>
-		await KnownBug.Expect("A6", "_cat/aliases of an alias over several indices becomes one newline joined index name", async () =>
-		{
-			var c = new ModelCluster();
-			var d = new SyncDriver(c, SyncKind.Incremental);
-			await d.RunAsync(Docs("a"));
-			await c.Transport.RequestAsync<StringResponse>(HttpMethod.PUT, "primary-2025.01.01.000000", PostData.String("{}"));
-			await c.Transport.RequestAsync<StringResponse>(HttpMethod.POST, "_aliases",
-				PostData.String("""{"actions":[{"add":{"index":"primary-2025.01.01.000000","alias":"primary-latest"}}]}"""));
+	public async Task AnAliasOverSeveralIndicesIsRefusedAtStart()
+	{
+		var c = new ModelCluster();
+		var d = new SyncDriver(c, SyncKind.Incremental);
+		await d.RunAsync(Docs("a"));
+		await c.Transport.RequestAsync<StringResponse>(HttpMethod.PUT, "primary-2025.01.01.000000", PostData.String("{}"));
+		await c.Transport.RequestAsync<StringResponse>(HttpMethod.POST, "_aliases",
+			PostData.String("""{"actions":[{"add":{"index":"primary-2025.01.01.000000","alias":"primary-latest"}}]}"""));
 
-			var run = async () => await d.RunAsync(Docs("a"));
+		var run = async () => await d.RunAsync(Docs("a"));
 
-			await run.Should().ThrowAsync<InvalidOperationException>("two indices behind the write alias cannot be told apart");
-		});
+		await run.Should().ThrowAsync<InvalidOperationException>("two indices behind the write alias cannot be told apart");
+	}
 
 	// ---- A7 --------------------------------------------------------------------------------------------------------------------
 
