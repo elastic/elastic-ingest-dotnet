@@ -84,6 +84,7 @@ internal static class AddPropertyFieldMisuseParser
 				continue;
 
 			var span = firstArgExpr.Span;
+			var lineSpan = syntaxRef.SyntaxTree.GetLineSpan(span, ct).Span;
 			findings.Add(
 				new MappingMisuseFinding(
 					diagnosticId,
@@ -93,7 +94,11 @@ internal static class AddPropertyFieldMisuseParser
 					parentFieldType,
 					syntaxRef.SyntaxTree.FilePath,
 					span.Start,
-					span.Length
+					span.Length,
+					lineSpan.Start.Line,
+					lineSpan.Start.Character,
+					lineSpan.End.Line,
+					lineSpan.End.Character
 				)
 			);
 		}
