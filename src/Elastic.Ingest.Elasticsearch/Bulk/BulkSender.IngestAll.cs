@@ -52,7 +52,7 @@ public sealed record IngestAllOptions
 /// <param name="Item">The final response for the item.</param>
 public readonly record struct BulkIngestFailure(long Position, BulkResponseItem Item);
 
-/// <summary>One update of <c>IngestAllStreamAsync</c>: where the run is and the failures that came with it.</summary>
+/// <summary>One update of <c>IngestAllProgressAsync</c>: where the run is and the failures that came with it.</summary>
 /// <param name="Progress">Where the run is after the batch that settled. In the last update, the end state.</param>
 /// <param name="Failures">The items of that batch that were not persisted, with their position in the source. Empty in the last update: each failure came with its batch.</param>
 public readonly record struct BulkIngestUpdate(IngestProgress Progress, IReadOnlyList<BulkIngestFailure> Failures);
@@ -107,14 +107,14 @@ public sealed partial class BulkSender<TItem, TBody>
 	/// <see cref="IngestAllOptions.OnRejected"/> are still called. The run starts when enumeration starts; stopping enumeration, or cancelling
 	/// <paramref name="ct"/>, cancels it; a fault is thrown once the updates before it have been read.
 	/// </summary>
-	public IAsyncEnumerable<BulkIngestUpdate> IngestAllStreamAsync(
+	public IAsyncEnumerable<BulkIngestUpdate> IngestAllProgressAsync(
 		IEnumerable<TItem> source,
 		IngestAllOptions? options = null,
 		CancellationToken ct = default
 	) => StreamAsync((o, c) => IngestAllAsync(source, o, c), options, ct);
 
-	/// <inheritdoc cref="IngestAllStreamAsync(IEnumerable{TItem},IngestAllOptions,CancellationToken)"/>
-	public IAsyncEnumerable<BulkIngestUpdate> IngestAllStreamAsync(
+	/// <inheritdoc cref="IngestAllProgressAsync(IEnumerable{TItem},IngestAllOptions,CancellationToken)"/>
+	public IAsyncEnumerable<BulkIngestUpdate> IngestAllProgressAsync(
 		IAsyncEnumerable<TItem> source,
 		IngestAllOptions? options = null,
 		CancellationToken ct = default

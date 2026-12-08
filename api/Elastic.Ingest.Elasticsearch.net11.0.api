@@ -372,8 +372,8 @@ namespace Elastic.Ingest.Elasticsearch.Bulk
     BulkSender(BulkSenderOptions<TItem, TBody> options)
     Task<BulkIngestAllResult> IngestAllAsync(IAsyncEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
     Task<BulkIngestAllResult> IngestAllAsync(IEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
-    IAsyncEnumerable<BulkIngestUpdate> IngestAllStreamAsync(IAsyncEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
-    IAsyncEnumerable<BulkIngestUpdate> IngestAllStreamAsync(IEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
+    IAsyncEnumerable<BulkIngestUpdate> IngestAllProgressAsync(IAsyncEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
+    IAsyncEnumerable<BulkIngestUpdate> IngestAllProgressAsync(IEnumerable<TItem> source, IngestAllOptions? options = null, CancellationToken ct = default)
     Task<BulkResponse> SendAsync(IEnumerable<TItem> items, CancellationToken ct = default)
     Task<BulkResponse> SendAsync(ReadOnlySpan<TItem> items, CancellationToken ct = default)
 

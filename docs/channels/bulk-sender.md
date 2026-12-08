@@ -224,10 +224,10 @@ if (result.Failures.Count > 0)
 
 It batches the source (`BatchSize`, default 1,000), sends up to `MaxConcurrency` requests at a time (default: 128, the same ceiling as a channel; `1` keeps strict order), retries with `BulkRetryPolicy.Default` unless `IngestAllOptions.Retry` says otherwise, and returns when every batch settled. `Failures` are the items that were still failing after retries, with their position in the source, up to `MaxRecordedFailures` (default 1,000, the first to settle); `Failed` counts all of them and `FailuresTruncated` says there were more. For a large source take failures as they happen with `OnRejected` (called per batch, one call at a time) instead of keeping them, and follow the run with `OnProgress` (read, batches, settled, failed so far). A channel's `IngestAllAsync` has the same progress callback; its rejected items go to `ServerRejectionCallback` as for pushed events. Arrays are sliced without copying; lists and other sequences are copied into pooled arrays. There is an `IAsyncEnumerable<T>` overload, and the same methods exist as instance methods on a configured `BulkSender`.
 
-To follow a run as it goes, `IngestAllStreamAsync` on a configured sender (or on a channel) yields an update after every settled batch, the last one being the end state:
+To follow a run as it goes, `IngestAllProgressAsync` on a configured sender (or on a channel) yields an update after every settled batch, the last one being the end state:
 
 ```csharp
-await foreach (var update in sender.IngestAllStreamAsync(docs, new IngestAllOptions { MaxConcurrency = 16 }))
+await foreach (var update in sender.IngestAllProgressAsync(docs, new IngestAllOptions { MaxConcurrency = 16 }))
 {
     Console.WriteLine($"{update.Progress.Succeeded} stored, {update.Progress.Failed} failed");
     foreach (var failure in update.Failures)
