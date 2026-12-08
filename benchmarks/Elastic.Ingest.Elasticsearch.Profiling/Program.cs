@@ -35,6 +35,7 @@ MemoryProfiler.GetSnapshot("Before");
 
 var channelOptions = new IngestChannelOptions<StockData>(transport, BenchContext.Index<StockData>("stock-data-v8"))
 {
+	BootstrapMethod = BootstrapMethod.None,
 	BufferOptions = new BufferOptions { OutboundBufferMaxSize = 5_000 },
 	DisableDiagnostics = disableDiagnostics,
 	OutboundChannelExitedCallback = () =>

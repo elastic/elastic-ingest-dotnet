@@ -20,7 +20,7 @@ sequenceDiagram
     CI->>CI: Build succeeds (mapping is valid)
     CI->>App: Deploy application
     App->>App: Create IngestChannel
-    App->>ES: BootstrapElasticsearchAsync()
+    App->>ES: Bootstrap (before the first export)
     Note over App,ES: Push component template (settings + mappings)
     Note over App,ES: Push index template
     Note over App,ES: Create index (if needed)
@@ -29,7 +29,7 @@ sequenceDiagram
 
 ## What bootstrap does
 
-When your application calls `channel.BootstrapElasticsearchAsync()`, the channel:
+When the channel bootstraps (before its first export, or when your application calls `channel.BootstrapElasticsearchAsync()`), it:
 
 1. Reads the generated mappings and settings JSON from the compiled context
 2. Merges in any custom analysis or index settings
@@ -53,7 +53,7 @@ The mapping is part of the application. If the app is running, the mapping is ap
 
 When you deploy a new version with an updated mapping:
 
-1. The new instance starts and calls `BootstrapElasticsearchAsync()`
+1. The new instance starts and its channel bootstraps
 2. The hash differs from the existing template, so it updates the template
 3. Depending on your strategy, it either creates a new index (for date-rolling patterns) or the template applies to the next index creation
 

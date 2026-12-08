@@ -94,11 +94,15 @@ public class BootstrapGateProperties
 			Ready = true;
 			Attempts++;
 		}
+
+		// a bootstrap the caller ran: the gate is open and the exports that come after it run nothing
+		public void Explicit() => Ready = true;
 	}
 
 	/// <summary>
-	/// Exports racing at the gate leave a state that some one-at-a-time order of the same exports leaves: ready, the bootstrap run once (the
-	/// linearizability of the gate), checked against a sequential model.
+	/// Exports racing at the gate, and a bootstrap that the caller ran racing them, leave a state that some one-at-a-time order of the same
+	/// calls leaves: ready, the bootstrap run once at most, and not at all when the caller's came first (the linearizability of the gate),
+	/// checked against a sequential model.
 	/// </summary>
 	[Test]
 	public void ConcurrentExportsAreLinearizable() =>
@@ -107,6 +111,9 @@ public class BootstrapGateProperties
 			Gen.Const(0).Operation<Rig, SequentialModel>(
 				(rig, _) => rig.Gate.EnsureAsync(rig.Bootstrap, CancellationToken.None).GetAwaiter().GetResult(),
 				(model, _) => model.Export()),
+			Gen.Const(0).Operation<Rig, SequentialModel>(
+				new Action<Rig, int>((rig, _) => rig.Gate.ExplicitlyBootstrapped()),
+				new Action<SequentialModel, int>((model, _) => model.Explicit())),
 			Gen.Const(0).Operation<Rig, SequentialModel>(
 				new Action<Rig, int>((rig, _) => rig.Gate.State.ToString()),
 				new Action<SequentialModel, int>((_, _) => { })),

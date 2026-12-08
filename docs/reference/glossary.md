@@ -81,7 +81,7 @@ Context (`IngestContext`)
 :   The typed set of values that steps read and write while a plan runs, such as the transport and the bootstrap inputs.
 
 Bootstrap
-:   Creating the templates, policies and indices a channel needs, as a step plan. `BootstrapMethod` says how failures are handled and `BootstrapTiming` when it runs.
+:   Creating the templates, policies and indices a channel needs, as a step plan. A channel runs it itself before its first export, or you call `BootstrapElasticsearchAsync` at startup. `BootstrapMethod` says how failures are handled, and `None` that the channel never bootstraps.
 
 Workflow, run
 :   A set of channels with a start plan and a completion plan, run as one unit. `IngestWorkflows.IncrementalSync` and `IngestWorkflows.DeltaSync` create them, and a run is one execution. See [workflows](../concepts/workflows.md).

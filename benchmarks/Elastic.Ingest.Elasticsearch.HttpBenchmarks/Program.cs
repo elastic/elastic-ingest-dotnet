@@ -109,6 +109,7 @@ async Task RunAsync(StockData[] data, int producers, int concurrency, int batch,
 	long reported = 0;
 	var options = new IngestChannelOptions<StockData>(transport, BenchContext.Index<StockData>("stock-data-v8"))
 	{
+		BootstrapMethod = BootstrapMethod.None,
 		// the documents the channel gave up on and told the caller about: a document is written, or reported, or lost
 		ExportMaxRetriesCallback = items => Interlocked.Add(ref reported, items.Count),
 		ServerRejectionCallback = items => Interlocked.Add(ref reported, items.Count),

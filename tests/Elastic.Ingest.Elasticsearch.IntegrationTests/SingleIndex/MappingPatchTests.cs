@@ -76,6 +76,7 @@ public class MappingPatchTests(IngestionCluster cluster) : IntegrationTestBase(c
 		var writer = new IngestChannel<ProductCatalogV2>(new IngestChannelOptions<ProductCatalogV2>(
 			Transport, TestMappingContext.ProductCatalogV2.Context)
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = new BufferOptions { WaitHandle = slim, OutboundBufferMaxSize = 1 }
 		});
 		writer.TryWrite(new ProductCatalogV2

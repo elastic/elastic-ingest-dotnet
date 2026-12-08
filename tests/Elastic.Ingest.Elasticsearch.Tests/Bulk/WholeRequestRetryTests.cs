@@ -27,6 +27,7 @@ public class WholeRequestRetryTests
 		var t = new ScriptedTransport((attempt, r) => attempt < failures ? ScriptedResponse.Http(status) : Succeeded(r));
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 			DisableDiagnostics = true,
 			BufferOptions = new BufferOptions

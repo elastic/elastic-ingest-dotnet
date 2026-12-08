@@ -64,7 +64,7 @@ public class IlmPolicyStep : BootstrapStep
 
 		return response.ApiCallDetails.HasSuccessfulStatusCode
 			? StepOutcome.Succeeded()
-			: Fail($"Failure to create ILM policy `{_policyName}`: {response}", response.ApiCallDetails.OriginalException);
+			: Fail(Describe($"Failure to create ILM policy `{_policyName}`: {response}", response.ApiCallDetails), response.ApiCallDetails.OriginalException);
 	}
 
 	private static string BuildPolicyJson(string? hotMaxAge, string? deleteMinAge)

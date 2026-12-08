@@ -32,6 +32,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -53,6 +54,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -80,6 +82,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("fixed-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -101,7 +104,7 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201, 201))
 		);
 
-		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.DataStreamContext<TestDocument>("logs")));
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.DataStreamContext<TestDocument>("logs")) { BootstrapMethod = BootstrapMethod.None });
 
 		var docs = new[]
 		{
@@ -124,7 +127,7 @@ public class DirectWriteTests
 			.ClientCalls(c => c.BulkResponse(201))
 		);
 
-		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.DataStreamContext<TestDocument>("type")));
+		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.DataStreamContext<TestDocument>("type")) { BootstrapMethod = BootstrapMethod.None });
 
 		var response = await channel.DirectWriteAsync(new TestDocument());
 
@@ -144,6 +147,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -166,6 +170,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 			BufferOptions = new() { OutboundBufferMaxSize = 1 },
 			ExportResponseCallback = (_, _) => bufferedResponseReceived.Set(),
@@ -189,6 +194,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -220,6 +226,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -239,6 +246,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -262,6 +270,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -282,6 +291,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -302,6 +312,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -323,6 +334,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -348,6 +360,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -372,6 +385,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -395,6 +409,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 
@@ -417,6 +432,7 @@ public class DirectWriteTests
 
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 		});
 

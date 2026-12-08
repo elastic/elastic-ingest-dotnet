@@ -52,10 +52,11 @@ public static partial class MyContext;
 var options = new IngestChannelOptions<Product>(transport, MyContext.Product.Context);
 using var channel = new IngestChannel<Product>(options);
 
-await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 channel.TryWrite(new Product { Sku = "ABC", Name = "Widget" });
 await channel.WaitForDrainAsync(TimeSpan.FromSeconds(10), ctx);
 ```
+
+The channel creates the templates and the index itself, once, before its first export. Call `await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure)` at startup to fail fast instead, and the channel skips its own. Set `BootstrapMethod = BootstrapMethod.None` when the templates are managed elsewhere.
 
 ### Store a list
 

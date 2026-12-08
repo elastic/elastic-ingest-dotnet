@@ -127,7 +127,7 @@ The source generator populates an `ElasticsearchTypeContext` record at compile t
 
 ## Bootstrap flow
 
-When you call `channel.BootstrapElasticsearchAsync()`:
+When the channel bootstraps (before its first export, or when you call `channel.BootstrapElasticsearchAsync()`):
 
 1. Reads settings and mappings JSON from the generated context
 2. Merges custom analysis (if `ConfigureAnalysis` is configured)

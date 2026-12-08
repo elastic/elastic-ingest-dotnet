@@ -4,21 +4,22 @@
 
 namespace Elastic.Ingest.Elasticsearch;
 
-/// <summary> Controls how to bootstrap target indices or data streams</summary>
+/// <summary>Controls whether and how a channel bootstraps its target indices or data streams.</summary>
 public enum BootstrapMethod
 {
 	/// <summary>
-	/// No Bootstrap of Elasticsearch should occur. The default option.
+	/// No bootstrap of Elasticsearch occurs: the templates and indices are managed elsewhere, or the credentials cannot manage them.
 	/// </summary>
 	None,
 
 	/// <summary>
-	/// Bootstrap Elasticsearch silently, ignoring any failures to do so.
+	/// Bootstrap Elasticsearch silently, ignoring any failures to do so: a channel that could not bootstrap exports anyway.
 	/// </summary>
 	Silent,
 
 	/// <summary>
-	/// Bootstraps Elasticsearch and throws exceptions if it fails to do so.
+	/// Bootstraps Elasticsearch and throws exceptions if it fails to do so. A channel that bootstraps itself rejects the items of the export
+	/// that asked for the bootstrap, and tries again with the next one. The default of a channel.
 	/// </summary>
 	Failure
 }

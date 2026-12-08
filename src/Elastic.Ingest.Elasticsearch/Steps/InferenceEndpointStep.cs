@@ -51,7 +51,7 @@ public class InferenceEndpointStep : BootstrapStep
 		if (exists.ApiCallDetails.HttpStatusCode == 200)
 			return StepOutcome.Skipped("the endpoint exists");
 
-		return Fail($"Expected inference id {_inferenceId} to exist: {exists}", exists.ApiCallDetails.OriginalException);
+		return Fail(Describe($"Expected inference id {_inferenceId} to exist: {exists}", exists.ApiCallDetails), exists.ApiCallDetails.OriginalException);
 	}
 
 	private async Task<StepOutcome> CreateElserInferenceAsync(IngestContext context, CancellationToken ctx)
@@ -65,7 +65,7 @@ public class InferenceEndpointStep : BootstrapStep
 
 		return response.ApiCallDetails.HasSuccessfulStatusCode
 			? StepOutcome.Succeeded()
-			: Fail($"Failure creating inference id {_inferenceId}: {response}", response.ApiCallDetails.OriginalException);
+			: Fail(Describe($"Failure creating inference id {_inferenceId}: {response}", response.ApiCallDetails), response.ApiCallDetails.OriginalException);
 	}
 
 	// language=json

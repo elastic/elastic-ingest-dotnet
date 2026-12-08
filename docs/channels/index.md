@@ -14,8 +14,6 @@ Channels handle the mechanics of getting your documents into Elasticsearch relia
 var options = new IngestChannelOptions<Product>(transport, MyContext.Product.Context);
 using var channel = new IngestChannel<Product>(options);
 
-await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
-
 channel.TryWrite(new Product { Sku = "ABC", Name = "Widget" });
 await channel.WaitForDrainAsync(TimeSpan.FromSeconds(30), ctx);
 ```
@@ -35,7 +33,7 @@ Coming from 0.x? The channels `DataStreamChannel`, `IndexChannel`, `CatalogIndex
 ## Channel lifecycle
 
 1. **Create**: instantiate with options (and optional `ElasticsearchTypeContext` for auto-configuration)
-2. **Bootstrap**: call `BootstrapElasticsearchAsync` to create templates and indices
+2. **Bootstrap**: the channel creates templates and indices itself, once, before its first export. Call `BootstrapElasticsearchAsync` at startup to fail fast instead, or set `BootstrapMethod.None` to leave them alone. See [bootstrap](composable-channel.md#bootstrap)
 3. **Write**: use `TryWrite` (non-blocking) or `WaitToWriteAsync` (with backpressure) to buffer documents
 4. **Drain**: call `WaitForDrainAsync` to flush all buffered documents. It also **completes the channel**: the inbound side is closed, so `TryWrite` and `WaitToWriteAsync` return `false` afterwards and the channel cannot be used for a second run. Drain once, at the end; create a new channel for the next run
 5. **Alias** (optional): call `ApplyAliasesAsync` to swap aliases after indexing

@@ -41,6 +41,7 @@ public class BulkSenderBenchmarks : IDisposable
 
 		_options = new IngestChannelOptions<StockData>(_transport, BenchContext.Index<StockData>("stock-data-v8"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			SerializerContext = StockDataContext.Default
 		};
 		_channel = new IngestChannel<StockData>(_options);
