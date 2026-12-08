@@ -4,7 +4,7 @@ navigation_title: Manual alias
 
 # Manual alias management
 
-Manual alias management gives you full control over when indices rotate. You create time-stamped indices, write to them, and swap aliases after indexing completes. This is the approach used by `IncrementalSyncOrchestrator` and the catalog data pattern.
+Manual alias management gives you full control over when indices rotate. You create time-stamped indices, write to them, and swap aliases after indexing completes. This is the approach used by `IngestWorkflows.IncrementalSync` and the catalog data pattern.
 
 ## How it works
 
@@ -50,7 +50,7 @@ await channel.WaitForDrainAsync(TimeSpan.FromSeconds(30), ctx);
 await channel.ApplyAliasesAsync(string.Empty, ctx);
 ```
 
-Or use `IncrementalSyncOrchestrator`, which calls `CompleteAsync` to handle drain, refresh, and alias swapping together.
+Or use `IngestWorkflows.IncrementalSync`, which calls `CompleteAsync` to handle drain, refresh, and alias swapping together.
 
 ## Related
 

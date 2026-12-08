@@ -40,10 +40,22 @@ Bootstrapping is a plan of steps now, and there is one way to run it.
 
 **A completion that failed after it changed the cluster is resumed, not repeated.** Calling `CompleteAsync` again on the same orchestrator used to run every step again. Now the steps that finished (alias swaps, reindexes, deletes) are kept, writes are refused with `InvalidOperationException` until the next `CompleteAsync`, and that call continues at the first step that did not finish. A failure before the first change still starts over. The [state machines](architecture/state-machines.md) page has the diagram.
 
+**The sync orchestrators are built by `IngestWorkflows`.** `IncrementalSyncOrchestrator<T>` and `DeltaSyncOrchestrator<T>` are internal. Their settings moved from an object initializer to a callback on an options interface (`IIncrementalSyncOptions<T>`, `IDeltaSyncOptions<T>`); the names did not change.
+
+```csharp
+// 0.x
+using var sync = new IncrementalSyncOrchestrator<Product>(transport, primary, secondary) { ForceReindex = true };
+
+// 1.0
+using var sync = IngestWorkflows.IncrementalSync<Product>(transport, primary, secondary, o => o.ForceReindex = true);
+```
+
+`IngestWorkflows.DeltaSync` returns `IDeltaSyncOrchestrator<T>`, which adds `BackfillRolledOverIndicesAsync`.
+
 ## Source
 
 - Parameter names changed to match what they override: `ctx` is `cancellationToken` on `WaitToWriteAsync(CancellationToken)`, `events` is `currentBuffer` and `consumedBufferStatistics` is `statistics` on `RetryBuffer`, and the `@event` of `RetryEvent` and `RejectEvent` is `item`. Positional calls are not affected; a call that names the parameter is.
-- `IncrementalSyncOrchestrator.DrainAllAsync` returns `Task<bool>` instead of `Task`.
+- `ISyncOrchestrator<T>.DrainAllAsync` returns `Task<bool>` instead of `Task`.
 - `BufferOptions.TimeProvider` is new (default `TimeProvider.System`). It is the clock of the channel: the age of a buffer, the flush timer, the retry backoff, the wait of `WaitToWriteAsync` and the limit of `WaitForDrainAsync`. A test passes a `FakeTimeProvider`. The `netstandard` targets of `Elastic.Channels` now depend on `Microsoft.Bcl.TimeProvider`.
 - `WaitToReadResult` is removed: the inbound loop no longer reads through a delay and a result, it is woken by a timer.
 - `ResponseItemsBufferedChannelBase` has a new protected virtual `AllItemsSucceeded(TResponse)`, `false` by default. Override it when your response carries a summary you can trust, and the channel skips matching items to events when nothing failed. `IngestChannelBase` does, from the `errors` flag of the bulk response.

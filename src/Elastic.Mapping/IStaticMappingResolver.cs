@@ -6,7 +6,7 @@ namespace Elastic.Mapping;
 
 /// <summary>
 /// Source-generated resolver that provides an <see cref="ElasticsearchTypeContext"/> together with
-/// AOT-safe setter delegates for batch tracking fields. Used by IncrementalSyncOrchestrator to
+/// AOT-safe setter delegates for batch tracking fields. Used by IngestWorkflows.IncrementalSync to
 /// automatically stamp documents and derive field names for range queries.
 /// </summary>
 /// <typeparam name="T">The document type this resolver is generated for.</typeparam>

@@ -2,9 +2,9 @@
 navigation_title: Incremental sync
 ---
 
-# IncrementalSyncOrchestrator
+# IngestWorkflows.IncrementalSync
 
-`IncrementalSyncOrchestrator<T>` coordinates a full incremental sync workflow with a primary and secondary channel. It handles strategy selection, ingestion routing, alias swapping, reindexing, and cleanup.
+`IngestWorkflows.IncrementalSync` coordinates a full incremental sync workflow with a primary and secondary channel. It handles strategy selection, ingestion routing, alias swapping, reindexing, and cleanup.
 
 ## Strategy decision
 
@@ -108,11 +108,10 @@ In multiplex mode:
 ### Constructor
 
 ```csharp
-var orchestrator = new IncrementalSyncOrchestrator<TEvent>(
+var orchestrator = IngestWorkflows.IncrementalSync<TEvent>(
     ITransport transport,
     ElasticsearchTypeContext primary,
-    ElasticsearchTypeContext secondary
-);
+    ElasticsearchTypeContext secondary);
 ```
 
 ### Properties
@@ -187,11 +186,10 @@ var transport = new DistributedTransport(
     new TransportConfiguration(new Uri("http://localhost:9200"))
 );
 
-using var orchestrator = new IncrementalSyncOrchestrator<KnowledgeArticle>(
+using var orchestrator = IngestWorkflows.IncrementalSync<KnowledgeArticle>(
     transport,
     primary: ExampleMappingContext.KnowledgeArticle.Context,
-    secondary: ExampleMappingContext.KnowledgeArticleSemantic.Context
-);
+    secondary: ExampleMappingContext.KnowledgeArticleSemantic.Context);
 
 // Optional: configure channel options
 orchestrator.ConfigurePrimary = opts =>

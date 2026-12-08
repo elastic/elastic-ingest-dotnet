@@ -13,11 +13,10 @@ var transport = new DistributedTransport(new TransportConfiguration(new Uri("htt
 // ─── Create orchestrator from source-generated mapping contexts ─────────────
 // The orchestrator auto-configures two channels (lexical + semantic) and
 // determines whether to Multiplex or Reindex based on template hash comparison.
-using var orchestrator = new IncrementalSyncOrchestrator<KnowledgeArticle>(
+using var orchestrator = IngestWorkflows.IncrementalSync<KnowledgeArticle>(
 	transport,
 	primary: ExampleMappingContext.KnowledgeArticle.Context,
-	secondary: ExampleMappingContext.KnowledgeArticleSemantic.Context
-);
+	secondary: ExampleMappingContext.KnowledgeArticleSemantic.Context);
 
 // ─── Start: bootstrap + strategy selection ──────────────────────────────────
 var strategy = await orchestrator.StartAsync(BootstrapMethod.Failure);

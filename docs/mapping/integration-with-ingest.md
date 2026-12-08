@@ -186,5 +186,5 @@ The generated resolver interface (`IStaticMappingResolver<T>`) provides:
 - Field name dictionaries (`PropertyToField`, `FieldToProperty`)
 - Typed setter delegates for `BatchIndexDate` and `LastUpdated`
 
-Used by `MappingsBuilder.Merge`, `AnalysisBuilder.Merge`, and `IncrementalSyncOrchestrator`.
+Used by `MappingsBuilder.Merge`, `AnalysisBuilder.Merge`, and `IngestWorkflows.IncrementalSync`.
 :::

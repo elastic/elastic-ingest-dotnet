@@ -35,7 +35,7 @@ namespace Elastic.Ingest.Elasticsearch;
 /// noop when no rollover occurred.
 /// </para>
 /// </summary>
-public class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEvent : class
+internal class DeltaSyncOrchestrator<TEvent> : IDeltaSyncOrchestrator<TEvent> where TEvent : class
 {
 	private readonly ITransport _transport;
 	private readonly ElasticsearchTypeContext _primaryTypeContext;

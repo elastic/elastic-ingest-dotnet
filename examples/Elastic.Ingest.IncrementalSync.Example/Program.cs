@@ -65,19 +65,19 @@ void ConfigureChannel(string label, IngestChannelOptions<RecipeDocument> opts)
 }
 
 // ─── Orchestrator ───────────────────────────────────────────────────────────
-using var orchestrator = new IncrementalSyncOrchestrator<RecipeDocument>(
+using var orchestrator = IngestWorkflows.IncrementalSync<RecipeDocument>(
 	transport,
 	primary: primaryContext,
-	secondary: secondaryContext
-)
-{
-	ConfigurePrimary = opts => ConfigureChannel("primary", opts),
-	ConfigureSecondary = opts => ConfigureChannel("secondary", opts),
-	OnReindexProgress = (label, p) =>
-		Console.WriteLine($"  [{label}] total={p.Total} created={p.Created} updated={p.Updated} deleted={p.Deleted} noops={p.Noops} completed={p.IsCompleted}{(p.Error != null ? $" ERROR={p.Error}" : "")}"),
-	OnDeleteByQueryProgress = (label, p) =>
-		Console.WriteLine($"  [{label}] total={p.Total} deleted={p.Deleted} completed={p.IsCompleted}{(p.Error != null ? $" ERROR={p.Error}" : "")}"),
-};
+	secondary: secondaryContext,
+	o =>
+	{
+		o.ConfigurePrimary = opts => ConfigureChannel("primary", opts);
+		o.ConfigureSecondary = opts => ConfigureChannel("secondary", opts);
+		o.OnReindexProgress = (label, p) =>
+		Console.WriteLine($"  [{label}] total={p.Total} created={p.Created} updated={p.Updated} deleted={p.Deleted} noops={p.Noops} completed={p.IsCompleted}{(p.Error != null ? $" ERROR={p.Error}" : "")}");
+		o.OnDeleteByQueryProgress = (label, p) =>
+		Console.WriteLine($"  [{label}] total={p.Total} deleted={p.Deleted} completed={p.IsCompleted}{(p.Error != null ? $" ERROR={p.Error}" : "")}");
+	});
 
 using var aiOrchestrator = new AiEnrichmentOrchestrator(transport, secondaryContext);
 

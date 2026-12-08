@@ -447,11 +447,10 @@ public class AiEnrichmentIntegrationTests(IngestionCluster cluster) : Integratio
 				await Transport.RequestAsync<StringResponse>(HttpMethod.DELETE, $"/{index.GetProperty("name").GetString()}");
 
 		// Re-bootstrap secondary (create index + template)
-		using var orch = new IncrementalSyncOrchestrator<AiDocumentationPage>(
+		using var orch = IngestWorkflows.IncrementalSync<AiDocumentationPage>(
 			Transport,
 			TestMappingContext.AiDocumentationPageAiPrimary,
-			TestMappingContext.AiDocumentationPageAiSecondary
-		);
+			TestMappingContext.AiDocumentationPageAiSecondary);
 		await orch.StartAsync(BootstrapMethod.Failure);
 
 		// Index a document into the fresh secondary
@@ -514,11 +513,10 @@ public class AiEnrichmentIntegrationTests(IngestionCluster cluster) : Integratio
 			}
 		];
 
-		using var orch = new IncrementalSyncOrchestrator<AiDocumentationPage>(
+		using var orch = IngestWorkflows.IncrementalSync<AiDocumentationPage>(
 			Transport,
 			TestMappingContext.AiDocumentationPageAiPrimary,
-			TestMappingContext.AiDocumentationPageAiSecondary
-		);
+			TestMappingContext.AiDocumentationPageAiSecondary);
 
 		await orch.StartAsync(BootstrapMethod.Failure);
 

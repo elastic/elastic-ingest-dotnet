@@ -40,6 +40,6 @@ var transport = new DistributedTransport(
 
 ## Related
 
-- [Orchestration](../orchestration/index.md): higher-level coordination using `IncrementalSyncOrchestrator`
+- [Orchestration](../orchestration/index.md): higher-level coordination using `IngestWorkflows.IncrementalSync`
 - [Transport layer](../architecture/transport-layer.md): how `ITransport` is configured
 - [Serialization](../advanced/serialization.md): AOT-compatible serialization for document types

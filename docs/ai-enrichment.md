@@ -225,9 +225,9 @@ Console.WriteLine($"Enriched: {result.Enriched}, Failed: {result.Failed}, " +
                   $"Skipped: {result.Skipped}, ReachedLimit: {result.ReachedLimit}");
 ```
 
-## Minimal setup with IncrementalSyncOrchestrator
+## Minimal setup with IngestWorkflows.IncrementalSync
 
-The `IncrementalSyncOrchestrator` manages a primary/secondary index pair with automatic reindexing. Hook AI initialization into its pre-bootstrap phase:
+The `IngestWorkflows.IncrementalSync` manages a primary/secondary index pair with automatic reindexing. Hook AI initialization into its pre-bootstrap phase:
 
 ```csharp
 var transport = /* your ITransport */;
@@ -239,7 +239,7 @@ using var enrichment = new AiEnrichmentOrchestrator(
     new AiEnrichmentOptions { MaxEnrichmentsPerRun = 200 });
 
 // ── Create the sync orchestrator ──
-using var sync = new IncrementalSyncOrchestrator<DocumentationPage>(
+using var sync = IngestWorkflows.IncrementalSync<DocumentationPage>(
     transport,
     MyContext.DocumentationPagePrimary,
     MyContext.DocumentationPageSecondary);

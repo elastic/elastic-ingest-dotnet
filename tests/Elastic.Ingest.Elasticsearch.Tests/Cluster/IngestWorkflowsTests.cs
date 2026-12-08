@@ -46,4 +46,29 @@ public class IngestWorkflowsTests
 		(await run.CompleteAsync()).Should().BeTrue();
 		new SyncDriver(c, SyncKind.Delta).Content(SecondaryRead).Keys.Should().Equal("a");
 	}
+
+	[Test]
+	public async Task TheOptionsOfTheCallbackReachTheRun()
+	{
+		var c = new ModelCluster();
+		var decisions = new System.Collections.Generic.List<string>();
+		var configured = new System.Collections.Generic.List<string>();
+		using var run = IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, Primary(), Secondary(), o =>
+		{
+			o.OnRolloverDecision = d => decisions.Add(d.Label);
+			o.ConfigurePrimary = _ => configured.Add("primary");
+			o.ConfigureSecondary = _ => configured.Add("secondary");
+		});
+		_ = await run.StartAsync(BootstrapMethod.Failure);
+		decisions.Should().BeEquivalentTo(["primary", "secondary"]);
+		configured.Should().BeEquivalentTo(["primary", "secondary"]);
+	}
+
+	[Test]
+	public void TheDeltaPresetOffersTheBackfill()
+	{
+		var c = new ModelCluster();
+		using var run = IngestWorkflows.DeltaSync<ModelDocument>(c.Transport, Primary(), Secondary(), o => o.ConfigurePrimary = _ => { });
+		run.Should().BeAssignableTo<IDeltaSyncOrchestrator<ModelDocument>>();
+	}
 }

@@ -2,7 +2,7 @@ assembly Elastic.Ingest.Elasticsearch
 using Elastic.Channels: IngestAllResult
 using struct Elastic.Channels: IngestProgress
 using interface Elastic.Channels: IBufferedChannel<>
-using Elastic.Channels.Diagnostics: IChannelCallbacks<,>, IChannelDiagnosticsListener
+using Elastic.Channels.Diagnostics: IChannelCallbacks<,>
 using Elastic.Ingest.Transport: TransportChannelBase<,,,>, TransportChannelOptionsBase<,,>
 using Elastic.Mapping: AiIndexActor, AiInfrastructure, ElasticsearchTypeContext, IAiEnrichmentProvider, IStaticMappingResolver<>
 using struct Elastic.Mapping: WiredStreamIngestEndpoint
@@ -45,33 +45,29 @@ namespace Elastic.Ingest.Elasticsearch
     string SecondaryWriteAlias { get; init; }
     IngestSyncStrategy Strategy { get; init; }
 
-  class DeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent>, IBufferedChannel<TEvent>, IDisposable where TEvent : class
-    DeltaSyncOrchestrator(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary)
-    DeltaSyncOrchestrator(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary)
-    string BatchIndexDateField { get; init; }
-    DateTimeOffset BatchTimestamp { get; }
-    Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; init; }
-    Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; init; }
-    IChannelDiagnosticsListener? DiagnosticsListener { get; }
-    string LastUpdatedField { get; init; }
-    Func<DeltaOrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; init; }
-    Action<string, ReindexProgress>? OnReindexProgress { get; init; }
-    Action<IndexRolloverInfo>? OnRolloverDecision { get; init; }
-    AiIndexActor? Provenance { get; init; }
-    IngestSyncStrategy Strategy { get; }
-    ISyncOrchestrator<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
-    IAsyncEnumerable<RolloverBackfillProgress> BackfillRolledOverIndicesAsync([EnumeratorCancellation] CancellationToken ct = default)
-    Task<bool> CompleteAsync(TimeSpan? drainMaxWait = default, CancellationToken ctx = default)
-    void Dispose()
-    Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
-    bool TryWrite(TEvent item)
-    bool TryWriteMany(IEnumerable<TEvent> events)
-    Task<bool> WaitToWriteAsync(TEvent item, CancellationToken ctx = default)
-    Task<bool> WaitToWriteManyAsync(IEnumerable<TEvent> events, CancellationToken ctx = default)
+  interface IDeltaSyncOptions<TEvent> : ISyncOptions<TEvent> where TEvent : class
+    Func<DeltaOrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; set; }
+
+  interface IDeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent>, IBufferedChannel<TEvent>, IDisposable where TEvent : class
+    IAsyncEnumerable<RolloverBackfillProgress> BackfillRolledOverIndicesAsync(CancellationToken ct = default)
 
   interface IElasticsearchEventWriter<TEvent>
     Action<ArrayBufferWriter<byte>, TEvent>? WriteToArrayBuffer { get; set; }
     Func<Stream, TEvent, CancellationToken, Task>? WriteToStreamAsync { get; set; }
+
+  interface IIncrementalSyncOptions<TEvent> : ISyncOptions<TEvent> where TEvent : class
+    bool ForceReindex { get; set; }
+    Action<string, DeleteByQueryProgress>? OnDeleteByQueryProgress { get; set; }
+    Func<OrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; set; }
+
+  interface ISyncOptions<TEvent> where TEvent : class
+    string BatchIndexDateField { get; set; }
+    Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
+    Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
+    string LastUpdatedField { get; set; }
+    Action<string, ReindexProgress>? OnReindexProgress { get; set; }
+    Action<IndexRolloverInfo>? OnRolloverDecision { get; set; }
+    AiIndexActor? Provenance { get; set; }
 
   interface ISyncOrchestratorContext
     DateTimeOffset BatchTimestamp { get; }
@@ -89,34 +85,6 @@ namespace Elastic.Ingest.Elasticsearch
     ISyncOrchestrator<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
     Task<bool> CompleteAsync(TimeSpan? drainMaxWait = default, CancellationToken ctx = default)
     Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
-
-  class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent>, IBufferedChannel<TEvent>, IDisposable where TEvent : class
-    IncrementalSyncOrchestrator(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary)
-    IncrementalSyncOrchestrator(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary)
-    string BatchIndexDateField { get; init; }
-    DateTimeOffset BatchTimestamp { get; }
-    Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; init; }
-    Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; init; }
-    IChannelDiagnosticsListener? DiagnosticsListener { get; }
-    bool ForceReindex { get; init; }
-    string LastUpdatedField { get; init; }
-    Action<string, DeleteByQueryProgress>? OnDeleteByQueryProgress { get; init; }
-    Func<OrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; init; }
-    Action<string, ReindexProgress>? OnReindexProgress { get; init; }
-    Action<IndexRolloverInfo>? OnRolloverDecision { get; init; }
-    AiIndexActor? Provenance { get; init; }
-    IngestSyncStrategy Strategy { get; }
-    ISyncOrchestrator<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
-    Task<bool> ApplyAllAliasesAsync(CancellationToken ctx = default)
-    Task<bool> CompleteAsync(TimeSpan? drainMaxWait = default, CancellationToken ctx = default)
-    void Dispose()
-    Task<bool> DrainAllAsync(TimeSpan? maxWait = default, CancellationToken ctx = default)
-    Task<bool> RefreshAllAsync(CancellationToken ctx = default)
-    Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
-    bool TryWrite(TEvent item)
-    bool TryWriteMany(IEnumerable<TEvent> events)
-    Task<bool> WaitToWriteAsync(TEvent item, CancellationToken ctx = default)
-    Task<bool> WaitToWriteManyAsync(IEnumerable<TEvent> events, CancellationToken ctx = default)
 
   record IndexRolloverInfo : IEquatable<IndexRolloverInfo>
     protected IndexRolloverInfo(IndexRolloverInfo original)
@@ -211,8 +179,10 @@ namespace Elastic.Ingest.Elasticsearch
     Multiplex = 1
 
   static class IngestWorkflows
-    static ISyncOrchestrator<TEvent> DeltaSync<TEvent>(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary) where TEvent : class
-    static ISyncOrchestrator<TEvent> IncrementalSync<TEvent>(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary) where TEvent : class
+    static IDeltaSyncOrchestrator<TEvent> DeltaSync<TEvent>(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary, Action<IDeltaSyncOptions<TEvent>>? configure = null) where TEvent : class
+    static IDeltaSyncOrchestrator<TEvent> DeltaSync<TEvent>(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary, Action<IDeltaSyncOptions<TEvent>>? configure = null) where TEvent : class
+    static ISyncOrchestrator<TEvent> IncrementalSync<TEvent>(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary, Action<IIncrementalSyncOptions<TEvent>>? configure = null) where TEvent : class
+    static ISyncOrchestrator<TEvent> IncrementalSync<TEvent>(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary, Action<IIncrementalSyncOptions<TEvent>>? configure = null) where TEvent : class
 
   sealed class OrchestratedIngestResult
     bool Completed { get; }

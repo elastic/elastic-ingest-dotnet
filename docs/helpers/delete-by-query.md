@@ -8,7 +8,7 @@ navigation_title: Delete by query
 
 ## When to use
 
-Use delete-by-query for bulk deletion of documents matching a query -- cleaning up old data, removing a subset after migration, or pruning stale records. This is the same pattern used by `IncrementalSyncOrchestrator` to clean up old documents after alias swaps. See [incremental sync](../orchestration/incremental-sync.md).
+Use delete-by-query for bulk deletion of documents matching a query -- cleaning up old data, removing a subset after migration, or pruning stale records. This is the same pattern used by `IngestWorkflows.IncrementalSync` to clean up old documents after alias swaps. See [incremental sync](../orchestration/incremental-sync.md).
 
 ## Basic usage
 
