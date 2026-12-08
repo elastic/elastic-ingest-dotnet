@@ -20,7 +20,7 @@ namespace Elastic.Ingest.Elasticsearch.Tests.Bulk;
 /// <summary>Loading a finite source through an orchestrator (docs/orchestration): every document reaches the channels, the aliases move only after the drain, a failed or cancelled read changes nothing.</summary>
 public class OrchestratorPullProperties
 {
-	private static ISyncOrchestrator<TestDocument> Create(bool delta, ScriptedTransport t)
+	private static IIngestRun<TestDocument> Create(bool delta, ScriptedTransport t)
 	{
 		var primary = OrchestratorDrainTests.Context("primary-docs", "primary-search", "primary-docs-*");
 		var secondary = OrchestratorDrainTests.Context("secondary-docs", "secondary-search", "secondary-docs-*");
@@ -170,19 +170,19 @@ public class OrchestratorPullProperties
 		fake.Writes.Should().Be(3, "the read stops at the first refusal");
 	}
 
-	private sealed class RefusingOrchestrator(int acceptFirst) : ISyncOrchestrator<TestDocument>
+	private sealed class RefusingOrchestrator(int acceptFirst) : IIngestRun<TestDocument>
 	{
 		public bool Completed { get; private set; }
 		public int Writes { get; private set; }
 		public DateTimeOffset BatchTimestamp => DateTimeOffset.UnixEpoch;
 		public IngestSyncStrategy Strategy => default;
-		public Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default) => Task.FromResult<ISyncOrchestratorContext>(null!);
+		public Task<IIngestRunContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default) => Task.FromResult<IIngestRunContext>(null!);
 		public Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default)
 		{
 			Completed = true;
 			return Task.FromResult(true);
 		}
-		public ISyncOrchestrator<TestDocument> AddPreBootstrapTask(Func<Elastic.Transport.ITransport, CancellationToken, Task> task) => this;
+		public IIngestRun<TestDocument> AddPreBootstrapTask(Func<Elastic.Transport.ITransport, CancellationToken, Task> task) => this;
 		public bool TryWrite(TestDocument item) => true;
 		public bool TryWriteMany(IEnumerable<TestDocument> events) => true;
 		public Task<bool> WaitToWriteAsync(TestDocument item, CancellationToken ctx = default) => Task.FromResult(++Writes <= acceptFirst);

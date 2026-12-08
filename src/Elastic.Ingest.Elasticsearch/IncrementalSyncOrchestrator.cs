@@ -31,7 +31,7 @@ public record IndexRolloverInfo(string Label, string LocalHash, string RemoteHas
 /// Context returned by <see cref="IncrementalSyncOrchestrator{TEvent}.StartAsync"/> and passed
 /// to <see cref="IncrementalSyncOrchestrator{TEvent}.OnPostComplete"/> hooks.
 /// </summary>
-public class OrchestratorContext<TEvent> : ISyncOrchestratorContext where TEvent : class
+public class OrchestratorContext<TEvent> : IIngestRunContext where TEvent : class
 {
 	/// <summary> The resolved ingest strategy (Reindex or Multiplex). </summary>
 	public IngestSyncStrategy Strategy { get; init; }
@@ -66,7 +66,7 @@ public class OrchestratorContext<TEvent> : ISyncOrchestratorContext where TEvent
 /// has changed, a new backing index is created and all data is reindexed from primary.
 /// Multiplex (write to both) is only used when creating entirely new backing indices.
 /// </summary>
-internal class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEvent : class
+internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TEvent : class
 {
 	private readonly ITransport _transport;
 	private readonly ElasticsearchTypeContext _primaryTypeContext;
@@ -207,7 +207,7 @@ internal class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> w
 	/// <summary>
 	/// Adds a task that runs before channel bootstrap (e.g., creating synonym sets or query rules).
 	/// </summary>
-	public ISyncOrchestrator<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
+	public IIngestRun<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
 	{
 		_preBootstrapTasks.Add(task);
 		return this;
@@ -220,7 +220,7 @@ internal class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> w
 	/// hash changed, a new backing index is created and all data is reindexed from primary.
 	/// Multiplex (write to both) is only used when creating entirely new backing indices.
 	/// </summary>
-	public async Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default) =>
+	public async Task<IIngestRunContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default) =>
 		await _lifecycle.StartAsync(() => StartCoreAsync(method, ctx), () =>
 		{
 			_primaryChannel?.Dispose();
@@ -229,7 +229,7 @@ internal class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> w
 			_secondaryChannel = null;
 		}).ConfigureAwait(false);
 
-	private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod method, CancellationToken ctx = default)
+	private async Task<IIngestRunContext> StartCoreAsync(BootstrapMethod method, CancellationToken ctx = default)
 	{
 		// 1. Run pre-bootstrap tasks
 		foreach (var task in _preBootstrapTasks)

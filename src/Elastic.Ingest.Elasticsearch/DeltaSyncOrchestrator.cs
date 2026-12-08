@@ -35,7 +35,7 @@ namespace Elastic.Ingest.Elasticsearch;
 /// noop when no rollover occurred.
 /// </para>
 /// </summary>
-internal class DeltaSyncOrchestrator<TEvent> : IDeltaSyncOrchestrator<TEvent> where TEvent : class
+internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEvent : class
 {
 	private readonly ITransport _transport;
 	private readonly ElasticsearchTypeContext _primaryTypeContext;
@@ -173,7 +173,7 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaSyncOrchestrator<TEvent> wh
 	/// <summary>
 	/// Adds a task that runs before channel bootstrap (e.g., creating synonym sets or query rules).
 	/// </summary>
-	public ISyncOrchestrator<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
+	public IIngestRun<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
 	{
 		_preBootstrapTasks.Add(task);
 		return this;
@@ -186,7 +186,7 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaSyncOrchestrator<TEvent> wh
 	/// completed (via <see cref="BackfillRolledOverIndicesAsync"/>) before calling
 	/// <see cref="TryWrite"/>.
 	/// </summary>
-	public async Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default) =>
+	public async Task<IIngestRunContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default) =>
 		await _lifecycle.StartAsync(() => StartCoreAsync(method, ctx), () =>
 		{
 			_primaryChannel?.Dispose();
@@ -195,7 +195,7 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaSyncOrchestrator<TEvent> wh
 			_secondaryChannel = null;
 		}).ConfigureAwait(false);
 
-	private async Task<ISyncOrchestratorContext> StartCoreAsync(BootstrapMethod method, CancellationToken ctx = default)
+	private async Task<IIngestRunContext> StartCoreAsync(BootstrapMethod method, CancellationToken ctx = default)
 	{
 		foreach (var task in _preBootstrapTasks)
 			await task(_transport, ctx).ConfigureAwait(false);

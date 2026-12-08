@@ -256,7 +256,7 @@ public class OrchestratorDrainTests
 				: ScriptedResponse.Raw("{}"));
 			var primary = Context("primary-docs", "primary-search", "primary-docs-*");
 			var secondary = Context("secondary-docs", "secondary-search", "secondary-docs-*");
-			ISyncOrchestrator<TestDocument> orchestrator = delta
+			IIngestRun<TestDocument> orchestrator = delta
 				? new DeltaSyncOrchestrator<TestDocument>(t.Transport, primary, secondary)
 				{
 					ConfigurePrimary = o => o.BufferOptions.TimeProvider = time,

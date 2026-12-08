@@ -44,7 +44,7 @@ public class RolloverBackfillProgress
 /// Context returned by <see cref="DeltaSyncOrchestrator{TEvent}.StartAsync"/> and passed
 /// to <see cref="DeltaSyncOrchestrator{TEvent}.OnPostComplete"/> hooks.
 /// </summary>
-public class DeltaOrchestratorContext<TEvent> : ISyncOrchestratorContext where TEvent : class
+public class DeltaOrchestratorContext<TEvent> : IIngestRunContext where TEvent : class
 {
 	/// <summary>The resolved ingest strategy (Reindex or Multiplex). Diagnostic; auto-resolved.</summary>
 	public IngestSyncStrategy Strategy { get; init; }

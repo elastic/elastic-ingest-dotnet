@@ -69,7 +69,7 @@ public class IngestWorkflowsTests
 	{
 		var c = new ModelCluster();
 		using var run = IngestWorkflows.DeltaSync<ModelDocument>(c.Transport, Primary(), Secondary(), o => o.ConfigurePrimary = _ => { });
-		run.Should().BeAssignableTo<IDeltaSyncOrchestrator<ModelDocument>>();
+		run.Should().BeAssignableTo<IDeltaIngestRun<ModelDocument>>();
 	}
 
 	[Test]
