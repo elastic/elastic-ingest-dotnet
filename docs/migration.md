@@ -55,6 +55,7 @@ using var sync = IngestWorkflows.IncrementalSync<Product>(transport, primary, se
 ## Source
 
 - Parameter names changed to match what they override: `ctx` is `cancellationToken` on `WaitToWriteAsync(CancellationToken)`, `events` is `currentBuffer` and `consumedBufferStatistics` is `statistics` on `RetryBuffer`, and the `@event` of `RetryEvent` and `RejectEvent` is `item`. Positional calls are not affected; a call that names the parameter is.
+- `ISyncOrchestrator<T>` no longer extends `IBufferedChannel<T>`: it declares `TryWrite`, `WaitToWriteAsync`, `TryWriteMany` and `WaitToWriteManyAsync` itself, and `DiagnosticsListener` is gone (it was always `null` on an orchestrator).
 - `ISyncOrchestrator<T>.DrainAllAsync` returns `Task<bool>` instead of `Task`.
 - `BufferOptions.TimeProvider` is new (default `TimeProvider.System`). It is the clock of the channel: the age of a buffer, the flush timer, the retry backoff, the wait of `WaitToWriteAsync` and the limit of `WaitForDrainAsync`. A test passes a `FakeTimeProvider`. The `netstandard` targets of `Elastic.Channels` now depend on `Microsoft.Bcl.TimeProvider`.
 - `WaitToReadResult` is removed: the inbound loop no longer reads through a delay and a result, it is woken by a timer.
