@@ -167,7 +167,7 @@ public sealed class EdgeNGramFilterBuilder
 		return this;
 	}
 
-	/// <summary>Sets the edge side (front or back).</summary>
+	/// <summary>Sets the edge side (front or back). Elasticsearch deprecated the <c>side</c> parameter in 8.16 but still accepts it; use a <c>reverse</c> filter before and after the filter to cut grams from the back.</summary>
 	public EdgeNGramFilterBuilder Side(string side)
 	{
 		_side = side;
@@ -289,7 +289,7 @@ public sealed class StemmerOverrideFilterBuilder
 	}
 }
 
-/// <summary>Builder for shingle token filters.</summary>
+/// <summary>Builder for shingle token filters. Elasticsearch rejects an index whose shingle size difference (max minus min, plus one with unigrams) exceeds <c>index.max_shingle_diff</c> (default 3); this library does not set it for you, since it is not available on Serverless.</summary>
 public sealed class ShingleFilterBuilder
 {
 	private readonly TokenFilterBuilder _parent;
@@ -835,7 +835,7 @@ public sealed class LengthFilterBuilder
 	}
 }
 
-/// <summary>Builder for ngram token filters.</summary>
+/// <summary>Builder for ngram token filters. Elasticsearch rejects an index when max_gram minus min_gram exceeds <c>index.max_ngram_diff</c> (default 1); set it through the index settings of the type when you need a wider range.</summary>
 public sealed class NGramFilterBuilder
 {
 	private readonly TokenFilterBuilder _parent;

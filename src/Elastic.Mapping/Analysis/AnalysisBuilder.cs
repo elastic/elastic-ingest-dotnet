@@ -107,11 +107,11 @@ public sealed class AnalysisBuilder
 	/// </summary>
 	public AnalysisSettings Build()
 	{
-		var analyzers = ToDictionary(_analyzers, "analyzer");
-		var tokenizers = ToDictionary(_tokenizers, "tokenizer");
-		var tokenFilters = ToDictionary(_tokenFilters, "token filter");
-		var normalizers = ToDictionary(_normalizers, "normalizer");
-		var charFilters = ToDictionary(_charFilters, "char filter");
+		var analyzers = ToDictionary(_analyzers, "analyzer", AnalysisValidator.Analyzer);
+		var tokenizers = ToDictionary(_tokenizers, "tokenizer", AnalysisValidator.Tokenizer);
+		var tokenFilters = ToDictionary(_tokenFilters, "token filter", AnalysisValidator.TokenFilter);
+		var normalizers = ToDictionary(_normalizers, "normalizer", null);
+		var charFilters = ToDictionary(_charFilters, "char filter", AnalysisValidator.CharFilter);
 
 		foreach (var source in _mergeSources)
 		{
@@ -124,7 +124,11 @@ public sealed class AnalysisBuilder
 
 		return new(analyzers, tokenizers, tokenFilters, normalizers, charFilters);
 
-		static Dictionary<string, TDefinition> ToDictionary<TDefinition>(List<(string Name, TDefinition Definition)> components, string kind)
+		static Dictionary<string, TDefinition> ToDictionary<TDefinition>(
+			List<(string Name, TDefinition Definition)> components,
+			string kind,
+			Action<string, TDefinition>? validate
+		)
 		{
 			var result = new Dictionary<string, TDefinition>(components.Count);
 			foreach (var (name, definition) in components)
@@ -135,6 +139,7 @@ public sealed class AnalysisBuilder
 						nameof(name)
 					);
 
+				validate?.Invoke(name, definition);
 				result[name] = definition;
 			}
 			return result;
