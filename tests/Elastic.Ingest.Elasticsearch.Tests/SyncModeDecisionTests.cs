@@ -21,16 +21,16 @@ public class SyncModeDecisionTests
 	[Test]
 	public void TheDecisionIsTheTruthTableOfTheOrchestrators()
 	{
-		var expected = new Dictionary<(bool, bool, bool), IngestSyncStrategy>
+		var expected = new Dictionary<(bool, bool, bool), SyncMode>
 		{
-			[(false, false, false)] = IngestSyncStrategy.Multiplex,
-			[(false, false, true)] = IngestSyncStrategy.Multiplex,
-			[(false, true, false)] = IngestSyncStrategy.Multiplex,
-			[(false, true, true)] = IngestSyncStrategy.Multiplex,
-			[(true, false, false)] = IngestSyncStrategy.Reindex,
-			[(true, false, true)] = IngestSyncStrategy.Multiplex,
-			[(true, true, false)] = IngestSyncStrategy.Reindex,
-			[(true, true, true)] = IngestSyncStrategy.Multiplex,
+			[(false, false, false)] = SyncMode.Multiplex,
+			[(false, false, true)] = SyncMode.Multiplex,
+			[(false, true, false)] = SyncMode.Multiplex,
+			[(false, true, true)] = SyncMode.Multiplex,
+			[(true, false, false)] = SyncMode.Reindex,
+			[(true, false, true)] = SyncMode.Multiplex,
+			[(true, true, false)] = SyncMode.Reindex,
+			[(true, true, true)] = SyncMode.Multiplex,
 		};
 		Inputs().Count().Should().Be(8);
 		foreach (var (e, p, s) in Inputs())
@@ -41,14 +41,14 @@ public class SyncModeDecisionTests
 	public void ReindexNeedsALiveSecondary()
 	{
 		foreach (var (e, p, s) in Inputs().Where(i => !i.SecondaryExists))
-			SyncModeDecision.Decide(e, p, s).Should().Be(IngestSyncStrategy.Multiplex);
+			SyncModeDecision.Decide(e, p, s).Should().Be(SyncMode.Multiplex);
 	}
 
 	[Test]
 	public void ARolledSecondaryIsMultiplexed()
 	{
 		foreach (var (e, p, s) in Inputs().Where(i => i.SecondaryRolledOver))
-			SyncModeDecision.Decide(e, p, s).Should().Be(IngestSyncStrategy.Multiplex, "a rebuilt secondary is fresh, so the branch that reindexes a rolled secondary can never be reached");
+			SyncModeDecision.Decide(e, p, s).Should().Be(SyncMode.Multiplex, "a rebuilt secondary is fresh, so the branch that reindexes a rolled secondary can never be reached");
 	}
 
 	[Test]

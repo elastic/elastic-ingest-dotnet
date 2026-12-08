@@ -150,8 +150,8 @@ internal sealed class SyncCompletion<TEvent> where TEvent : class
 	private string? _secondaryTarget { get => Journal.SecondaryTarget; set => Journal.SecondaryTarget = value; }
 
 	/// <summary>The completion of an incremental sync: Reindex mode also deletes what the run did not send.</summary>
-	public StepPlan IncrementalPlan(IngestSyncStrategy strategy) =>
-		strategy == IngestSyncStrategy.Multiplex
+	public StepPlan IncrementalPlan(SyncMode strategy) =>
+		strategy == SyncMode.Multiplex
 			? Plan(
 				RefreshPrimary(),
 				SwapPrimary(),
@@ -174,8 +174,8 @@ internal sealed class SyncCompletion<TEvent> where TEvent : class
 			);
 
 	/// <summary>The completion of a delta sync: it never deletes.</summary>
-	public StepPlan DeltaPlan(IngestSyncStrategy strategy) =>
-		strategy == IngestSyncStrategy.Multiplex
+	public StepPlan DeltaPlan(SyncMode strategy) =>
+		strategy == SyncMode.Multiplex
 			? Plan(RefreshPrimary(), SwapPrimary(), RefreshSecondary(), SwapSecondary())
 			: Plan(
 				RefreshPrimary(),

@@ -19,7 +19,7 @@ internal sealed class SyncStartResult<TEvent> where TEvent : class
 	public required IngestChannel<TEvent> Secondary { get; init; }
 	public required string PrimaryIndexName { get; init; }
 	public required string SecondaryIndexName { get; init; }
-	public required IngestSyncStrategy Strategy { get; init; }
+	public required SyncMode Strategy { get; init; }
 	public required bool PrimaryRolledOver { get; init; }
 	public required bool SecondaryRolledOver { get; init; }
 	public required IndexRolloverInfo PrimaryRollover { get; init; }
@@ -144,7 +144,7 @@ internal sealed class SyncStart<TEvent> where TEvent : class
 
 		string? secondaryReindexTarget = null;
 		var cutoff = default(DateTimeOffset);
-		if (strategy == IngestSyncStrategy.Reindex)
+		if (strategy == SyncMode.Reindex)
 		{
 			// the secondary exists and did not roll over, so it is reindexed in place
 			secondaryReindexTarget = await SyncOps.ResolveExistingIndexAsync(Transport, SecondaryWriteAlias, ctx).ConfigureAwait(false);

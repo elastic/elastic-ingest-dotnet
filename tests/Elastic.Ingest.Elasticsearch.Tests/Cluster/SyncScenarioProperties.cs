@@ -45,7 +45,7 @@ public sealed class SyncReference(SyncKind kind)
 
 	public SortedDictionary<string, string> Secondary => _secondary;
 
-	public record Expected(bool PrimaryRolledOver, bool SecondaryRolledOver, IngestSyncStrategy Strategy);
+	public record Expected(bool PrimaryRolledOver, bool SecondaryRolledOver, SyncMode Strategy);
 
 	public Expected Step(GeneratedRun run)
 	{
@@ -53,7 +53,7 @@ public sealed class SyncReference(SyncKind kind)
 		var primaryRolled = first || run.PrimaryVariant != _lastPrimaryVariant;
 		var secondaryRolled = first || run.SecondaryVariant != _lastSecondaryVariant;
 		// the secondary is reindexed when it exists and its template did not change, and written directly when it has to be built
-		var strategy = !first && !secondaryRolled ? IngestSyncStrategy.Reindex : IngestSyncStrategy.Multiplex;
+		var strategy = !first && !secondaryRolled ? SyncMode.Reindex : SyncMode.Multiplex;
 		var sent = run.Sent.ToDictionary(d => d.Id, d => d.Content);
 
 		if (kind == SyncKind.Incremental)

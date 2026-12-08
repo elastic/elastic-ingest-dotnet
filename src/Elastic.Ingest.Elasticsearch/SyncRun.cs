@@ -30,7 +30,7 @@ internal abstract class SyncRun<TEvent> : IIngestRun<TEvent> where TEvent : clas
 	protected readonly CompletionJournal _journal = new();
 	protected IngestChannel<TEvent>? _primaryChannel;
 	protected IngestChannel<TEvent>? _secondaryChannel;
-	protected IngestSyncStrategy _strategy = IngestSyncStrategy.Multiplex;
+	protected SyncMode _strategy = SyncMode.Multiplex;
 
 	protected string? _primaryWriteAlias;
 	protected string? _secondaryWriteAlias;
@@ -61,7 +61,7 @@ internal abstract class SyncRun<TEvent> : IIngestRun<TEvent> where TEvent : clas
 	}
 
 	/// <summary> The resolved ingest strategy after <see cref="StartAsync"/> completes. </summary>
-	public IngestSyncStrategy Strategy => _strategy;
+	public SyncMode Strategy => _strategy;
 
 	/// <summary> The timestamp stamped on every document of this run. </summary>
 	public DateTimeOffset BatchTimestamp => _batchTimestamp;
@@ -126,7 +126,7 @@ internal abstract class SyncRun<TEvent> : IIngestRun<TEvent> where TEvent : clas
 		EnsureStarted();
 		BeforeWrite();
 		StampDocument(item);
-		if (_strategy == IngestSyncStrategy.Multiplex)
+		if (_strategy == SyncMode.Multiplex)
 			return _primaryChannel!.TryWrite(item) && _secondaryChannel!.TryWrite(item);
 		return _primaryChannel!.TryWrite(item);
 	}
@@ -137,7 +137,7 @@ internal abstract class SyncRun<TEvent> : IIngestRun<TEvent> where TEvent : clas
 		EnsureStarted();
 		BeforeWrite();
 		StampDocument(item);
-		if (_strategy == IngestSyncStrategy.Multiplex)
+		if (_strategy == SyncMode.Multiplex)
 			return WaitToWriteBothAsync(item, ctx);
 		return _primaryChannel!.WaitToWriteAsync(item, ctx);
 	}

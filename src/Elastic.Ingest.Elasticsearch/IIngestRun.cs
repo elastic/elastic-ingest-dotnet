@@ -19,7 +19,7 @@ namespace Elastic.Ingest.Elasticsearch;
 public interface IIngestRunContext
 {
 	/// <summary> The resolved ingest strategy (Reindex or Multiplex). </summary>
-	IngestSyncStrategy Strategy { get; }
+	SyncMode Strategy { get; }
 
 	/// <summary> The batch timestamp stamped on every document in this run. </summary>
 	DateTimeOffset BatchTimestamp { get; }
@@ -100,5 +100,5 @@ public interface IIngestRun<TEvent> : IDisposable where TEvent : class
 	DateTimeOffset BatchTimestamp { get; }
 
 	/// <summary> The resolved ingest strategy after <see cref="StartAsync"/> completes. </summary>
-	IngestSyncStrategy Strategy { get; }
+	SyncMode Strategy { get; }
 }

@@ -84,7 +84,7 @@ public class IncrementalSyncOrchestratorTests
 	{
 		using var orchestrator = CreateOrchestrator(Transport);
 
-		orchestrator.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		orchestrator.Strategy.Should().Be(SyncMode.Multiplex);
 		orchestrator.LastUpdatedField.Should().Be("last_updated");
 		orchestrator.BatchIndexDateField.Should().Be("batch_index_date");
 		orchestrator.BatchTimestamp.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromSeconds(5));
@@ -106,8 +106,8 @@ public class IncrementalSyncOrchestratorTests
 		using var orchestrator = CreateOrchestrator(Transport);
 
 		var context = await orchestrator.StartAsync(BootstrapMethod.Silent);
-		context.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
-		orchestrator.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		context.Strategy.Should().Be(SyncMode.Multiplex);
+		orchestrator.Strategy.Should().Be(SyncMode.Multiplex);
 	}
 
 	[Test]
@@ -188,7 +188,7 @@ public class IncrementalSyncOrchestratorTests
 		using var orchestrator = CreateOrchestrator(Transport);
 
 		await orchestrator.StartAsync(BootstrapMethod.Silent);
-		orchestrator.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		orchestrator.Strategy.Should().Be(SyncMode.Multiplex);
 
 		var result = orchestrator.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
 		result.Should().BeTrue();
@@ -320,7 +320,7 @@ public class IncrementalSyncOrchestratorTests
 		using var orchestrator = CreateSimpleOrchestrator(Transport);
 
 		await orchestrator.StartAsync(BootstrapMethod.Silent);
-		orchestrator.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		orchestrator.Strategy.Should().Be(SyncMode.Multiplex);
 
 		orchestrator.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UtcNow });
 
@@ -333,7 +333,7 @@ public class IncrementalSyncOrchestratorTests
 	{
 		using var orchestrator = CreateSimpleOrchestrator(Transport);
 		await orchestrator.StartAsync(BootstrapMethod.Silent);
-		orchestrator.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		orchestrator.Strategy.Should().Be(SyncMode.Multiplex);
 		var sw = Stopwatch.StartNew();
 		var result = await orchestrator.CompleteAsync(drainMaxWait: TimeSpan.FromSeconds(10)).ConfigureAwait(false);
 		sw.Stop();

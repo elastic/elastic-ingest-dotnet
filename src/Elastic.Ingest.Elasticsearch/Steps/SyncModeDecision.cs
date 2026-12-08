@@ -14,6 +14,6 @@ internal static class SyncModeDecision
 	/// <param name="secondaryExists">The write alias of the secondary existed before the run.</param>
 	/// <param name="primaryRolledOver">The primary got a new index because its template changed. It does not decide the mode: a secondary that is still good is reindexed whatever the primary did.</param>
 	/// <param name="secondaryRolledOver">The secondary got a new index because its template changed.</param>
-	public static IngestSyncStrategy Decide(bool secondaryExists, bool primaryRolledOver, bool secondaryRolledOver) =>
-		secondaryExists && !secondaryRolledOver ? IngestSyncStrategy.Reindex : IngestSyncStrategy.Multiplex;
+	public static SyncMode Decide(bool secondaryExists, bool primaryRolledOver, bool secondaryRolledOver) =>
+		secondaryExists && !secondaryRolledOver ? SyncMode.Reindex : SyncMode.Multiplex;
 }

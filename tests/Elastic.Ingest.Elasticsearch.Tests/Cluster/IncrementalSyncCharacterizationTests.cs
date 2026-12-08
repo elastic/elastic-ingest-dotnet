@@ -33,7 +33,7 @@ public class IncrementalSyncCharacterizationTests
 		var run = await d.RunAsync(Docs("a", "b", "c"));
 
 		run.Completed.Should().BeTrue();
-		run.Strategy.Should().Be(IngestSyncStrategy.Multiplex, "nothing exists yet, so both indices are written directly");
+		run.Strategy.Should().Be(SyncMode.Multiplex, "nothing exists yet, so both indices are written directly");
 		d.Content(PrimaryRead).Keys.Should().Equal("a", "b", "c");
 		d.Content(SecondaryRead).Keys.Should().Equal("a", "b", "c");
 		c.IndicesOf(PrimaryRead).Should().ContainSingle();
@@ -50,7 +50,7 @@ public class IncrementalSyncCharacterizationTests
 		var run = await d.RunAsync(Docs("b", "c", "d"));
 
 		run.Completed.Should().BeTrue();
-		run.Strategy.Should().Be(IngestSyncStrategy.Reindex);
+		run.Strategy.Should().Be(SyncMode.Reindex);
 		d.Content(PrimaryRead).Keys.Should().Equal("b", "c", "d");
 		// the secondary lost the document the run did not send
 		d.Content(SecondaryRead).Keys.Should().Equal("b", "c", "d");
@@ -69,7 +69,7 @@ public class IncrementalSyncCharacterizationTests
 		run.Completed.Should().BeTrue();
 		run.PrimaryRolledOver.Should().BeTrue();
 		run.SecondaryRolledOver.Should().BeFalse();
-		run.Strategy.Should().Be(IngestSyncStrategy.Reindex, "a secondary that exists and did not change is reindexed, whatever the primary did");
+		run.Strategy.Should().Be(SyncMode.Reindex, "a secondary that exists and did not change is reindexed, whatever the primary did");
 		c.IndicesOf(PrimaryRead).Should().ContainSingle().Which.Should().NotBe(oldPrimary, "the primary moved to an index made from the new template");
 		c.IndexExists(oldPrimary).Should().BeTrue("the old index is left behind, nothing deletes it");
 		d.Content(PrimaryRead).Keys.Should().Equal("b", "c");
@@ -98,7 +98,7 @@ public class IncrementalSyncCharacterizationTests
 
 		run.Completed.Should().BeTrue();
 		run.SecondaryRolledOver.Should().BeTrue();
-		run.Strategy.Should().Be(IngestSyncStrategy.Multiplex, "a secondary that must be built fresh is written directly");
+		run.Strategy.Should().Be(SyncMode.Multiplex, "a secondary that must be built fresh is written directly");
 		c.IndicesOf(SecondaryRead).Should().ContainSingle().Which.Should().NotBe(oldSecondary);
 		d.Content(SecondaryRead).Keys.Should().Equal("b", "c");
 		d.Content(PrimaryRead).Keys.Should().Equal("b", "c");

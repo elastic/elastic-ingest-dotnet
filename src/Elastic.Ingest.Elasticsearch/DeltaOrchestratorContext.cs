@@ -47,7 +47,7 @@ public class RolloverBackfillProgress
 public class DeltaOrchestratorContext<TEvent> : IIngestRunContext where TEvent : class
 {
 	/// <summary>The resolved ingest strategy (Reindex or Multiplex). Diagnostic; auto-resolved.</summary>
-	public IngestSyncStrategy Strategy { get; init; }
+	public SyncMode Strategy { get; init; }
 
 	/// <summary>The batch timestamp assigned when the orchestrator was created.</summary>
 	public DateTimeOffset BatchTimestamp { get; init; }

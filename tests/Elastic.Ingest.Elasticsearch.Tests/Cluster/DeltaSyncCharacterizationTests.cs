@@ -35,7 +35,7 @@ public class DeltaSyncCharacterizationTests
 		var run = await d.RunAsync(Docs("a", "b"));
 
 		run.Completed.Should().BeTrue();
-		run.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		run.Strategy.Should().Be(SyncMode.Multiplex);
 		d.Content(PrimaryRead).Keys.Should().Equal("a", "b");
 		d.Content(SecondaryRead).Keys.Should().Equal("a", "b");
 		c.IndicesOf(run.PrimaryWriteAlias).Should().Equal(c.IndicesOf(PrimaryRead));
@@ -52,7 +52,7 @@ public class DeltaSyncCharacterizationTests
 		var run = await d.RunAsync(Docs("b", "c"));
 
 		run.Completed.Should().BeTrue();
-		run.Strategy.Should().Be(IngestSyncStrategy.Reindex);
+		run.Strategy.Should().Be(SyncMode.Reindex);
 		d.Content(PrimaryRead).Keys.Should().Equal("a", "b", "c");
 		d.Content(SecondaryRead).Keys.Should().Equal("a", "b", "c");
 		c.IndicesOf(PrimaryRead).Should().Equal(primary);

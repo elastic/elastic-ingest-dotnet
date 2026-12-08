@@ -148,7 +148,7 @@ public class OrchestratorDrainTests
 			ConfigureSecondary = o => o.BufferOptions.TimeProvider = time
 		};
 		_ = await orchestrator.StartAsync(BootstrapMethod.Silent);
-		orchestrator.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		orchestrator.Strategy.Should().Be(SyncMode.Multiplex);
 		for (var i = 0; i < 3; i++) orchestrator.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UnixEpoch.AddSeconds(i) }).Should().BeTrue();
 		var requestsBefore = t.Requests.Count;
 
@@ -170,7 +170,7 @@ public class OrchestratorDrainTests
 			ConfigureSecondary = o => o.BufferOptions.TimeProvider = time
 		};
 		_ = await orchestrator.StartAsync(BootstrapMethod.Silent);
-		orchestrator.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		orchestrator.Strategy.Should().Be(SyncMode.Multiplex);
 		for (var i = 0; i < 3; i++) orchestrator.TryWrite(new TestDocument { Timestamp = DateTimeOffset.UnixEpoch.AddSeconds(i) }).Should().BeTrue();
 		var requestsBefore = t.Requests.Count;
 

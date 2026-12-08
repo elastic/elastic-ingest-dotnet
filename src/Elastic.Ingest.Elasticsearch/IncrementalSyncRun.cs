@@ -34,7 +34,7 @@ public record IndexRolloverInfo(string Label, string LocalHash, string RemoteHas
 public class OrchestratorContext<TEvent> : IIngestRunContext where TEvent : class
 {
 	/// <summary> The resolved ingest strategy (Reindex or Multiplex). </summary>
-	public IngestSyncStrategy Strategy { get; init; }
+	public SyncMode Strategy { get; init; }
 
 	/// <summary> The batch timestamp used for range queries during completion. </summary>
 	public DateTimeOffset BatchTimestamp { get; init; }
@@ -210,7 +210,7 @@ internal class IncrementalSyncRun<TEvent> : SyncRun<TEvent> where TEvent : class
 		if (
 			!await OrchestratorSteps.DrainReceivingChannelsAsync(
 				_primaryChannel!,
-				_strategy == IngestSyncStrategy.Multiplex ? _secondaryChannel : null,
+				_strategy == SyncMode.Multiplex ? _secondaryChannel : null,
 				drainMaxWait,
 				ctx
 			).ConfigureAwait(false)
@@ -234,7 +234,7 @@ internal class IncrementalSyncRun<TEvent> : SyncRun<TEvent> where TEvent : class
 	{
 		EnsureStarted();
 		var drained = await _primaryChannel!.WaitForDrainAsync(maxWait, ctx).ConfigureAwait(false);
-		if (_strategy == IngestSyncStrategy.Multiplex)
+		if (_strategy == SyncMode.Multiplex)
 			drained &= await _secondaryChannel!.WaitForDrainAsync(maxWait, ctx).ConfigureAwait(false);
 		return drained;
 	}

@@ -8,7 +8,7 @@ namespace Elastic.Ingest.Elasticsearch;
 /// Determines how the <see cref="IncrementalSyncRun{TEvent}"/> synchronizes
 /// the secondary index with the primary.
 /// </summary>
-public enum IngestSyncStrategy
+public enum SyncMode
 {
 	/// <summary>
 	/// Primary receives writes; secondary is updated via _reindex after drain.
