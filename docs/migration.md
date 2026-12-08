@@ -52,6 +52,8 @@ using var sync = IngestWorkflows.IncrementalSync<Product>(transport, primary, se
 
 `IngestWorkflows.DeltaSync` returns `IDeltaIngestRun<T>`, which adds `BackfillRolledOverIndicesAsync`. `o.BatchTimestamp` pins the timestamp of the run (stamped on every document, and it names a rolled-over index to the second); unset it is the time the workflow was created.
 
+**Your own work in a workflow is a step.** `IngestSteps` has `BackfillRolledOver` (what the delta workflow's `BackfillRolledOverIndicesAsync` loop did by hand), `AiEnrichmentInitialize` and `AiEnrich`; the options take them in `PreBootstrapSteps`, `PrepareSteps` and `CompleteSteps` (see [steps](orchestration/steps.md)). `AddPreBootstrapTask` and `OnPostComplete` still work.
+
 ## Source
 
 - Parameter names changed to match what they override: `ctx` is `cancellationToken` on `WaitToWriteAsync(CancellationToken)`, `events` is `currentBuffer` and `consumedBufferStatistics` is `statistics` on `RetryBuffer`, and the `@event` of `RetryEvent` and `RejectEvent` is `item`. Positional calls are not affected; a call that names the parameter is.

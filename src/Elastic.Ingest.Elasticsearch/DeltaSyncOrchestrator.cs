@@ -167,6 +167,12 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 	/// </summary>
 	internal DateTimeOffset FixedBatchTimestamp { init => _batchTimestamp = value; }
 
+	/// <summary>Steps that run when the start finished.</summary>
+	internal IReadOnlyList<IIngestStep> PrepareSteps { get; init; } = [];
+
+	/// <summary>Steps that run after the built-in completion.</summary>
+	internal IReadOnlyList<IIngestStep> CompleteSteps { get; init; } = [];
+
 
 	// ── Lifecycle ────────────────────────────────────────────────────────
 
@@ -265,6 +271,7 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 			SecondaryRollover = secondaryRolloverInfo,
 			PendingRolloverBackfills = new List<RolloverBackfillTask>(detected),
 		};
+		await RunStepsAsync(PrepareSteps, null, ctx).ConfigureAwait(false);
 		return _context;
 	}
 
@@ -412,6 +419,7 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 
 		var completion = CreateCompletion();
 		await completion.RunAsync(completion.DeltaPlan(_strategy), ctx).ConfigureAwait(false);
+		await RunStepsAsync(CompleteSteps, _journal, ctx).ConfigureAwait(false);
 
 		if (OnPostComplete != null && _context != null)
 			await OnPostComplete(_context, _transport, ctx).ConfigureAwait(false);
@@ -442,6 +450,22 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 				"Document type lacks a [LastUpdated] property; " + "DeltaSyncOrchestrator requires it for the reindex-updates cutoff.",
 				paramName
 			);
+	}
+
+
+	private Task RunStepsAsync(IReadOnlyList<IIngestStep> steps, CompletionJournal? journal, CancellationToken ctx) =>
+		WorkflowSteps.RunAsync(steps, true, _transport, _primaryChannel!.Options.BufferOptions.TimeProvider, Provide, journal, ctx);
+
+	/// <summary>What the steps of the workflow can read.</summary>
+	private void Provide(IngestContext context)
+	{
+		context.Set(WorkflowKeys.Strategy, _strategy);
+		context.Set(WorkflowKeys.BatchTimestamp, _batchTimestamp);
+		context.Set(WorkflowKeys.PrimaryWriteAlias, _primaryWriteAlias!);
+		context.Set(WorkflowKeys.SecondaryWriteAlias, _secondaryWriteAlias!);
+		context.Set(WorkflowKeys.PrimaryReadAlias, _primaryTypeContext.ResolveReadTarget());
+		context.Set(WorkflowKeys.SecondaryReadAlias, _secondaryTypeContext.ResolveReadTarget());
+		context.Set(WorkflowKeys.RolloverBackfills, this);
 	}
 
 	private void EnsureStarted() => _lifecycle.EnsureStarted();
