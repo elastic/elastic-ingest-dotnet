@@ -70,4 +70,46 @@ public class BootstrapGateProperties
 			attempts.Should().Be(failures + 1, "every failure is retried once by the next export, and nothing else runs the bootstrap");
 			gate.State.Should().Be(BootstrapGateState.Ready);
 		}, iter: 200);
+
+	private sealed class Rig
+	{
+		public readonly BootstrapGate Gate = new();
+		public int Attempts;
+		public async Task Bootstrap(CancellationToken _)
+		{
+			Interlocked.Increment(ref Attempts);
+			await Task.Yield();
+		}
+	}
+
+	private sealed class SequentialModel
+	{
+		public bool Ready;
+		public int Attempts;
+
+		public void Export()
+		{
+			if (Ready)
+				return;
+			Ready = true;
+			Attempts++;
+		}
+	}
+
+	/// <summary>
+	/// Exports racing at the gate leave a state that some one-at-a-time order of the same exports leaves: ready, the bootstrap run once (the
+	/// linearizability of the gate), checked against a sequential model.
+	/// </summary>
+	[Test]
+	public void ConcurrentExportsAreLinearizable() =>
+		Check.SampleParallel(
+			Gen.Const(0).Select(_ => (new Rig(), new SequentialModel())),
+			Gen.Const(0).Operation<Rig, SequentialModel>(
+				(rig, _) => rig.Gate.EnsureAsync(rig.Bootstrap, CancellationToken.None).GetAwaiter().GetResult(),
+				(model, _) => model.Export()),
+			Gen.Const(0).Operation<Rig, SequentialModel>(
+				new Action<Rig, int>((rig, _) => rig.Gate.State.ToString()),
+				new Action<SequentialModel, int>((_, _) => { })),
+			(rig, model) => (rig.Gate.State == BootstrapGateState.Ready) == model.Ready && rig.Attempts == model.Attempts,
+			iter: 200);
 }
