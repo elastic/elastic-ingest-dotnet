@@ -67,7 +67,7 @@ A mapping context is a class. A struct, a record or an interface cannot carry it
 
 **`'{0}' is not a valid {1}: a quote, a backslash or a control character cannot be written into the generated code`**
 
-Index names, aliases, data stream names, a `Variant` and field names are copied into generated C# and JSON text. A double quote, a backslash or a control character in one of them is reported instead of being escaped. Rename it.
+Index names and aliases, a date pattern, a refresh interval, a mapping version, the type, dataset and namespace of a data stream, a `Variant` and field names are copied into generated C# and JSON text. A double quote, a backslash or a control character in one of them is reported instead of being escaped. Rename it.
 
 ## EMAP006
 

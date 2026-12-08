@@ -113,7 +113,11 @@ Control how properties map to Elasticsearch field types:
 |-----------------------------|--------------------|--------------------------------------|
 | `[Text]`                    | `text`             | Full-text search, analyzers          |
 | `[Keyword]`                 | `keyword`          | Exact match, aggregations, sorting   |
-| `[Date]`                    | `date`             | Timestamps, date math                |
+| `[Date]`, `[DateNanos]`     | `date`, `date_nanos` | Timestamps, date math              |
+| `[Integer]`, `[Long]`, `[Short]`, `[Byte]`, `[UnsignedLong]` | `integer`, `long`, `short`, `byte`, `unsigned_long` | Whole numbers |
+| `[Float]`, `[HalfFloat]`, `[Double]`, `[ScaledFloat]` | `float`, `half_float`, `double`, `scaled_float` | Fractions, fixed-point amounts |
+| `[Boolean]`                 | `boolean`          | Flags                                |
+| `[Binary]`                  | `binary`           | Base64 blobs                         |
 | `[Nested]`                  | `nested`           | Preserve array element relationships |
 | `[GeoPoint]`                | `geo_point`        | Latitude/longitude                   |
 | `[DenseVector(Dims = 384)]` | `dense_vector`     | Embeddings, kNN search               |
@@ -121,7 +125,7 @@ Control how properties map to Elasticsearch field types:
 | `[Ip]`                      | `ip`               | IPv4/IPv6 addresses                  |
 | `[Completion]`              | `completion`       | Autocomplete suggestions             |
 
-Properties without attributes are inferred from their CLR type (`string` -> `keyword`, `int` -> `integer`, `DateTime` -> `date`, etc.).
+Properties without attributes are inferred from their CLR type, by what `System.Text.Json` writes for it (`string` -> `text` with a `keyword` sub-field, `int` -> `integer`, `DateTime` -> `date`, `byte[]` -> `binary`, `IPAddress` -> `ip`, etc.). The [field attributes](https://elastic.github.io/elastic-ingest-dotnet/mapping/field-attributes/) page has the whole table.
 
 ## Custom Configuration with `IConfigureElasticsearch<T>`
 
