@@ -5,10 +5,10 @@
 namespace Elastic.Ingest.Elasticsearch;
 
 /// <summary>When a channel bootstraps the templates and the index it writes to.</summary>
-public enum BootstrapMode
+public enum BootstrapTiming
 {
 	/// <summary>
-	/// The caller bootstraps, by calling <c>BootstrapElasticsearchAsync</c> (or the synchronous one) before it writes. This is the default.
+	/// The caller bootstraps, by calling <c>BootstrapElasticsearchAsync</c> before it writes. This is the default.
 	/// </summary>
 	Manual,
 

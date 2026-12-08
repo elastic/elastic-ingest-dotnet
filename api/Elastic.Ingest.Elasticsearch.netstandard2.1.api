@@ -28,7 +28,7 @@ namespace Elastic.Ingest.Elasticsearch
     Silent = 1
     Failure = 2
 
-  enum BootstrapMode
+  enum BootstrapTiming
     Manual = 0
     BeforeFirstExport = 1
 
@@ -142,7 +142,7 @@ namespace Elastic.Ingest.Elasticsearch
   abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptionsBase<TEvent, BulkResponse, BulkResponseItem>
     protected IngestChannelOptionsBase(ITransport transport)
     BootstrapMethod BootstrapMethod { get; set; }
-    BootstrapMode BootstrapMode { get; set; }
+    BootstrapTiming BootstrapTiming { get; set; }
     IElasticsearchEventWriter<TEvent>? EventWriter { get; set; }
     bool? IncludeSourceOnError { get; set; }
     bool ListExecutedPipelines { get; set; }

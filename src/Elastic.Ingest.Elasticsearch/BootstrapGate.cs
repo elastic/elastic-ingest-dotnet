@@ -34,7 +34,7 @@ internal enum BootstrapGateRole
 }
 
 /// <summary>
-/// The gate in front of the first export of a channel with <see cref="BootstrapMode.BeforeFirstExport"/>. The first export to arrive runs the
+/// The gate in front of the first export of a channel with <see cref="BootstrapTiming.BeforeFirstExport"/>. The first export to arrive runs the
 /// bootstrap, the ones that arrive meanwhile wait for it, and none of them exports before it succeeded. A bootstrap that fails opens the gate
 /// for the next try: the exports that were waiting fail with it, and so reject their items, instead of writing to an index nobody prepared.
 /// </summary>

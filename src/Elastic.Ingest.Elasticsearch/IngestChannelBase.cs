@@ -108,7 +108,7 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : Tr
 	protected override Task<BulkResponse> ExportAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx = default)
 	{
 		ctx = ctx == default ? TokenSource.Token : ctx;
-		return Options.BootstrapMode == BootstrapMode.Manual ? ExportBulkAsync(transport, page, ctx) : ExportAfterBootstrapAsync(transport, page, ctx);
+		return Options.BootstrapTiming == BootstrapTiming.Manual ? ExportBulkAsync(transport, page, ctx) : ExportAfterBootstrapAsync(transport, page, ctx);
 	}
 
 	private readonly BootstrapGate _bootstrapGate = new();
