@@ -22,6 +22,15 @@ internal static class TypeAnalyzer
 	private const string KeywordAttributeName = "Elastic.Mapping.KeywordAttribute";
 	private const string DateAttributeName = "Elastic.Mapping.DateAttribute";
 	private const string LongAttributeName = "Elastic.Mapping.LongAttribute";
+	private const string IntegerAttributeName = "Elastic.Mapping.IntegerAttribute";
+	private const string ShortAttributeName = "Elastic.Mapping.ShortAttribute";
+	private const string ByteAttributeName = "Elastic.Mapping.ByteAttribute";
+	private const string FloatAttributeName = "Elastic.Mapping.FloatAttribute";
+	private const string HalfFloatAttributeName = "Elastic.Mapping.HalfFloatAttribute";
+	private const string ScaledFloatAttributeName = "Elastic.Mapping.ScaledFloatAttribute";
+	private const string UnsignedLongAttributeName = "Elastic.Mapping.UnsignedLongAttribute";
+	private const string DateNanosAttributeName = "Elastic.Mapping.DateNanosAttribute";
+	private const string BinaryAttributeName = "Elastic.Mapping.BinaryAttribute";
 	private const string DoubleAttributeName = "Elastic.Mapping.DoubleAttribute";
 	private const string BooleanAttributeName = "Elastic.Mapping.BooleanAttribute";
 	private const string NestedAttributeName = "Elastic.Mapping.NestedAttribute";
@@ -262,9 +271,17 @@ internal static class TypeAnalyzer
 
 	private static NestedTypeModel? AnalyzeNestedType(ITypeSymbol typeSymbol, StjContextConfig? stjConfig, HashSet<string> visitedTypes, CancellationToken ct)
 	{
+		// A dictionary has no fixed sub-fields: its properties (Count, Keys, ...) are not part of the JSON
+		if (IsDictionary(typeSymbol))
+			return null;
+
 		// Get the element type (unwrap List<T>, T[], etc.)
 		var elementType = GetElementType(typeSymbol);
 		if (elementType is not INamedTypeSymbol namedType)
+			return null;
+
+		// The properties of a framework type (Uri, IPAddress, JsonNode, ...) are not what the serializer writes
+		if (IsFrameworkType(namedType))
 			return null;
 
 		var fullyQualifiedName = namedType.ToDisplayString();
@@ -286,6 +303,23 @@ internal static class TypeAnalyzer
 		{
 			visitedTypes.Remove(fullyQualifiedName);
 		}
+	}
+
+	private static bool IsFrameworkType(INamedTypeSymbol type)
+	{
+		var ns = type.ContainingNamespace?.ToDisplayString();
+		return ns == "System" || ns?.StartsWith("System.", StringComparison.Ordinal) == true;
+	}
+
+	private static bool IsDictionary(ITypeSymbol type)
+	{
+		if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+			type = nullable.TypeArguments[0];
+
+		static bool IsDictionaryInterface(INamedTypeSymbol i) =>
+			i.OriginalDefinition.ToDisplayString() is "System.Collections.Generic.IDictionary<TKey, TValue>" or "System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>" or "System.Collections.IDictionary";
+
+		return type is INamedTypeSymbol named && (IsDictionaryInterface(named) || named.AllInterfaces.Any(IsDictionaryInterface));
 	}
 
 	private static ITypeSymbol GetElementType(ITypeSymbol typeSymbol)
@@ -373,6 +407,44 @@ internal static class TypeAnalyzer
 					ExtractOptions(attr, optionsBuilder, "DocValues", "Index");
 					return (FieldTypes.Long, optionsBuilder.ToImmutableArray());
 
+				case IntegerAttributeName:
+					ExtractOptions(attr, optionsBuilder, "DocValues", "Index");
+					return (FieldTypes.Integer, optionsBuilder.ToImmutableArray());
+
+				case ShortAttributeName:
+					ExtractOptions(attr, optionsBuilder, "DocValues", "Index");
+					return (FieldTypes.Short, optionsBuilder.ToImmutableArray());
+
+				case ByteAttributeName:
+					ExtractOptions(attr, optionsBuilder, "DocValues", "Index");
+					return (FieldTypes.Byte, optionsBuilder.ToImmutableArray());
+
+				case FloatAttributeName:
+					ExtractOptions(attr, optionsBuilder, "DocValues", "Index");
+					return (FieldTypes.Float, optionsBuilder.ToImmutableArray());
+
+				case HalfFloatAttributeName:
+					ExtractOptions(attr, optionsBuilder, "DocValues", "Index");
+					return (FieldTypes.HalfFloat, optionsBuilder.ToImmutableArray());
+
+				case ScaledFloatAttributeName:
+					// scaling_factor has no default in Elasticsearch: the attribute's own default (100) is always written
+					SetOption(optionsBuilder, "scalingFactor", FormatValue(GetNamedArgRaw(attr, "ScalingFactor") ?? 100d));
+					ExtractOptions(attr, optionsBuilder, "DocValues", "Index");
+					return (FieldTypes.ScaledFloat, optionsBuilder.ToImmutableArray());
+
+				case UnsignedLongAttributeName:
+					ExtractOptions(attr, optionsBuilder, "DocValues", "Index");
+					return (FieldTypes.UnsignedLong, optionsBuilder.ToImmutableArray());
+
+				case DateNanosAttributeName:
+					ExtractOptions(attr, optionsBuilder, "Format", "DocValues", "Index");
+					return (FieldTypes.DateNanos, optionsBuilder.ToImmutableArray());
+
+				case BinaryAttributeName:
+					ExtractOptions(attr, optionsBuilder, "DocValues", "Store");
+					return (FieldTypes.Binary, optionsBuilder.ToImmutableArray());
+
 				case DoubleAttributeName:
 					ExtractOptions(attr, optionsBuilder, "DocValues", "Index");
 					return (FieldTypes.Double, optionsBuilder.ToImmutableArray());
@@ -447,6 +519,10 @@ internal static class TypeAnalyzer
 		if (type is INamedTypeSymbol namedType && namedType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
 			type = namedType.TypeArguments[0];
 
+		// System.Text.Json writes byte[] (and Memory<byte>) as one base64 string, not as an array of numbers
+		if (IsBinary(type))
+			return FieldTypes.Binary;
+
 		// Unwrap array/collection element types — ES doesn't distinguish single values from arrays
 		type = UnwrapCollectionElementType(type);
 
@@ -459,16 +535,38 @@ internal static class TypeAnalyzer
 			"int" or "System.Int32" => FieldTypes.Integer,
 			"long" or "System.Int64" => FieldTypes.Long,
 			"short" or "System.Int16" => FieldTypes.Short,
-			"byte" or "System.Byte" => FieldTypes.Byte,
+			// .NET byte is 0..255 and Elasticsearch byte is -128..127: it is sbyte that fits
+			"sbyte" or "System.SByte" => FieldTypes.Byte,
+			"byte" or "System.Byte" => FieldTypes.Short,
+			// the unsigned types do not fit the signed type of the same width
+			"ushort" or "System.UInt16" => FieldTypes.Integer,
+			"uint" or "System.UInt32" => FieldTypes.Long,
+			"ulong" or "System.UInt64" => FieldTypes.UnsignedLong,
 			"double" or "System.Double" => FieldTypes.Double,
 			"float" or "System.Single" => FieldTypes.Float,
+			"System.Half" => FieldTypes.HalfFloat,
 			"decimal" or "System.Decimal" => FieldTypes.Double,
 			"bool" or "System.Boolean" => FieldTypes.Boolean,
-			"System.DateTime" or "System.DateTimeOffset" => FieldTypes.Date,
-			"System.Guid" => FieldTypes.Keyword,
+			"System.DateTime" or "System.DateTimeOffset" or "System.DateOnly" => FieldTypes.Date,
+			// written by System.Text.Json as one string
+			"System.Guid" or "char" or "System.Char" or "System.TimeSpan" or "System.TimeOnly" or "System.Uri" or "System.Version" => FieldTypes.Keyword,
+			"System.Net.IPAddress" => FieldTypes.Ip,
 			_ when type.TypeKind == TypeKind.Enum => InferEnumFieldType(type, property, stjConfig),
 			_ => FieldTypes.Object
 		};
+	}
+
+	private static bool IsBinary(ITypeSymbol type)
+	{
+		if (type is IArrayTypeSymbol { ElementType.SpecialType: SpecialType.System_Byte })
+			return true;
+
+		return type is INamedTypeSymbol
+		{
+			IsGenericType: true,
+			TypeArguments.Length: 1
+		} named && named.TypeArguments[0].SpecialType == SpecialType.System_Byte &&
+			named.OriginalDefinition.ToDisplayString() is "System.Memory<T>" or "System.ReadOnlyMemory<T>";
 	}
 
 	private static ITypeSymbol UnwrapCollectionElementType(ITypeSymbol type)
@@ -510,6 +608,7 @@ internal static class TypeAnalyzer
 	{
 		bool b => b ? "true" : "false",
 		string s => $"\"{s}\"",
+		IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
 		_ => value.ToString() ?? string.Empty
 	};
 
