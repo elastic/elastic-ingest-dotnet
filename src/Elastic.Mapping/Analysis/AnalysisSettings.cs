@@ -107,21 +107,18 @@ public sealed class AnalysisSettings
 		});
 
 	/// <summary>
-	/// Merges this analysis settings into an existing settings JSON string.
+	/// Merges this analysis settings into an existing flat index settings JSON object (the content of the
+	/// <c>settings</c> property of an index body, for example <c>{"number_of_shards":1}</c>). The
+	/// <c>analysis</c> property is added to the root of the object; the result is never wrapped in another
+	/// <c>settings</c> property. Components already present under <c>analysis</c> are kept unless this instance defines one
+	/// with the same name, which replaces it.
 	/// </summary>
 	public string MergeIntoSettings(string settingsJson)
 	{
 		if (!HasConfiguration)
 			return settingsJson;
 
-		var node = JsonNode.Parse(settingsJson) ?? new JsonObject();
-		var settings = node["settings"]?.AsObject();
-
-		if (settings == null)
-		{
-			settings = [];
-			node.AsObject()["settings"] = settings;
-		}
+		var settings = (string.IsNullOrWhiteSpace(settingsJson) ? null : JsonNode.Parse(settingsJson))?.AsObject() ?? [];
 
 		var existingAnalysis = settings["analysis"]?.AsObject();
 		if (existingAnalysis == null)
@@ -147,7 +144,7 @@ public sealed class AnalysisSettings
 				existingSection[entry.Key] = entry.Value?.DeepClone();
 		}
 
-		return node.ToJsonString(new JsonSerializerOptions
+		return settings.ToJsonString(new JsonSerializerOptions
 		{
 			WriteIndented = false
 		});
