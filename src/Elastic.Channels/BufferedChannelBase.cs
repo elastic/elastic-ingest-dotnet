@@ -1021,7 +1021,12 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		return sb.ToString();
 	}
 
-	/// <inheritdoc cref="IDisposable.Dispose"/>
+	/// <summary>
+	/// Ends the channel. This is not a flush: items that were accepted and had not reached an end are lost, and
+	/// the <c>ItemsAbandonedCallback</c> of the options says how many. Drain first with <see cref="WaitForDrainAsync"/>.
+	/// <para>Waits up to one backoff period (the second of <see cref="Channels.BufferOptions.ExportBackoffPeriod"/>) for the exports that run
+	/// to end, on the calling thread: dispose from a thread that may block.</para>
+	/// </summary>
 	public virtual void Dispose()
 	{
 		// once: a second call, or a call from a finalizer, finds the channel disposed already
@@ -1052,6 +1057,20 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		catch
 		{
 			// ignored
+		}
+		// Items that did not reach an end when the channel went away are lost: say how many, once, to whoever listens.
+		// Read after the exports were cancelled, before anything else can end them.
+		var abandoned = before == ChannelPhase.Drained ? 0 : Math.Max(0, Interlocked.Read(ref _pendingItems));
+		if (abandoned > 0)
+		{
+			try
+			{
+				_callbacks.ItemsAbandonedCallback?.Invoke(abandoned);
+			}
+			catch
+			{
+				// a callback that throws must not keep a channel from being disposed
+			}
 		}
 		_metrics?.Dispose();
 		_exportSlots?.Dispose();

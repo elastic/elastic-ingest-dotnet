@@ -67,6 +67,9 @@ public abstract class ChannelOptionsBase<TEvent, TResponse> : IChannelCallbacks<
 	/// <inheritdoc cref="IChannelCallbacks{TEvent,TResponse}.ExportBufferCallback"/>
 	public Action? ExportBufferCallback { get; set; }
 
+	/// <inheritdoc cref="IChannelCallbacks{TEvent,TResponse}.ItemsAbandonedCallback"/>
+	public Action<long>? ItemsAbandonedCallback { get; set; }
+
 	/// <inheritdoc cref="IChannelCallbacks{TEvent,TResponse}.ExportRetryableCountCallback"/>
 	public Action<int>? ExportRetryableCountCallback { get; set; }
 
