@@ -84,6 +84,7 @@ namespace Elastic.Channels
     Action<IReadOnlyCollection<TEvent>>? ExportRetryCallback { get; set; }
     Action<int>? ExportRetryableCountCallback { get; set; }
     Action? InboundChannelStartedCallback { get; set; }
+    Action<long>? ItemsAbandonedCallback { get; set; }
     string? MetricsName { get; set; }
     ICollection<KeyValuePair<string, object?>> MetricsTags { get; }
     Action? OutboundChannelExitedCallback { get; set; }
@@ -165,6 +166,7 @@ namespace Elastic.Channels.Diagnostics
     Action<IReadOnlyCollection<TEvent>>? ExportRetryCallback { get; }
     Action<int>? ExportRetryableCountCallback { get; set; }
     Action? InboundChannelStartedCallback { get; }
+    Action<long>? ItemsAbandonedCallback { get; }
     Exception? ObservedException { get; }
     Action? OutboundChannelExitedCallback { get; }
     Action? OutboundChannelStartedCallback { get; }
@@ -191,6 +193,7 @@ namespace Elastic.Channels.Diagnostics
     Action<IReadOnlyCollection<TEvent>>? ExportRetryCallback { get; }
     Action<int>? ExportRetryableCountCallback { get; }
     Action? InboundChannelStartedCallback { get; }
+    Action<long>? ItemsAbandonedCallback { get; }
     Action? OutboundChannelExitedCallback { get; }
     Action? OutboundChannelStartedCallback { get; }
     Action? PublishToInboundChannelCallback { get; }

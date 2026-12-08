@@ -27,6 +27,13 @@ public interface IChannelCallbacks<in TEvent, in TResponse>
 	/// <summary> Subscribe to be notified of events that are retryable but did not store correctly within the number of configured <see cref="Channels.BufferOptions.ExportMaxRetries"/></summary>
 	Action<IReadOnlyCollection<TEvent>>? ExportRetryCallback { get; }
 
+	/// <summary>
+	/// Called once when the channel is disposed while accepted items had not reached an end (exported, reported as exhausted or dropped).
+	/// The argument is how many. Those items are lost: <c>Dispose</c> is not a flush. Drain first with
+	/// <see cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}.WaitForDrainAsync"/> to avoid it. Not called when nothing was left.
+	/// </summary>
+	Action<long>? ItemsAbandonedCallback { get; }
+
 	/// <summary> A generic hook to be notified of any bulk request being initiated by <see cref="InboundBuffer{TEvent}"/> </summary>
 	Action<TResponse, IWriteTrackingBuffer>? ExportResponseCallback { get; }
 
@@ -106,6 +113,11 @@ internal class ChannelCallbackInvoker<TEvent, TResponse> : IChannelCallbacks<TEv
 
 		ExportBufferCallback = channelCallbacks.Select(e => e.ExportBufferCallback).Where(e => e != null).Aggregate((Action?)null, (s, f) => s + f);
 
+		ItemsAbandonedCallback = channelCallbacks
+			.Select(e => e.ItemsAbandonedCallback)
+			.Where(e => e != null)
+			.Aggregate(ItemsAbandonedCallback, (s, f) => s + f);
+
 		ExportRetryableCountCallback = channelCallbacks
 			.Select(e => e.ExportRetryableCountCallback)
 			.Where(e => e != null)
@@ -172,6 +184,9 @@ internal class ChannelCallbackInvoker<TEvent, TResponse> : IChannelCallbacks<TEv
 
 	/// <inheritdoc cref="IChannelCallbacks{TEvent,TResponse}.ExportBufferCallback"/>
 	public Action? ExportBufferCallback { get; set; }
+
+	/// <inheritdoc cref="IChannelCallbacks{TEvent,TResponse}.ItemsAbandonedCallback"/>
+	public Action<long>? ItemsAbandonedCallback { get; set; }
 
 	/// <inheritdoc cref="IChannelCallbacks{TEvent,TResponse}.PublishToInboundChannelCallback"/>
 	public Action? PublishToInboundChannelCallback { get; set; }

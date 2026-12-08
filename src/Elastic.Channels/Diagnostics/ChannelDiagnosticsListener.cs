@@ -95,6 +95,9 @@ public class ChannelDiagnosticsListener<TEvent, TResponse> : IChannelCallbacks<T
 	/// <inheritdoc cref="IChannelCallbacks{TEvent,TResponse}.ExportBufferCallback"/>
 	public Action? ExportBufferCallback { get; }
 
+	/// <inheritdoc cref="IChannelCallbacks{TEvent,TResponse}.ItemsAbandonedCallback"/>
+	public Action<long>? ItemsAbandonedCallback { get; }
+
 	/// <inheritdoc cref="IChannelCallbacks{TEvent,TResponse}.ExportRetryableCountCallback"/>
 	public Action<int>? ExportRetryableCountCallback { get; set; }
 
