@@ -33,9 +33,9 @@ Configure aliases in the index declaration:
 | `ReadAlias` | Alias for search queries (can span multiple indices) |
 | `DatePattern` | Suffix pattern for time-stamped index names. Auto-derives search pattern as `"{writeTarget}-*"` |
 
-## Auto-configured strategy
+## Auto-configured alias service
 
-When `WriteAlias` and `ReadAlias` are set, the channel automatically uses `LatestAndSearchAliasStrategy`. This strategy:
+When `WriteAlias` and `ReadAlias` are set, the channel automatically uses `LatestAndSearchAliasStrategy`. This service:
 
 - Creates (or updates) the write alias to point to the newest index
 - Creates (or updates) the search alias to include all matching indices
@@ -54,6 +54,6 @@ Or use `IngestWorkflows.IncrementalSync`, which calls `CompleteAsync` to handle 
 
 ## Related
 
-- [Alias strategy](../../strategies/alias.md): `LatestAndSearchAliasStrategy` implementation details
+- [Alias and rollover](../../concepts/alias-and-rollover.md): `LatestAndSearchAliasStrategy` implementation details
 - [Catalog data](../../use-cases/catalog-data.md): end-to-end example with alias management
 - [Incremental sync](../../orchestration/incremental-sync.md): orchestrated alias swapping

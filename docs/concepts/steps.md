@@ -1,8 +1,8 @@
 ---
-navigation_title: Bootstrap
+navigation_title: Steps
 ---
 
-# Bootstrap plans
+# Steps
 
 A bootstrap plan controls how Elasticsearch infrastructure (templates, policies, endpoints) is created before ingestion begins.
 

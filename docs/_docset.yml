@@ -10,7 +10,7 @@ toc:
   - toc: channels
   - toc: architecture
   - toc: index-management
-  - toc: strategies
+  - toc: concepts
   - toc: orchestration
   - toc: helpers
   - toc: use-cases

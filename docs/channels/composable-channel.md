@@ -146,4 +146,4 @@ await channel.RolloverAsync(maxAge: "7d", maxSize: "50gb");
 await channel.RolloverAsync();
 ```
 
-See [rollover strategies](../strategies/rollover.md) and [rollover API](../index-management/rollover/rollover-api.md).
+See [rollover strategies](../concepts/alias-and-rollover.md) and [rollover API](../index-management/rollover/rollover-api.md).

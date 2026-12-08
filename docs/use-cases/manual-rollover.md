@@ -97,5 +97,5 @@ scheduler.Daily += async () =>
 ## Related
 
 - [Rollover API](../index-management/rollover/rollover-api.md): rollover configuration reference
-- [Rollover strategies](../strategies/rollover.md): `ManualRolloverStrategy` details
+- [Alias and rollover](../concepts/alias-and-rollover.md): `ManualRolloverStrategy` details
 - [Data stream with ILM](data-stream-ilm.md): automatic rollover via ILM policies

@@ -1,8 +1,8 @@
 ---
-navigation_title: Ingest
+navigation_title: Targets
 ---
 
-# Ingest targets
+# Targets
 
 An ingest target controls how documents are written to Elasticsearch via the bulk API: the bulk operation header of each document and the target URL.
 

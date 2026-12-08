@@ -65,4 +65,4 @@ Elasticsearch creates a new backing index only if at least one condition is met 
 ## Related
 
 - [ILM managed](ilm-managed.md): automatic condition-based rollover via ILM
-- [Rollover strategy](../../strategies/rollover.md): `ManualRolloverStrategy` implementation
+- [Alias and rollover](../../concepts/alias-and-rollover.md): `ManualRolloverStrategy` implementation

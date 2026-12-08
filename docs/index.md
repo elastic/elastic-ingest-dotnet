@@ -50,7 +50,7 @@ foreach (var product in products)
 await channel.WaitForDrainAsync(TimeSpan.FromSeconds(10), ctx);
 ```
 
-That's it. No strategy configuration, no template JSON, no bulk request assembly. From `[Index<Product>]`, the channel inferred: target an index named `products`, create component and index templates, use `index` operations for the bulk API, and create a new index on each bootstrap.
+That's it. No configuration, no template JSON, no bulk request assembly. From `[Index<Product>]`, the channel inferred: target an index named `products`, create component and index templates, use `index` operations for the bulk API, and create a new index on each bootstrap.
 
 ## How the pieces connect
 
@@ -61,18 +61,18 @@ That's it. No strategy configuration, no template JSON, no bulk request assembly
   [Index<>] declaration          ↓                                    Index templates
   [DataStream<>]               IngestChannel                       →  _bulk API
   [WiredStream<>]                ↓
-                               Auto-resolved strategy:
+                               Auto-resolved target and steps:
                                  • EntityTarget    → Index / DataStream / WiredStream
                                  • Bootstrap       → Templates, ILM, lifecycle
                                  • Ingest          → Bulk operation headers
                                  • Alias           → Read/write aliases
 ```
 
-`Elastic.Mapping` attributes on your document class describe the Elasticsearch field mapping. The target-specific attributes (`[Index<T>]`, `[DataStream<T>]`, `[WiredStream<T>]`) on your mapping context declare the target, naming, and optional aliases. The channel reads this context and auto-resolves a complete strategy.
+`Elastic.Mapping` attributes on your document class describe the Elasticsearch field mapping. The target-specific attributes (`[Index<T>]`, `[DataStream<T>]`, `[WiredStream<T>]`) on your mapping context declare the target, naming, and optional aliases. The channel reads this context and auto-resolves the target, steps and aliases.
 
-See [mapping context](getting-started/mapping-context.md) for the full reference on how attribute parameters drive strategy selection.
+See [mapping context](getting-started/mapping-context.md) for the full reference on how attribute parameters drive that selection.
 
-## Common strategies
+## Common setups
 
 When you need more control than zero-config provides, use the `IngestStrategies` and `BootstrapPlans` factory methods:
 
@@ -90,7 +90,7 @@ var strategy = IngestStrategies.Index<Product>(context,
     BootstrapPlans.IndexWithIlm("products-policy"));
 ```
 
-See [strategies](strategies/index.md) for the full list of factory methods and customization options.
+See [concepts](concepts/index.md) for the factory methods and customization options.
 
 ## Install
 
@@ -102,7 +102,7 @@ dotnet add package Elastic.Ingest.Elasticsearch
 
 | Package | Description |
 |---------|-------------|
-| `Elastic.Ingest.Elasticsearch` | Channels, strategies, and orchestrators |
+| `Elastic.Ingest.Elasticsearch` | Channels, targets, steps and workflows |
 | `Elastic.Mapping` | Source-generated mapping contexts (transitive) |
 | `Elastic.Channels` | Buffered channel infrastructure (transitive) |
 | `Elastic.Ingest.Transport` | Transport extensions (transitive) |
@@ -113,7 +113,7 @@ dotnet add package Elastic.Ingest.Elasticsearch
 - [Channels](channels/index.md): buffer tuning, callbacks, serialization
 - [Architecture](architecture/index.md): how the two-stage buffered pipeline works
 - [Index management](index-management/index.md): indices, data streams, Streams (classic/wired), rollover, and lifecycle
-- [Strategies](strategies/index.md): composable strategy pattern and factory methods
+- [Concepts](concepts/index.md): targets, steps and workflows, and the factory methods
 - [Orchestration](orchestration/index.md): coordinating multiple channels
 - [Helpers](helpers/index.md): PIT search, server-side reindex, delete-by-query, client-side reindex
 - [Use cases](use-cases/index.md): end-to-end guides for every ingestion pattern
