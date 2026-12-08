@@ -62,7 +62,7 @@ var options = new IngestChannelOptions<Product>(transport, MyContext.Product.Con
 };
 ```
 
-The callbacks run on the channel's own threads. Keep them quick, and do not throw from them. The full list is in `IChannelCallbacks`; [logging and diagnostics](logging-and-diagnostics.md) shows the rest.
+The callbacks run on the channel's own threads. Keep them quick, and do not throw from them. With the `Elastic.Ingest.Extensions.DependencyInjection` package, `options.LogWith(...)` sets all of them for you. The full list is in `IChannelCallbacks`; [logging and diagnostics](logging-and-diagnostics.md) shows the rest.
 
 To listen from more than one place, pass listeners to the constructor: `new IngestChannel<Product>(options, listeners)`. Their callbacks are combined with the ones on the options.
 
