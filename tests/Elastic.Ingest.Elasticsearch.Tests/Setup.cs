@@ -46,8 +46,10 @@ public static class TestSetup
 		() => "{}", () => "{}", () => "{}", "hash", "settings-hash", "mappings-hash",
 		new IndexStrategy { WriteTarget = writeTarget },
 		new SearchStrategy(),
-		EntityTarget.Index,
-		MappedType: typeof(T));
+		EntityTarget.Index)
+	{
+		MappedType = typeof(T),
+	};
 
 	/// <summary>Options of a channel that writes <typeparamref name="T"/> to a fixed index.</summary>
 	public static IngestChannelOptions<T> IndexOptions<T>(ITransport transport, string writeTarget = "testdocument") where T : class =>
@@ -58,8 +60,10 @@ public static class TestSetup
 		() => "{}", () => "{}", () => "{}", "hash", "settings-hash", "mappings-hash",
 		new IndexStrategy { Type = type, Dataset = dataset, Namespace = @namespace },
 		new SearchStrategy(),
-		EntityTarget.DataStream,
-		MappedType: typeof(T));
+		EntityTarget.DataStream)
+	{
+		MappedType = typeof(T),
+	};
 
 	public static IngestChannelOptions<TestDocument> IndexOptions(ITransport transport) => IndexOptions<TestDocument>(transport);
 

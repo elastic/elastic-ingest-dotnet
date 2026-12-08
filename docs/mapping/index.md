@@ -64,20 +64,7 @@ The generator:
 
 The generated code uses raw string literals and file-scoped namespaces, so the project needs **C# 11 or later** (`<LangVersion>11.0</LangVersion>`). A context can sit in the global namespace or nested in other `partial` types; the context and every type that contains it must be `partial`.
 
-A context the generator cannot write is reported where it is declared, and nothing is generated for it:
-
-| ID | Reported when |
-|---|---|
-| `EMAP001` | `AddField` is used on an object/nested field (use `AddProperty`) |
-| `EMAP002` | `AddProperty` is used on a leaf field (use `AddField`) |
-| `EMAP003` | the context, or a type that contains it, is not `partial` |
-| `EMAP004` | the context is not a class (a struct, record or interface) |
-| `EMAP005` | an index name, alias, data stream name, `Variant` or field name contains a quote, a backslash or a control character |
-| `EMAP006` | a document type is registered twice in one context without a different `Variant` |
-| `EMAP007` | a `[BatchIndexDate]` or `[LastUpdated]` property is not a `DateTimeOffset` or `DateTime` |
-| `EMAP008` | the project's language version is older than C# 11 |
-| `EMAP009` | `Shards` is 0 or below -1, or `Replicas` is below -1 (-1 omits the setting) |
-| `ELASTIC001` | `[AiEnrichment<T>]` is applied twice for one document type |
+A context the generator cannot write is reported where it is declared, and nothing is generated for it. The diagnostics are `EMAP001` to `EMAP009` and `ELASTIC001`: see [generator diagnostics](generator-diagnostics.md) for each one, with the fix.
 
 A document type that is not public gets `internal` extension methods and resolver, and an `[Id]` or `[ContentHash]` property can be of any type (an `int` or a `Guid` is written as text).
 
@@ -93,3 +80,17 @@ For each type registration, the generator emits:
 - **MappingsBuilder extensions** with strongly-typed per-property fluent methods
 - **Analysis name accessors** for compile-time verified analyzer/tokenizer/filter references
 :::
+
+## Read in this order
+
+1. [Why mapping as code](why-mapping-as-code.md): what the attributes replace and what you get for it
+2. [Field attributes](field-attributes.md): the attribute for every field type
+3. [Code-driven mappings](code-driven-mappings.md): `IConfigureElasticsearch`, configuration classes and the generated `MappingsBuilder` extensions
+4. [Analysis](analysis.md) and [strongly-typed analysis names](strongly-typed-analysis-names.md): analyzers, tokenizers and filters, checked at compile time
+5. [Dynamic templates](dynamic-templates.md) and [runtime fields](runtime-fields.md)
+6. [Merge strategies](merge-strategies.md): combining mappings from several sources
+7. [How it deploys](how-it-deploys.md): what happens to the templates when your application starts
+8. [Integration with Elastic.Ingest](integration-with-ingest.md): how a channel uses the generated context
+9. [Generator diagnostics](generator-diagnostics.md): the errors the generator reports, and the fix for each
+
+Next in the path: [choose where documents go](../index-management/index.md).

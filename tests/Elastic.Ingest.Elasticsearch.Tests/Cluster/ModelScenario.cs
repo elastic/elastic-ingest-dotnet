@@ -49,18 +49,19 @@ public static class ModelScenario
 			() => "{}", () => mappings, () => "{}", "hash", "settings-hash", "mappings-hash",
 			new IndexStrategy { WriteTarget = writeTarget, DatePattern = "yyyy.MM.dd.HHmmss" },
 			new SearchStrategy { ReadAlias = readAlias, Pattern = writeTarget + "-*" },
-			EntityTarget.Index,
-			GetId: static o => ((ModelDocument)o).Id,
-			GetContentHash: contentHash ? static o => "c:" + ((ModelDocument)o).Content : null,
-			MappedType: typeof(ModelDocument),
+			EntityTarget.Index)
+		{
 			// the sync orchestrators force this on: one fixed, batch dated index per run
-			IndexPatternUseBatchDate: true,
-			SetBatchIndexDate: static (o, t) => ((ModelDocument)o).BatchIndexDate = t,
-			SetLastUpdated: static (o, t) => ((ModelDocument)o).LastUpdated = t,
-			BatchIndexDateFieldName: "batch_index_date",
-			LastUpdatedFieldName: "last_updated",
-			MappingVersion: mappingVersion
-		);
+			IndexPatternUseBatchDate = true,
+			GetId = static o => ((ModelDocument)o).Id,
+			GetContentHash = contentHash ? static o => "c:" + ((ModelDocument)o).Content : null,
+			MappedType = typeof(ModelDocument),
+			SetBatchIndexDate = static (o, t) => ((ModelDocument)o).BatchIndexDate = t,
+			SetLastUpdated = static (o, t) => ((ModelDocument)o).LastUpdated = t,
+			BatchIndexDateFieldName = "batch_index_date",
+			LastUpdatedFieldName = "last_updated",
+			MappingVersion = mappingVersion,
+		};
 	}
 }
 

@@ -20,9 +20,10 @@ public class StrategyFactoryTests
 			"hash", "sh", "mh",
 			new IndexStrategy { WriteTarget = writeTarget },
 			new SearchStrategy(),
-			EntityTarget.Index,
-			MappedType: typeof(TestDocument)
-		);
+			EntityTarget.Index)
+		{
+			MappedType = typeof(TestDocument),
+		};
 
 	private static ElasticsearchTypeContext CreateDataStreamContext() =>
 		new(
@@ -30,9 +31,10 @@ public class StrategyFactoryTests
 			"hash", "sh", "mh",
 			new IndexStrategy { Type = "logs", Dataset = "myapp", Namespace = "default", DataStreamName = "logs-myapp-default" },
 			new SearchStrategy(),
-			EntityTarget.DataStream,
-			MappedType: typeof(TestDocument)
-		);
+			EntityTarget.DataStream)
+		{
+			MappedType = typeof(TestDocument),
+		};
 
 	private static ElasticsearchTypeContext CreateWiredStreamContext(
 		WiredStreamIngestEndpoint endpoint = WiredStreamIngestEndpoint.Logs) =>
@@ -41,10 +43,11 @@ public class StrategyFactoryTests
 			"hash", "sh", "mh",
 			new IndexStrategy { Type = "logs", Dataset = "myapp", Namespace = "default" },
 			new SearchStrategy(),
-			EntityTarget.WiredStream,
-			WiredStreamIngestEndpoint: endpoint,
-			MappedType: typeof(TestDocument)
-		);
+			EntityTarget.WiredStream)
+		{
+			WiredStreamIngestEndpoint = endpoint,
+			MappedType = typeof(TestDocument),
+		};
 
 	private static ElasticsearchTypeContext CreateIndexContextWithAlias(
 		string writeTarget, string readAlias, string datePattern = "yyyy.MM.dd") =>
@@ -53,9 +56,10 @@ public class StrategyFactoryTests
 			"hash", "sh", "mh",
 			new IndexStrategy { WriteTarget = writeTarget, DatePattern = datePattern },
 			new SearchStrategy { ReadAlias = readAlias },
-			EntityTarget.Index,
-			MappedType: typeof(TestDocument)
-		);
+			EntityTarget.Index)
+		{
+			MappedType = typeof(TestDocument),
+		};
 
 	private static ElasticsearchTypeContext CreateIndexContextWithContentHash(string writeTarget) =>
 		new(
@@ -63,10 +67,11 @@ public class StrategyFactoryTests
 			"hash", "sh", "mh",
 			new IndexStrategy { WriteTarget = writeTarget },
 			new SearchStrategy(),
-			EntityTarget.Index,
-			GetContentHash: static _ => "some-hash",
-			MappedType: typeof(TestDocument)
-		);
+			EntityTarget.Index)
+		{
+			GetContentHash = static _ => "some-hash",
+			MappedType = typeof(TestDocument),
+		};
 
 	private static ElasticsearchTypeContext CreateIndexContextWithMappingVersion(string version) =>
 		new(
@@ -74,10 +79,11 @@ public class StrategyFactoryTests
 			"hash", "sh", "mh",
 			new IndexStrategy { WriteTarget = "versioned-docs" },
 			new SearchStrategy(),
-			EntityTarget.Index,
-			MappedType: typeof(TestDocument),
-			MappingVersion: version
-		);
+			EntityTarget.Index)
+		{
+			MappedType = typeof(TestDocument),
+			MappingVersion = version,
+		};
 
 	private static ElasticsearchTypeContext CreateDataStreamContextWithMappingVersion(string version) =>
 		new(
@@ -85,10 +91,11 @@ public class StrategyFactoryTests
 			"hash", "sh", "mh",
 			new IndexStrategy { Type = "logs", Dataset = "myapp", Namespace = "default", DataStreamName = "logs-myapp-default" },
 			new SearchStrategy(),
-			EntityTarget.DataStream,
-			MappedType: typeof(TestDocument),
-			MappingVersion: version
-		);
+			EntityTarget.DataStream)
+		{
+			MappedType = typeof(TestDocument),
+			MappingVersion = version,
+		};
 
 	// --- IngestStrategy.Context ---
 

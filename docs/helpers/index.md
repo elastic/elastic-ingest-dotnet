@@ -4,13 +4,13 @@ navigation_title: Helpers
 
 # Helper APIs
 
-Beyond channel-based bulk ingest, the library provides helper APIs for common Elasticsearch operations that work directly with `ITransport`. These are lower-level than [orchestrators](../orchestration/index.md) but higher-level than raw HTTP calls -- they handle pagination, async task polling, and resource cleanup so you don't have to.
+Beyond channel-based bulk ingest, the library provides helper APIs for common Elasticsearch operations that work directly with `ITransport`. These are lower-level than [workflows](../orchestration/index.md) but higher-level than raw HTTP calls -- they handle pagination, async task polling, and resource cleanup so you don't have to.
 
 All helpers yield `IAsyncEnumerable` streams, giving you progress updates as work proceeds rather than blocking until completion.
 
-## When to use helpers vs orchestrators
+## When to use helpers vs workflows
 
-Use [orchestrators](../orchestration/index.md) when you need coordinated multi-channel workflows with alias management and strategy resolution. Use helpers when you need direct control over a single Elasticsearch operation.
+Use [workflows](../orchestration/index.md) when you need coordinated multi-channel workflows with alias management and strategy resolution. Use helpers when you need direct control over a single Elasticsearch operation.
 
 | Helper | What it does |
 |--------|-------------|
@@ -42,4 +42,4 @@ var transport = new DistributedTransport(
 
 - [Orchestration](../orchestration/index.md): higher-level coordination using `IngestWorkflows.IncrementalSync`
 - [Transport layer](../architecture/transport-layer.md): how `ITransport` is configured
-- [Serialization](../advanced/serialization.md): AOT-compatible serialization for document types
+- [Serialization](../reference/serialization.md): AOT-compatible serialization for document types

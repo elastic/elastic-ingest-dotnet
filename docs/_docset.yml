@@ -3,15 +3,15 @@ cross_links:
   - elasticsearch
 toc:
   - file: index.md
-  - file: ai-enrichment.md
-  - file: migration.md
   - toc: getting-started
-  - toc: mapping
   - toc: channels
-  - toc: architecture
+  - toc: mapping
   - toc: index-management
   - toc: concepts
   - toc: orchestration
   - toc: helpers
+  - file: ai-enrichment.md
   - toc: use-cases
-  - toc: advanced
+  - toc: operate
+  - toc: architecture
+  - toc: reference

@@ -8,7 +8,7 @@ navigation_title: Configuration
 
 ## Why
 
-Channel configuration determines how your documents reach Elasticsearch -- which index they target, what templates are created, and how aliases are managed. The composable strategy pattern lets you start with zero-config defaults and override individual behaviors as your needs grow.
+Channel configuration determines how your documents reach Elasticsearch -- which index they target, what templates are created, and how aliases are managed. Targets, step plans and alias services compose: start with the zero-config defaults and override one part at a time as your needs grow.
 
 ## Auto-configuration
 
@@ -62,6 +62,10 @@ var options = new IngestChannelOptions<Product>(transport, strategy,
 | `Strategy` | `IIngestStrategy<TEvent>` | The composed strategy defining all channel behaviors (set via constructor) |
 | `TypeContext` | `ElasticsearchTypeContext?` | Source-generated context for auto-configuration and mappings |
 
+### Bulk request options
+
+The channel options also set the query parameters of every `_bulk` request (`Pipeline`, `RequireDataStream`, `IncludeSourceOnError`, `ListExecutedPipelines`, `ServerTimeout`, `WaitForActiveShards`, `Routing`, `RequireAlias`) and what is reported back for each item (`ReturnItemIdentity`). They are described with the [bulk sender](bulk-sender.md#request-parameters), which has the same options.
+
 ### Buffer options
 
 Buffer behavior is configured through `BufferOptions`:
@@ -80,7 +84,7 @@ var options = new IngestChannelOptions<MyDoc>(transport, MyContext.MyDoc.Context
 };
 ```
 
-See [push model](../architecture/push-model.md) for the full buffer options reference.
+See [buffering and backpressure](buffering-and-backpressure.md) for what each option does, and [push model](../architecture/push-model.md) for the design.
 
 ### Serialization options
 
@@ -89,7 +93,7 @@ See [push model](../architecture/push-model.md) for the full buffer options refe
 | `SerializerContext` | `JsonSerializerContext?` | Source-generated serializer context for AOT |
 | `EventWriter` | `IElasticsearchEventWriter<TEvent>?` | Custom per-document serialization |
 
-See [serialization](../advanced/serialization.md) for details.
+See [serialization](../reference/serialization.md) for details.
 
 ## Callbacks
 
@@ -103,10 +107,7 @@ var listeners = new List<IChannelCallbacks<MyDoc, BulkResponse>>
 var channel = new IngestChannel<MyDoc>(options, listeners);
 ```
 
-Callback hooks include:
-- **Inbound**: `PublishToInboundChannelSuccess`, `PublishToInboundChannelFailure`
-- **Export**: `ExportItemsAttempt`, `ExportResponse`, `ExportException`
-- **Retry**: `ExportRetryableCount`, `ExportRetry`, `ExportMaxRetries`
+The options also carry the callbacks directly (`ExportExceptionCallback`, `ExportRetryCallback`, `ExportMaxRetriesCallback`, `ServerRejectionCallback`, `ItemsAbandonedCallback` and more). See [failure handling](failure-handling.md) for what each one means and [logging and diagnostics](logging-and-diagnostics.md) for wiring them to a logger.
 
 ## Bootstrap
 
@@ -122,6 +123,21 @@ await channel.BootstrapElasticsearchAsync(BootstrapMethod.None);
 ```
 
 Bootstrap is idempotent: if templates exist with the same content hash, the PUT operations are skipped.
+
+### Letting the channel bootstrap itself
+
+Where you cannot await in the code that creates the channel, such as a logging sink built in a constructor, set `BootstrapTiming.BeforeFirstExport`:
+
+```csharp
+var options = new IngestChannelOptions<LogEntry>(transport, LoggingContext.LogEntry.Context)
+{
+    BootstrapTiming = BootstrapTiming.BeforeFirstExport,
+    BootstrapMethod = BootstrapMethod.Failure
+};
+using var channel = new IngestChannel<LogEntry>(options); // nothing runs yet, nothing blocks
+```
+
+The channel bootstraps once before its first export. Writes are buffered meanwhile. With `Failure`, a bootstrap that fails rejects the documents of the export that asked for it, and the next export tries again. With `Silent` the failure is ignored and the export goes ahead. The default is `BootstrapTiming.Manual`: you call `BootstrapElasticsearchAsync` yourself.
 
 ## Rollover
 

@@ -220,10 +220,11 @@ internal static class ContextEmitter
 		EmitSearchStrategyInit(sb, reg, indent + "\t\t");
 		sb.AppendLine(",");
 
-		sb.AppendLine($"{indent}\t\tglobal::Elastic.Mapping.EntityTarget.{reg.EntityConfig.EntityTarget},");
-		sb.AppendLine($"{indent}\t\tDataStreamMode: global::Elastic.Mapping.DataStreamMode.{reg.EntityConfig.DataStreamMode},");
+		sb.AppendLine($"{indent}\t\tglobal::Elastic.Mapping.EntityTarget.{reg.EntityConfig.EntityTarget})");
+		sb.AppendLine($"{indent}\t{{");
+		sb.AppendLine($"{indent}\t\tDataStreamMode = global::Elastic.Mapping.DataStreamMode.{reg.EntityConfig.DataStreamMode},");
 		sb.AppendLine(
-			$"{indent}\t\tWiredStreamIngestEndpoint: global::Elastic.Mapping.WiredStreamIngestEndpoint.{reg.EntityConfig.WiredStreamIngestEndpoint},"
+			$"{indent}\t\tWiredStreamIngestEndpoint = global::Elastic.Mapping.WiredStreamIngestEndpoint.{reg.EntityConfig.WiredStreamIngestEndpoint},"
 		);
 
 		EmitAccessorDelegate(sb, reg.IngestProperties.IdPropertyName, reg.IngestProperties.IdIsNonNullableValueType, typeFqn, "GetId", false, indent + "\t\t");
@@ -238,25 +239,25 @@ internal static class ContextEmitter
 		);
 
 		if (reg.IngestProperties.ContentHashFieldName != null)
-			sb.AppendLine($"{indent}\t\tContentHashFieldName: \"{reg.IngestProperties.ContentHashFieldName}\",");
+			sb.AppendLine($"{indent}\t\tContentHashFieldName = \"{reg.IngestProperties.ContentHashFieldName}\",");
 		else
-			sb.AppendLine($"{indent}\t\tContentHashFieldName: null,");
+			sb.AppendLine($"{indent}\t\tContentHashFieldName = null,");
 
 		EmitTimestampDelegate(sb, reg.IngestProperties.TimestampPropertyName, reg.IngestProperties.TimestampPropertyType, typeFqn, indent + "\t\t");
 
 		// ConfigureAnalysis delegate
 		if (reg.ConfigureAnalysisReference != null)
-			sb.AppendLine($"{indent}\t\tConfigureAnalysis: {reg.ConfigureAnalysisReference},");
+			sb.AppendLine($"{indent}\t\tConfigureAnalysis = {reg.ConfigureAnalysisReference},");
 		else
-			sb.AppendLine($"{indent}\t\tConfigureAnalysis: null,");
+			sb.AppendLine($"{indent}\t\tConfigureAnalysis = null,");
 
-		sb.AppendLine($"{indent}\t\tMappedType: typeof(global::{typeFqn}),");
+		sb.AppendLine($"{indent}\t\tMappedType = typeof(global::{typeFqn}),");
 
 		// IndexSettings
 		if (reg.IndexSettingsReference != null)
-			sb.AppendLine($"{indent}\t\tIndexSettings: {reg.IndexSettingsReference},");
+			sb.AppendLine($"{indent}\t\tIndexSettings = {reg.IndexSettingsReference},");
 		else
-			sb.AppendLine($"{indent}\t\tIndexSettings: null,");
+			sb.AppendLine($"{indent}\t\tIndexSettings = null,");
 
 		// Batch tracking setters
 		EmitBatchTrackingSetterDelegate(
@@ -277,36 +278,36 @@ internal static class ContextEmitter
 		);
 
 		if (reg.IngestProperties.BatchIndexDateFieldName != null)
-			sb.AppendLine($"{indent}\t\tBatchIndexDateFieldName: \"{reg.IngestProperties.BatchIndexDateFieldName}\",");
+			sb.AppendLine($"{indent}\t\tBatchIndexDateFieldName = \"{reg.IngestProperties.BatchIndexDateFieldName}\",");
 		else
-			sb.AppendLine($"{indent}\t\tBatchIndexDateFieldName: null,");
+			sb.AppendLine($"{indent}\t\tBatchIndexDateFieldName = null,");
 
 		if (reg.IngestProperties.LastUpdatedFieldName != null)
-			sb.AppendLine($"{indent}\t\tLastUpdatedFieldName: \"{reg.IngestProperties.LastUpdatedFieldName}\",");
+			sb.AppendLine($"{indent}\t\tLastUpdatedFieldName = \"{reg.IngestProperties.LastUpdatedFieldName}\",");
 		else
-			sb.AppendLine($"{indent}\t\tLastUpdatedFieldName: null,");
+			sb.AppendLine($"{indent}\t\tLastUpdatedFieldName = null,");
 
 		// AI enrichment provider — when IndexVariant is set, only attach to the matching variant
 		if (
 			model.AiEnrichment != null && model.AiEnrichment.DocumentTypeFullyQualifiedName == reg.TypeFullyQualifiedName &&
 			(model.AiEnrichment.IndexVariant == null || model.AiEnrichment.IndexVariant == reg.Variant)
 		)
-			sb.AppendLine($"{indent}\t\tAiEnrichmentProvider: new {model.AiEnrichment.DocumentTypeName}AiEnrichmentProvider(),");
+			sb.AppendLine($"{indent}\t\tAiEnrichmentProvider = new {model.AiEnrichment.DocumentTypeName}AiEnrichmentProvider(),");
 		else
-			sb.AppendLine($"{indent}\t\tAiEnrichmentProvider: null,");
+			sb.AppendLine($"{indent}\t\tAiEnrichmentProvider = null,");
 
 		// MappingVersion from [Index] or [DataStream] attribute; MappingVersions.FromAssembly asks for the assembly version
 		var mappingVersion = reg.IndexConfig?.MappingVersion ?? reg.DataStreamConfig?.MappingVersion;
 		if (mappingVersion == "{assembly}")
-			sb.AppendLine($"{indent}\t\tMappingVersion: typeof({model.ContextTypeName}).Assembly.GetName().Version?.ToString(),");
+			sb.AppendLine($"{indent}\t\tMappingVersion = typeof({model.ContextTypeName}).Assembly.GetName().Version?.ToString(),");
 		else if (mappingVersion != null)
-			sb.AppendLine($"{indent}\t\tMappingVersion: \"{mappingVersion}\",");
+			sb.AppendLine($"{indent}\t\tMappingVersion = \"{mappingVersion}\",");
 		else
-			sb.AppendLine($"{indent}\t\tMappingVersion: null,");
+			sb.AppendLine($"{indent}\t\tMappingVersion = null,");
 
-		sb.AppendLine($"{indent}\t\tAiIndex: {(reg.AiIndex ? "true" : "false")}");
+		sb.AppendLine($"{indent}\t\tAiIndex = {(reg.AiIndex ? "true" : "false")},");
 
-		sb.AppendLine($"{indent}\t);");
+		sb.AppendLine($"{indent}\t}};");
 		sb.AppendLine();
 
 		if (templated)
@@ -353,9 +354,10 @@ internal static class ContextEmitter
 		sb.AppendLine($"{indent}\tpublic global::Elastic.Mapping.TypeFieldMetadata GetTypeFieldMetadata() => new(");
 		sb.AppendLine($"{indent}\t\tFieldMapping.PropertyToField,");
 		sb.AppendLine($"{indent}\t\tIgnoredProperties,");
-		sb.AppendLine($"{indent}\t\tGetPropertyMap,");
-		sb.AppendLine($"{indent}\t\tTextFields: TextFields");
-		sb.AppendLine($"{indent}\t);");
+		sb.AppendLine($"{indent}\t\tGetPropertyMap)");
+		sb.AppendLine($"{indent}\t{{");
+		sb.AppendLine($"{indent}\t\tTextFields = TextFields");
+		sb.AppendLine($"{indent}\t}};");
 
 		// IStaticMappingResolver<T> members
 		EmitBatchTrackingMembers(sb, reg, typeFqn, indent + "\t");
@@ -522,10 +524,10 @@ internal static class ContextEmitter
 	{
 		if (propertyName != null)
 		{
-			sb.AppendLine($"{indent}{paramName}: static (obj, val) => ((global::{typeFqn})obj).{propertyName} = {StampValue(propertyType)},");
+			sb.AppendLine($"{indent}{paramName} = static (obj, val) => ((global::{typeFqn})obj).{propertyName} = {StampValue(propertyType)},");
 		}
 		else
-			sb.AppendLine($"{indent}{paramName}: null,");
+			sb.AppendLine($"{indent}{paramName} = null,");
 	}
 
 	private static void EmitAccessorDelegate(
@@ -545,12 +547,12 @@ internal static class ContextEmitter
 			var read = isNonNullableValueType
 				? $"global::System.Convert.ToString(((global::{typeFqn})obj).{propertyName}, global::System.Globalization.CultureInfo.InvariantCulture)"
 				: $"((global::{typeFqn})obj).{propertyName}?.ToString()";
-			sb.AppendLine($"{indent}{paramName}: static (obj) => {read}{comma}");
+			sb.AppendLine($"{indent}{paramName} = static (obj) => {read}{comma}");
 		}
 		else
 		{
 			var comma = isLast ? "" : ",";
-			sb.AppendLine($"{indent}{paramName}: null{comma}");
+			sb.AppendLine($"{indent}{paramName} = null{comma}");
 		}
 	}
 
@@ -560,28 +562,28 @@ internal static class ContextEmitter
 		{
 			if (propertyType == "System.DateTimeOffset" || propertyType == "System.DateTimeOffset?")
 			{
-				sb.AppendLine($"{indent}GetTimestamp: static (obj) => ((global::{typeFqn})obj).{propertyName},");
+				sb.AppendLine($"{indent}GetTimestamp = static (obj) => ((global::{typeFqn})obj).{propertyName},");
 			}
 			else if (propertyType == "System.DateTime")
 			{
 				sb.AppendLine(
-					$"{indent}GetTimestamp: static (obj) => {{ var v = ((global::{typeFqn})obj).{propertyName}; return new global::System.DateTimeOffset(v); }},"
+					$"{indent}GetTimestamp = static (obj) => {{ var v = ((global::{typeFqn})obj).{propertyName}; return new global::System.DateTimeOffset(v); }},"
 				);
 			}
 			else if (propertyType == "System.DateTime?")
 			{
 				sb.AppendLine(
-					$"{indent}GetTimestamp: static (obj) => {{ var v = ((global::{typeFqn})obj).{propertyName}; return v.HasValue ? new global::System.DateTimeOffset(v.Value) : (global::System.DateTimeOffset?)null; }},"
+					$"{indent}GetTimestamp = static (obj) => {{ var v = ((global::{typeFqn})obj).{propertyName}; return v.HasValue ? new global::System.DateTimeOffset(v.Value) : (global::System.DateTimeOffset?)null; }},"
 				);
 			}
 			else
 			{
-				sb.AppendLine($"{indent}GetTimestamp: null,");
+				sb.AppendLine($"{indent}GetTimestamp = null,");
 			}
 		}
 		else
 		{
-			sb.AppendLine($"{indent}GetTimestamp: null,");
+			sb.AppendLine($"{indent}GetTimestamp = null,");
 		}
 	}
 

@@ -55,5 +55,5 @@ The retention is the constructor argument of `DataStreamTemplateStep`, so there 
 ## Related
 
 - [ILM managed](ilm-managed.md): multi-phase lifecycle for self-managed clusters
-- [ILM and lifecycle](../../advanced/ilm-and-lifecycle.md): detailed comparison
+- [ILM and lifecycle](../ilm-and-lifecycle.md): detailed comparison
 - [Time-series](../../use-cases/time-series.md): using DSL with time-series data

@@ -113,5 +113,5 @@ await channel.WaitForDrainAsync(TimeSpan.FromSeconds(30), ctx);
 ## Related
 
 - [ILM managed rollover](../index-management/rollover/ilm-managed.md): ILM configuration reference
-- [ILM and lifecycle](../advanced/ilm-and-lifecycle.md): comparison of ILM vs data stream lifecycle
+- [ILM and lifecycle](../index-management/ilm-and-lifecycle.md): comparison of ILM vs data stream lifecycle
 - [Time-series](time-series.md): data stream lifecycle (serverless-compatible alternative)

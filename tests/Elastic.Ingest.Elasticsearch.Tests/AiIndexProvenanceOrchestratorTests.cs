@@ -35,15 +35,16 @@ public class AiIndexProvenanceOrchestratorTests
 			"mappings-hash",
 			new IndexStrategy { WriteTarget = writeTarget },
 			new SearchStrategy(),
-			EntityTarget.Index,
-			GetId: getId,
-			GetTimestamp: static _ => DateTimeOffset.UtcNow,
-			MappedType: mappedType,
-			SetBatchIndexDate: static (_, _) => { },
-			SetLastUpdated: static (_, _) => { },
-			BatchIndexDateFieldName: "batch_index_date",
-			LastUpdatedFieldName: "last_updated"
-		);
+			EntityTarget.Index)
+		{
+			GetId = getId,
+			GetTimestamp = static _ => DateTimeOffset.UtcNow,
+			MappedType = mappedType,
+			SetBatchIndexDate = static (_, _) => { },
+			SetLastUpdated = static (_, _) => { },
+			BatchIndexDateFieldName = "batch_index_date",
+			LastUpdatedFieldName = "last_updated",
+		};
 
 	private static ElasticsearchTypeContext ProvenanceContext(string writeTarget) =>
 		Context(writeTarget, typeof(ProvenanceDocument), static obj => ((ProvenanceDocument)obj).Id);

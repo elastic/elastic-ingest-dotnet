@@ -1,5 +1,6 @@
 toc:
   - file: index.md
+  - file: install-and-packages.md
   - file: quick-starts.md
   - file: mapping-context.md
   - file: templated-index-names.md

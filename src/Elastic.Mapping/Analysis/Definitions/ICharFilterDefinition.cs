@@ -17,7 +17,7 @@ public interface ICharFilterDefinition
 /// <param name="Pattern">The Java regular expression whose matches are replaced.</param>
 /// <param name="Replacement">The replacement text; it can refer to capture groups as <c>$1</c>. Empty removes the match.</param>
 /// <param name="Flags">Java regular expression flags, separated by <c>|</c> (for example <c>CASE_INSENSITIVE|COMMENTS</c>). Omitted when null.</param>
-public sealed record PatternReplaceCharFilterDefinition(string Pattern, string Replacement = "", string? Flags = null) : ICharFilterDefinition
+internal sealed record PatternReplaceCharFilterDefinition(string Pattern, string Replacement = "", string? Flags = null) : ICharFilterDefinition
 {
 	/// <inheritdoc/>
 	public JsonObject ToJson()
@@ -39,7 +39,7 @@ public sealed record PatternReplaceCharFilterDefinition(string Pattern, string R
 /// <summary>A mapping char filter definition.</summary>
 /// <param name="Mappings">Inline replacement rules in the form <c>key =&gt; value</c>.</param>
 /// <param name="MappingsPath">Path of a file with the rules, one per line, relative to the Elasticsearch config directory.</param>
-public sealed record MappingCharFilterDefinition(IReadOnlyList<string>? Mappings = null, string? MappingsPath = null) : ICharFilterDefinition
+internal sealed record MappingCharFilterDefinition(IReadOnlyList<string>? Mappings = null, string? MappingsPath = null) : ICharFilterDefinition
 {
 	/// <inheritdoc/>
 	public JsonObject ToJson()
@@ -61,7 +61,7 @@ public sealed record MappingCharFilterDefinition(IReadOnlyList<string>? Mappings
 
 /// <summary>An html_strip char filter definition.</summary>
 /// <param name="EscapedTags">Tag names (such as <c>b</c>) whose tags are kept in the text instead of being stripped.</param>
-public sealed record HtmlStripCharFilterDefinition(IReadOnlyList<string>? EscapedTags = null) : ICharFilterDefinition
+internal sealed record HtmlStripCharFilterDefinition(IReadOnlyList<string>? EscapedTags = null) : ICharFilterDefinition
 {
 	/// <inheritdoc/>
 	public JsonObject ToJson()
@@ -81,7 +81,7 @@ public sealed record HtmlStripCharFilterDefinition(IReadOnlyList<string>? Escape
 /// <summary>A kuromoji_iteration_mark char filter definition.</summary>
 /// <param name="NormalizeKanji">Whether to expand kanji iteration marks to the repeated character.</param>
 /// <param name="NormalizeKana">Whether to expand kana iteration marks to the repeated character.</param>
-public sealed record KuromojiIterationMarkCharFilterDefinition(bool NormalizeKanji = true, bool NormalizeKana = true) : ICharFilterDefinition
+internal sealed record KuromojiIterationMarkCharFilterDefinition(bool NormalizeKanji = true, bool NormalizeKana = true) : ICharFilterDefinition
 {
 	/// <inheritdoc/>
 	public JsonObject ToJson()
@@ -104,7 +104,7 @@ public sealed record KuromojiIterationMarkCharFilterDefinition(bool NormalizeKan
 /// <summary>An icu_normalizer char filter definition.</summary>
 /// <param name="Name">The normalization form: <c>nfc</c>, <c>nfkc</c> or <c>nfkc_cf</c> (the default, which also case-folds).</param>
 /// <param name="Mode"><c>compose</c> (the default) or <c>decompose</c>.</param>
-public sealed record IcuNormalizerCharFilterDefinition(string Name = "nfkc_cf", string? Mode = null) : ICharFilterDefinition
+internal sealed record IcuNormalizerCharFilterDefinition(string Name = "nfkc_cf", string? Mode = null) : ICharFilterDefinition
 {
 	/// <inheritdoc/>
 	public JsonObject ToJson()
