@@ -104,4 +104,31 @@ internal static class Sources
 		[AiEnrichment<Page>(Role = "r", MatchField = "url")]
 		public static partial class ContextB;
 		""";
+
+	/// <summary>A nested type that two documents of two contexts share. <see cref="SharedMetaAlpha"/> sorts first and hosts the nested builder.</summary>
+	public const string SharedMetaTypes = Usings + """
+		namespace Demo;
+
+		public class Meta { [Keyword] public string Key { get; set; } = ""; [Text] public string Value { get; set; } = ""; }
+		""";
+
+	public const string SharedMetaAlpha = Usings + """
+		namespace Demo;
+
+		public class AlphaDoc { [Id] [Keyword] public string Id { get; set; } = ""; [Object] public Meta Meta { get; set; } = new(); }
+
+		[ElasticsearchMappingContext]
+		[Index<AlphaDoc>(Name = "alpha")]
+		public static partial class AlphaContext;
+		""";
+
+	public const string SharedMetaBeta = Usings + """
+		namespace Demo;
+
+		public class BetaDoc { [Id] [Keyword] public string Id { get; set; } = ""; [Object] public Meta Meta { get; set; } = new(); }
+
+		[ElasticsearchMappingContext]
+		[Index<BetaDoc>(Name = "beta")]
+		public static partial class BetaContext;
+		""";
 }

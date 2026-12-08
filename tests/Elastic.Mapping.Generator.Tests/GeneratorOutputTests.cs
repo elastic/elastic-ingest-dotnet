@@ -104,6 +104,25 @@ public class GeneratorOutputTests
 	}
 
 	[Test]
+	public void Duplicate_ai_enrichment_is_reported_at_the_attribute_of_the_context_that_repeats_it()
+	{
+		var result = GeneratorHarness.Run(Sources.DuplicateAi);
+
+		var diagnostic = result.GeneratorDiagnostics.Single(d => d.Id == "ELASTIC001");
+		diagnostic.Location.Kind.Should().NotBe(LocationKind.None, "a diagnostic without a location cannot be navigated to in the IDE");
+
+		var lines = Sources.DuplicateAi.Split('\n');
+		var expectedLine = Array.FindLastIndex(lines, l => l.StartsWith("[AiEnrichment<Page>", StringComparison.Ordinal));
+		var span = diagnostic.Location.GetLineSpan();
+		span.Path.Should().Be("/src/File0.cs");
+		span.StartLinePosition.Line.Should().Be(expectedLine);
+		const string attribute = "AiEnrichment<Page>(Role = \"r\", MatchField = \"url\")";
+		diagnostic.Location.SourceSpan.Start.Should().Be(Sources.DuplicateAi.LastIndexOf(attribute, StringComparison.Ordinal));
+		diagnostic.Location.SourceSpan.Length.Should().Be(attribute.Length);
+		diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture).Should().Contain("ContextB");
+	}
+
+	[Test]
 	public void Single_ai_enrichment_reports_nothing()
 	{
 		var result = GeneratorHarness.Run(Sources.DuplicateAi.Replace("[AiEnrichment<Page>(Role = \"r\", MatchField = \"url\")]\npublic static partial class ContextB", "public static partial class ContextB"));

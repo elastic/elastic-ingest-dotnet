@@ -52,17 +52,60 @@ public class MappingSourceGenerator : IIncrementalGenerator
 
 		// The emission pipeline sees models without source offsets, so editing a file above a context
 		// leaves the models equal and every later step cached.
-		var emissionModels = contextModels.Select(static (model, _) => model.WithoutMisuseFindings()).WithTrackingName(TrackingNames.EmissionModel);
+		var emissionModels = contextModels.Select(static (model, _) => model.WithoutSourceLocations()).WithTrackingName(TrackingNames.EmissionModel);
 
-		// Collect all contexts so we can deduplicate extension method generation
-		// across contexts that register the same document type in the same namespace.
-		var allContexts = emissionModels.Collect().WithTrackingName(TrackingNames.AllModels);
-		context.RegisterSourceOutput(allContexts, static (ctx, models) => ExecuteAll(ctx, models));
+		// Extension classes, base-type extension classes and nested builders are shared by contexts: the first context in
+		// name order emits each. Collect needs every model, so it only decides who emits what (the plan); the emission
+		// itself is one step per context and runs again only when that context's model or its plan changed.
+		var allModels = emissionModels.Collect().WithTrackingName(TrackingNames.AllModels);
+		var plans = allModels.Select(static (models, _) => EmissionPlanner.Plan(models)).WithTrackingName(TrackingNames.Plans);
+		var contextEmissions = emissionModels
+			.Combine(plans)
+			.Select(static (pair, _) => new ContextEmission(pair.Left, PlanFor(pair.Right, pair.Left)))
+			.WithTrackingName(TrackingNames.ContextEmission);
+		context.RegisterSourceOutput(contextEmissions, static (ctx, emission) => EmitContext(ctx, emission));
+
+		var anchors = allModels.Select(static (models, _) => EmissionPlanner.Anchors(models)).WithTrackingName(TrackingNames.Anchors);
+		context.RegisterSourceOutput(anchors, static (ctx, emissions) => EmitAnchors(ctx, emissions));
 
 		// Diagnostics with a source location depend on offsets, so they have their own pipeline.
 		var findings = contextModels.Select(static (model, _) => model.AllMisuseFindings).WithTrackingName(TrackingNames.MisuseFindings);
 		context.RegisterSourceOutput(findings, static (ctx, misuse) => ReportMisuse(ctx, misuse));
+
+		var aiEnrichments = contextModels
+			.Where(static model => model.AiEnrichment != null)
+			.Select(
+				static (model, _) => new AiEnrichmentUse(
+					model.Namespace,
+					model.ContextTypeName,
+					model.AiEnrichment!.DocumentTypeName,
+					model.AiEnrichment.DocumentTypeFullyQualifiedName,
+					model.AiEnrichmentLocation
+				)
+			)
+			.Collect()
+			.WithTrackingName(TrackingNames.AiEnrichments);
+		context.RegisterSourceOutput(aiEnrichments, static (ctx, uses) => ReportDuplicateAiEnrichment(ctx, uses));
 	}
+
+	private static ContextPlan PlanFor(EquatableArray<ContextPlanEntry> plans, ContextMappingModel model)
+	{
+		// A context that is in the model set is in the plan: both come from the same Collect.
+		var matches = plans.Where(p => p.Namespace == model.Namespace && p.ContextTypeName == model.ContextTypeName).ToList();
+		return matches[0].Plan;
+	}
+
+	/// <summary>A context with the verdicts on what it emits of the shared code.</summary>
+	private sealed record ContextEmission(ContextMappingModel Model, ContextPlan Plan);
+
+	/// <summary>Where a context applies <c>[AiEnrichment&lt;T&gt;]</c>.</summary>
+	private sealed record AiEnrichmentUse(
+		string Namespace,
+		string ContextTypeName,
+		string DocumentTypeName,
+		string DocumentTypeFullyQualifiedName,
+		SourceLocationModel? Location
+	);
 
 	/// <summary>Names of the pipeline steps, so tests can read the incremental run reason of each.</summary>
 	internal static class TrackingNames
@@ -70,6 +113,10 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		public const string ContextModel = nameof(ContextModel);
 		public const string EmissionModel = nameof(EmissionModel);
 		public const string AllModels = nameof(AllModels);
+		public const string Plans = nameof(Plans);
+		public const string ContextEmission = nameof(ContextEmission);
+		public const string Anchors = nameof(Anchors);
+		public const string AiEnrichments = nameof(AiEnrichments);
 		public const string MisuseFindings = nameof(MisuseFindings);
 	}
 
@@ -123,6 +170,7 @@ public class MappingSourceGenerator : IIncrementalGenerator
 
 		// Detect [AiEnrichment<T>]
 		AiEnrichmentModel? aiEnrichment = null;
+		SourceLocationModel? aiEnrichmentLocation = null;
 		foreach (var attr in contextSymbol.GetAttributes())
 		{
 			ct.ThrowIfCancellationRequested();
@@ -137,6 +185,8 @@ public class MappingSourceGenerator : IIncrementalGenerator
 
 			if (aiEnrichment != null)
 				break; // Only one AI enrichment per context (enforced via diagnostic below)
+
+			aiEnrichmentLocation = SourceLocationModel.From(attr.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation());
 
 			var role = GetNamedArg<string>(attr, "Role");
 			var lookupIndexName = GetNamedArg<string>(attr, "LookupIndexName");
@@ -167,7 +217,8 @@ public class MappingSourceGenerator : IIncrementalGenerator
 			contextSymbol.Name,
 			stjConfig,
 			registrations.ToImmutable(),
-			aiEnrichment
+			aiEnrichment,
+			aiEnrichmentLocation
 		);
 	}
 
@@ -768,170 +819,115 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		}
 	}
 
-	private static void ExecuteAll(SourceProductionContext context, ImmutableArray<ContextMappingModel> collected)
+	private static string HintName(string? ns, string hintName, bool qualify) => qualify && !string.IsNullOrEmpty(ns) ? $"{ns}.{hintName}" : hintName;
+
+	private static void EmitAnchors(SourceProductionContext context, EquatableArray<AnchorEmission> emissions)
 	{
-		// Syntax-tree order is not stable, and the first context to claim a shared extension class wins:
-		// order by name so the output does not depend on file order.
 		var hintNames = new HashSet<string>(StringComparer.Ordinal);
-		var models = collected.OrderBy(m => m.Namespace, StringComparer.Ordinal).ThenBy(m => m.ContextTypeName, StringComparer.Ordinal).ToImmutableArray();
-
-		// Track emitted extension classes globally across all contexts to avoid
-		// duplicate definitions when the same document type is registered in
-		// multiple contexts within the same namespace.
-		var emittedExtensionKeys = new HashSet<string>();
-
-		// Track emitted nested builder classes globally to avoid duplicate
-		// definitions when multiple document types in the same namespace
-		// reference the same nested type (e.g. IndexedProduct).
-		var emittedNestedBuilders = new HashSet<string>();
-
-		// A nested/object-typed property can be analyzed differently by different contexts
-		// (e.g. per-context DefaultIgnoreCondition), even when it's the same CLR type reached
-		// via inheritance or via two unrelated document types. Merge every observation of a
-		// given nested type name into one canonical shape up front, so whichever registration
-		// "wins" the emittedNestedBuilders race always emits the full, complete member surface.
-		var mergedNestedTypes = new Dictionary<string, NestedTypeModel>();
-		foreach (var model in models)
+		foreach (var emission in emissions)
 		{
-			foreach (var reg in model.TypeRegistrations)
-			{
-				foreach (var prop in reg.TypeModel.Properties)
-				{
-					if (prop.IsIgnored || prop.NestedType == null)
-						continue;
-
-					mergedNestedTypes[prop.NestedType.TypeName] = mergedNestedTypes.TryGetValue(prop.NestedType.TypeName, out var existing)
-						? existing.MergeWith(prop.NestedType)
-						: prop.NestedType;
-				}
-			}
-		}
-
-		// Track emitted generic-constrained base-type extension classes globally.
-		// Keyed by "{declaringNamespace}::{declaringTypeFullyQualifiedName}" so each
-		// base type's methods are emitted exactly once regardless of how many concrete
-		// derived types are registered.
-		var emittedBaseExtensionKeys = new HashSet<string>();
-
-		// Accumulate analysis components per anchor across ALL registrations before emitting.
-		// Multiple registrations sharing the same anchor may each contribute different component
-		// names (e.g. one delegates to BuildBaseAnalysis, another to BuildExtendedAnalysis which
-		// adds synonym analyzers). We merge so the single emitted accessor covers the union.
-		// Keyed by "{anchorNamespace}::{anchorFullyQualifiedName}".
-		var anchorComponents = new Dictionary<string, (AnalysisAnchorModel Anchor, AnalysisComponentsModel Components)>();
-		foreach (var model in models)
-		{
-			foreach (var reg in model.TypeRegistrations)
-			{
-				if (reg.AnalysisAnchor == null || !reg.AnalysisComponents.HasAnyComponents)
-					continue;
-
-				var anchorKey = $"{reg.AnalysisAnchor.Namespace}::{reg.AnalysisAnchor.FullyQualifiedName}";
-				if (anchorComponents.TryGetValue(anchorKey, out var existing))
-					anchorComponents[anchorKey] = (existing.Anchor, existing.Components.Merge(reg.AnalysisComponents));
-				else
-					anchorComponents[anchorKey] = (reg.AnalysisAnchor, reg.AnalysisComponents);
-			}
-		}
-
-		// Emit the merged anchor-anchored accessor and extensions once per anchor type.
-		foreach (var kvp in anchorComponents)
-		{
-			var anchor = kvp.Value.Anchor;
-			var mergedComponents = kvp.Value.Components;
-
-			var anchoredAnalysisSource = AnalysisNamesEmitter.EmitBaseAnchored(anchor.Namespace, anchor.Name, mergedComponents);
+			var anchor = emission.Anchor;
+			var anchoredAnalysisSource = AnalysisNamesEmitter.EmitBaseAnchored(anchor.Namespace, anchor.Name, emission.Components);
 			AddUnique(context, hintNames, anchor.Namespace, $"{anchor.Name}Analysis.g.cs", anchoredAnalysisSource);
 
 			var anchoredExtSource = MappingsBuilderEmitter.EmitBaseAnchoredAnalysisExtensions(
 				anchor.Namespace,
 				anchor.Name,
 				anchor.FullyQualifiedName,
-				mergedComponents
+				emission.Components
 			);
 			AddUnique(context, hintNames, anchor.Namespace, $"{anchor.Name}AnalysisExtensions.g.cs", anchoredExtSource);
 		}
+	}
 
-		// Enforce: only one [AiEnrichment<T>] per document type across all contexts
-		var aiEnrichmentTypes = new Dictionary<string, string>();
-		foreach (var model in models)
+	/// <summary>Only one <c>[AiEnrichment&lt;T&gt;]</c> per document type across all contexts: the first context in name order keeps it.</summary>
+	private static void ReportDuplicateAiEnrichment(SourceProductionContext context, ImmutableArray<AiEnrichmentUse> uses)
+	{
+		var seen = new HashSet<string>(StringComparer.Ordinal);
+		foreach (var use in uses.OrderBy(u => u.Namespace, StringComparer.Ordinal).ThenBy(u => u.ContextTypeName, StringComparer.Ordinal))
 		{
-			if (model.AiEnrichment != null)
+			if (seen.Add(use.DocumentTypeFullyQualifiedName))
+				continue;
+
+			context.ReportDiagnostic(
+				Diagnostic.Create(DuplicateAiEnrichmentDiagnostic, use.Location?.ToLocation() ?? Location.None, use.DocumentTypeName, use.ContextTypeName)
+			);
+		}
+	}
+
+	private static void EmitContext(SourceProductionContext context, ContextEmission emission)
+	{
+		var (model, plan) = emission;
+		var hintNames = new HashSet<string>(StringComparer.Ordinal);
+		var nestedTypes = plan.NestedTypes.ToDictionary(n => n.TypeName);
+
+		AddUnique(
+			context,
+			hintNames,
+			model.Namespace,
+			HintName(model.Namespace, $"{model.ContextTypeName}.g.cs", plan.QualifyHints),
+			ContextEmitter.Emit(model)
+		);
+
+		for (var i = 0; i < model.TypeRegistrations.Length; i++)
+		{
+			var reg = model.TypeRegistrations[i];
+			var regPlan = plan.Registrations[i];
+
+			if (regPlan.EmitExtensions)
 			{
-				var docFqn = model.AiEnrichment.DocumentTypeFullyQualifiedName;
-				if (aiEnrichmentTypes.ContainsKey(docFqn))
-				{
-					context.ReportDiagnostic(
-						Diagnostic.Create(DuplicateAiEnrichmentDiagnostic, Location.None, model.AiEnrichment.DocumentTypeName, model.ContextTypeName)
+				var source = MappingsBuilderEmitter.EmitForContext(model, reg, new HashSet<string>(regPlan.ExtensionNestedBuilders), nestedTypes);
+				AddUnique(
+					context,
+					hintNames,
+					model.Namespace,
+					HintName(model.Namespace, $"{model.ContextTypeName}.{reg.TypeName}MappingsExtensions.g.cs", plan.QualifyHints),
+					source
+				);
+			}
+
+			// Generic-constrained extension methods for base-type properties, once per base type.
+			foreach (var basePlan in regPlan.BaseExtensions)
+			{
+				var group = EmissionPlanner.BaseGroups(reg).First(g => g.Key == basePlan.DeclaringTypeFullyQualifiedName);
+				var declaringName = group.First().DeclaringTypeName!;
+				var declaringNs = group.First().DeclaringTypeNamespace ?? string.Empty;
+				var source = MappingsBuilderEmitter.EmitBaseExtensionsClass(
+					declaringNs,
+					declaringName,
+					group.Key,
+					group.ToList(),
+					new HashSet<string>(basePlan.NestedBuilders),
+					nestedTypes
+				);
+				AddUnique(context, hintNames, declaringNs, HintName(declaringNs, $"{declaringName}MappingsExtensions.g.cs", basePlan.QualifyHint), source);
+			}
+
+			// Analysis anchored to a base type is emitted once per anchor (EmitAnchors), not per context.
+			if (reg.AnalysisAnchor == null)
+			{
+				var analysisNamesSource = AnalysisNamesEmitter.EmitForContext(model, reg);
+				if (analysisNamesSource != null)
+					AddUnique(
+						context,
+						hintNames,
+						model.Namespace,
+						HintName(model.Namespace, $"{model.ContextTypeName}.{reg.ResolverName}Analysis.g.cs", plan.QualifyHints),
+						analysisNamesSource
 					);
-				}
-				else
-				{
-					aiEnrichmentTypes[docFqn] = model.ContextTypeName;
-				}
 			}
 		}
 
-		foreach (var model in models)
+		if (model.AiEnrichment != null)
 		{
-			var contextSource = ContextEmitter.Emit(model);
-			AddUnique(context, hintNames, model.Namespace, $"{model.ContextTypeName}.g.cs", contextSource);
-
-			foreach (var reg in model.TypeRegistrations)
-			{
-				// Key by namespace + type FQN to deduplicate across contexts in the same namespace
-				var extensionKey = $"{model.Namespace}.{reg.TypeFullyQualifiedName}";
-				if (emittedExtensionKeys.Add(extensionKey))
-				{
-					var mappingsExtensionsSource = MappingsBuilderEmitter.EmitForContext(model, reg, emittedNestedBuilders, mergedNestedTypes);
-					AddUnique(context, hintNames, model.Namespace, $"{model.ContextTypeName}.{reg.TypeName}MappingsExtensions.g.cs", mappingsExtensionsSource);
-				}
-
-				// Emit generic-constrained extension methods for base-type properties.
-				// Group by declaring type FQN so each base type's class is emitted exactly once globally.
-				var baseGroups = reg
-					.TypeModel
-					.Properties
-					.Where(p => p.DeclaringTypeName != null && !p.IsIgnored)
-					.GroupBy(p => p.DeclaringTypeFullyQualifiedName!);
-				foreach (var group in baseGroups)
-				{
-					var declaringFqn = group.Key;
-					var declaringName = group.First().DeclaringTypeName!;
-					var declaringNs = group.First().DeclaringTypeNamespace ?? string.Empty;
-					var baseKey = $"{declaringNs}::{declaringFqn}";
-					if (emittedBaseExtensionKeys.Add(baseKey))
-					{
-						var baseExtSource = MappingsBuilderEmitter.EmitBaseExtensionsClass(
-							declaringNs,
-							declaringName,
-							declaringFqn,
-							group.ToList(),
-							emittedNestedBuilders,
-							mergedNestedTypes
-						);
-						AddUnique(context, hintNames, declaringNs, $"{declaringName}MappingsExtensions.g.cs", baseExtSource);
-					}
-				}
-
-				// Analysis accessor emission:
-				// - When analysis is anchored to a base type (delegation path), the shared accessor
-				//   and generic-constrained extensions are already emitted in the pre-pass above.
-				//   Skip per-context emission so there's no competing {ResolverName}Analysis class.
-				// - When analysis is inline (no anchor), emit the per-context accessor as before.
-				if (reg.AnalysisAnchor == null)
-				{
-					var analysisNamesSource = AnalysisNamesEmitter.EmitForContext(model, reg);
-					if (analysisNamesSource != null)
-						AddUnique(context, hintNames, model.Namespace, $"{model.ContextTypeName}.{reg.ResolverName}Analysis.g.cs", analysisNamesSource);
-				}
-			}
-
-			if (model.AiEnrichment != null)
-			{
-				var aiSource = AiEnrichmentEmitter.Emit(model, model.AiEnrichment);
-				AddUnique(context, hintNames, model.Namespace, $"{model.ContextTypeName}.AiEnrichment.g.cs", aiSource);
-			}
+			var aiSource = AiEnrichmentEmitter.Emit(model, model.AiEnrichment);
+			AddUnique(
+				context,
+				hintNames,
+				model.Namespace,
+				HintName(model.Namespace, $"{model.ContextTypeName}.AiEnrichment.g.cs", plan.QualifyHints),
+				aiSource
+			);
 		}
 	}
 
