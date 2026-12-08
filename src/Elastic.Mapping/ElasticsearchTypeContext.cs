@@ -69,7 +69,7 @@ public record ElasticsearchTypeContext(
 
 	/// <summary>
 	/// Additional index settings (for example <c>index.default_pipeline</c>) written to the settings component template, from
-	/// the <c>IndexSettings</c> of <c>IConfigureElasticsearch&lt;TDocument&gt;</c> (net8.0 and later; not a cref because the interface does not exist on netstandard2.0). A setting here replaces one of the same name that the bootstrap
+	/// the <c>IndexSettings</c> of <see cref="IConfigureElasticsearch{TDocument}"/>. A setting here replaces one of the same name that the bootstrap
 	/// sets itself, such as <c>index.lifecycle.name</c>.
 	/// </summary>
 	public IReadOnlyDictionary<string, string>? IndexSettings { get; init; }

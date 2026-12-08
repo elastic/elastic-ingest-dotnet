@@ -8,17 +8,38 @@ Field attributes on your document class properties control which Elasticsearch f
 
 ## Default type inference
 
-| CLR type | Default ES field type |
-|----------|----------------------|
-| `string` | `text` with `.keyword` sub-field |
-| `int`, `long` | `long` |
-| `float`, `double`, `decimal` | `double` |
+When no attribute is present, the generator picks the field type that holds what `System.Text.Json` writes for the CLR type. A nullable value type maps like its underlying type, and a collection or array maps like its element type, because Elasticsearch does not tell one value from an array of them.
+
+| CLR type | Default field type |
+|----------|--------------------|
+| `string` | `text` with a `.keyword` sub-field (`ignore_above` 256) |
+| `int` | `integer` |
+| `long` | `long` |
+| `short` | `short` |
+| `sbyte` | `byte` |
+| `byte` | `short` (a .NET `byte` is 0 to 255 and an Elasticsearch `byte` is -128 to 127) |
+| `ushort` | `integer` |
+| `uint` | `long` |
+| `ulong` | `unsigned_long` |
+| `float` | `float` |
+| `double`, `decimal` | `double` |
+| `Half` | `half_float` |
 | `bool` | `boolean` |
-| `DateTime`, `DateTimeOffset` | `date` |
-| `Guid` | `keyword` |
-| Enum types | `keyword` (serialized by name) |
-| Complex types (classes) | `object` (recursively mapped) |
-| `IEnumerable<T>` | Array of inferred type for `T` |
+| `DateTime`, `DateTimeOffset`, `DateOnly` | `date` |
+| `Guid`, `char`, `TimeSpan`, `TimeOnly`, `Uri`, `Version` | `keyword` |
+| `IPAddress` | `ip` |
+| `byte[]`, `Memory<byte>`, `ReadOnlyMemory<byte>` | `binary` (written as one base64 string) |
+| Enum types | `keyword` |
+| `Dictionary<,>`, `IDictionary<,>`, `IReadOnlyDictionary<,>` | `object`, with no sub-fields |
+| `JsonElement`, `JsonNode` and other types in a `System.*` namespace | `object`, with no sub-fields |
+| Your own classes | `object`, with one sub-field per property (recursively) |
+| `IEnumerable<T>`, `List<T>`, `T[]` | the field type of `T` |
+
+:::{note}
+A dictionary and a framework type get no sub-fields because their CLR properties (`Count`, `Keys`, `AddressFamily`, `TotalDays`) are not what the serializer writes. Use [`[Flattened]`](#complex-types) for free-form metadata, or `AddProperty` in `ConfigureMappings` to name the keys you know.
+:::
+
+`decimal` maps to `double`, so a `decimal` loses precision in the index. Use `[ScaledFloat]` for a price or other fixed-point amount.
 
 Use explicit attributes to override the default or set field-specific options.
 
@@ -70,10 +91,13 @@ When no `[Text]` or `[Keyword]` attribute is present on a `string` property, the
 ```csharp
 public class Order
 {
-    [Long]
+    [Integer]
     public int Quantity { get; set; }
 
-    [Double]
+    [Long]
+    public long Sequence { get; set; }
+
+    [ScaledFloat(ScalingFactor = 100)]
     public decimal Price { get; set; }
 
     [Date(Format = "strict_date_optional_time||epoch_millis")]
@@ -81,22 +105,56 @@ public class Order
 
     [Boolean]
     public bool IsActive { get; set; }
+
+    [Binary]
+    public byte[] Thumbnail { get; set; }
 }
 ```
 
-:::{dropdown} Options for numeric and date fields
-All of `[Long]`, `[Double]`, `[Date]`, and `[Boolean]` support:
+| Attribute | Field type | Typical CLR type |
+|-----------|------------|------------------|
+| `[Byte]` | `byte` | `sbyte` |
+| `[Short]` | `short` | `short`, `byte` |
+| `[Integer]` | `integer` | `int`, `ushort` |
+| `[Long]` | `long` | `long`, `uint` |
+| `[UnsignedLong]` | `unsigned_long` | `ulong` |
+| `[HalfFloat]` | `half_float` | `Half` |
+| `[Float]` | `float` | `float` |
+| `[Double]` | `double` | `double`, `decimal` |
+| `[ScaledFloat]` | `scaled_float` | `decimal`, `double` |
+| `[Date]` | `date` | `DateTime`, `DateTimeOffset`, `DateOnly` |
+| `[DateNanos]` | `date_nanos` | `DateTime`, `DateTimeOffset` |
+| `[Boolean]` | `boolean` | `bool` |
+| `[Binary]` | `binary` | `byte[]` |
+
+An attribute decides the field type, whatever the CLR type is. It does not change how the value is serialized: `[Short]` on an `int` property maps a `short` field, and a value that does not fit is rejected by Elasticsearch.
+
+:::{dropdown} Options for numeric, date, and boolean fields
+`[Byte]`, `[Short]`, `[Integer]`, `[Long]`, `[UnsignedLong]`, `[HalfFloat]`, `[Float]`, `[Double]`, `[ScaledFloat]`, `[Date]`, `[DateNanos]` and `[Boolean]` all support:
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `DocValues` | `bool` | `true` | Store doc values for sorting and aggregations |
 | `Index` | `bool` | `true` | Whether the field is searchable |
 
-`[Date]` additionally supports:
+`[Date]` and `[DateNanos]` additionally support:
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `Format` | `string?` | `null` | Date format string |
+
+`[ScaledFloat]` additionally supports:
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `ScalingFactor` | `double` | `100` | Multiplier the value is scaled by before it is stored as a `long`. Elasticsearch has no default for it, so it is always written. `100` keeps two decimals |
+
+`[Binary]` has its own options, because a `binary` field is neither indexed nor searchable:
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `DocValues` | `bool` | `false` | Store doc values |
+| `Store` | `bool` | `false` | Store the field outside `_source` |
 :::
 
 ## Geo and network fields
@@ -135,7 +193,7 @@ public class Document
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `Dims` | `int` | `0` | Number of dimensions |
+| `Dims` | `int` | none: **required** | Number of dimensions. The attribute does not compile without it |
 | `Similarity` | `string?` | `null` | Similarity function (`cosine`, `dot_product`, `l2_norm`) |
 
 **[SemanticText]**

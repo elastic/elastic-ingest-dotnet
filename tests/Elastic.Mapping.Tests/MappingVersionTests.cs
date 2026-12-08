@@ -70,7 +70,7 @@ public class MappingVersionTests
 		var ctx = VersionedMappingContext.SimpleDocumentAssemblyVersioned.Context;
 
 		ctx.MappingVersion.Should().NotBeNull(
-			"MappingVersionFromAssembly = true should resolve the assembly version at runtime");
+			"MappingVersions.FromAssembly should resolve the assembly version at runtime");
 
 		// The test assembly has a version — verify it parses as a valid System.Version
 		System.Version.TryParse(ctx.MappingVersion, out var parsed).Should().BeTrue(
@@ -84,7 +84,7 @@ public class MappingVersionTests
 		var ctx = VersionedMappingContext.SimpleDocumentAssemblyVersionedDs.Context;
 
 		ctx.MappingVersion.Should().NotBeNull(
-			"MappingVersionFromAssembly = true should resolve the assembly version at runtime");
+			"MappingVersions.FromAssembly should resolve the assembly version at runtime");
 	}
 
 	[Test]

@@ -12,6 +12,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Elastic.Ingest.Elasticsearch\Elastic.Ingest.Elasticsearch.csproj"/>
+    <!-- the generator runs on this project's mapping context, so the published binary uses generated code -->
+    <ProjectReference Include="..\..\src\Elastic.Mapping.Generator\Elastic.Mapping.Generator.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"/>
   </ItemGroup>
 
 </Project>

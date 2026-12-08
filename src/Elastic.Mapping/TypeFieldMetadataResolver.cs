@@ -13,15 +13,30 @@ namespace Elastic.Mapping;
 /// Resolves TypeFieldMetadata and field names for types via context or attribute-based discovery.
 /// Thread-safe with built-in caching.
 /// </summary>
+/// <remarks>
+/// Types registered in the <see cref="IElasticsearchMappingContext"/> resolve from the generated metadata without reflection.
+/// Any other type falls back to reflection over its public properties, which the trimmer cannot see:
+/// the members that can reach that fallback carry <c>RequiresUnreferencedCode</c>, so a Native AOT or trimmed application
+/// is warned where it uses them. Register the type in a context to stay clear of it.
+/// </remarks>
 public class TypeFieldMetadataResolver(IElasticsearchMappingContext? context = null)
 {
+	private const string ReflectionFallback =
+		"Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.";
+
 	private readonly ConcurrentDictionary<Type, TypeFieldMetadata?> _typeCache = new();
 	private readonly ConcurrentDictionary<MemberInfo, string> _fieldNameCache = new();
 
 	/// <summary>Resolves the ES field name for a C# member.</summary>
+#if NET8_0_OR_GREATER
+	[RequiresUnreferencedCode(ReflectionFallback)]
+#endif
 	public string Resolve(MemberInfo member) => _fieldNameCache.GetOrAdd(member, ResolveFieldName);
 
 	/// <summary>Checks if a property should be ignored.</summary>
+#if NET8_0_OR_GREATER
+	[RequiresUnreferencedCode(ReflectionFallback)]
+#endif
 	public bool IsIgnored(MemberInfo member)
 	{
 		var metadata = GetTypeMetadata(member.DeclaringType);
@@ -32,9 +47,15 @@ public class TypeFieldMetadataResolver(IElasticsearchMappingContext? context = n
 	}
 
 	/// <summary>Gets the generated property map for materialization.</summary>
+#if NET8_0_OR_GREATER
+	[RequiresUnreferencedCode(ReflectionFallback)]
+#endif
 	public Dictionary<string, PropertyInfo>? GetGeneratedPropertyMap(Type type) => GetTypeMetadata(type)?.GetPropertyMapFunc?.Invoke();
 
 	/// <summary>Checks if a member's field is a text type (requires .keyword for exact-match operations).</summary>
+#if NET8_0_OR_GREATER
+	[RequiresUnreferencedCode(ReflectionFallback)]
+#endif
 	public bool IsTextField(MemberInfo member)
 	{
 		var metadata = GetTypeMetadata(member.DeclaringType);
@@ -57,9 +78,15 @@ public class TypeFieldMetadataResolver(IElasticsearchMappingContext? context = n
 	}
 
 	/// <summary>Gets which resolution path was used for a type.</summary>
+#if NET8_0_OR_GREATER
+	[RequiresUnreferencedCode(ReflectionFallback)]
+#endif
 	public MetadataSource? GetResolutionSource(Type type) => GetTypeMetadata(type)?.Source;
 
 	/// <summary>Gets resolved metadata for a type.</summary>
+#if NET8_0_OR_GREATER
+	[RequiresUnreferencedCode(ReflectionFallback)]
+#endif
 	public TypeFieldMetadata? GetTypeMetadata(Type? type)
 	{
 		if (type == null)
@@ -68,6 +95,9 @@ public class TypeFieldMetadataResolver(IElasticsearchMappingContext? context = n
 		return _typeCache.GetOrAdd(type, ResolveMetadata);
 	}
 
+#if NET8_0_OR_GREATER
+	[RequiresUnreferencedCode(ReflectionFallback)]
+#endif
 	private TypeFieldMetadata? ResolveMetadata(Type type)
 	{
 		// 1. Context-based (pre-computed by source generator)
@@ -78,6 +108,9 @@ public class TypeFieldMetadataResolver(IElasticsearchMappingContext? context = n
 		return DiscoverFromAttributes(type);
 	}
 
+#if NET8_0_OR_GREATER
+	[RequiresUnreferencedCode(ReflectionFallback)]
+#endif
 	private string ResolveFieldName(MemberInfo member)
 	{
 		var metadata = GetTypeMetadata(member.DeclaringType);
@@ -90,7 +123,7 @@ public class TypeFieldMetadataResolver(IElasticsearchMappingContext? context = n
 	}
 
 #if NET8_0_OR_GREATER
-	[UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Fallback for non-generated types; source generator provides metadata for registered types.")]
+	[RequiresUnreferencedCode(ReflectionFallback)]
 #endif
 	private static TypeFieldMetadata? DiscoverFromAttributes(Type type)
 	{

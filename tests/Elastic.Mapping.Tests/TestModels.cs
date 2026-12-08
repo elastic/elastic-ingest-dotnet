@@ -1148,7 +1148,7 @@ public static partial class TemplatedMergeTestMappingContext
 [DataStream<SimpleDocument>(Type = "logs", Dataset = "versioned", Namespace = "test",
 	MappingVersion = "1.0.0", Variant = "Versioned")]
 [Index<SimpleDocument>(Name = "unversioned-index", Variant = "Unversioned")]
-[Index<SimpleDocument>(Name = "asm-versioned-index", MappingVersionFromAssembly = true, Variant = "AssemblyVersioned")]
+[Index<SimpleDocument>(Name = "asm-versioned-index", MappingVersion = MappingVersions.FromAssembly, Variant = "AssemblyVersioned")]
 [DataStream<SimpleDocument>(Type = "logs", Dataset = "asm-versioned", Namespace = "test",
-	MappingVersionFromAssembly = true, Variant = "AssemblyVersionedDs")]
+	MappingVersion = MappingVersions.FromAssembly, Variant = "AssemblyVersionedDs")]
 public static partial class VersionedMappingContext;

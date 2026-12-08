@@ -241,7 +241,7 @@ internal static class SharedEmitterHelpers
 
 		sb.AppendLine();
 		sb.AppendLine($"{indent}/// <summary>Property names marked with [JsonIgnore].</summary>");
-		sb.Append($"{indent}public global::System.Collections.Generic.IReadOnlySet<string> IgnoredProperties {{ get; }} = ");
+		sb.Append($"{indent}public global::System.Collections.Generic.IReadOnlyCollection<string> IgnoredProperties {{ get; }} = ");
 
 		if (ignored.Count == 0)
 			sb.AppendLine("new global::System.Collections.Generic.HashSet<string>();");
@@ -287,7 +287,7 @@ internal static class SharedEmitterHelpers
 
 		sb.AppendLine();
 		sb.AppendLine($"{indent}/// <summary>Property names that map to text fields.</summary>");
-		sb.Append($"{indent}public global::System.Collections.Generic.IReadOnlySet<string> TextFields {{ get; }} = ");
+		sb.Append($"{indent}public global::System.Collections.Generic.IReadOnlyCollection<string> TextFields {{ get; }} = ");
 
 		if (textProps.Count == 0)
 			sb.AppendLine("new global::System.Collections.Generic.HashSet<string>();");

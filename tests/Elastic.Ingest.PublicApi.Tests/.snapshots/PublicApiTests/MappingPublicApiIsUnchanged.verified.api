@@ -4,6 +4,7 @@ using struct System: DateTimeOffset
 using interface System: IEquatable<>
 using System.Collections.Generic: Dictionary<,>, IReadOnlyCollection<>, IReadOnlyDictionary<,>, IReadOnlyList<>
 using struct System.Collections.Generic: KeyValuePair<,>
+using System.Diagnostics.CodeAnalysis: RequiresUnreferencedCodeAttribute
 using System.Reflection: MemberInfo, PropertyInfo
 using System.Text: StringBuilder
 using struct System.Text.Json: JsonElement
@@ -189,7 +190,6 @@ namespace Elastic.Mapping
     DataStreamMode DataStreamMode { get; init; }
     required string Dataset { get; init; }
     string? MappingVersion { get; init; }
-    bool MappingVersionFromAssembly { get; init; }
     string? Namespace { get; init; }
     required string Type { get; init; }
     string? Variant { get; init; }
@@ -362,7 +362,6 @@ namespace Elastic.Mapping
     string? DatePattern { get; init; }
     bool Dynamic { get; init; }
     string? MappingVersion { get; init; }
-    bool MappingVersionFromAssembly { get; init; }
     string? Name { get; init; }
     string? NameTemplate { get; init; }
     string? ReadAlias { get; init; }
@@ -408,6 +407,9 @@ namespace Elastic.Mapping
     LongAttribute()
     bool DocValues { get; init; }
     bool Index { get; init; }
+
+  static class MappingVersions
+    const string FromAssembly = "{assembly}"
 
   enum MetadataSource
     Context = 0
@@ -478,11 +480,17 @@ namespace Elastic.Mapping
 
   class TypeFieldMetadataResolver
     TypeFieldMetadataResolver(IElasticsearchMappingContext? context = null)
+    [RequiresUnreferencedCode("Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.")]
     Dictionary<string, PropertyInfo>? GetGeneratedPropertyMap(Type type)
+    [RequiresUnreferencedCode("Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.")]
     MetadataSource? GetResolutionSource(Type type)
+    [RequiresUnreferencedCode("Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.")]
     TypeFieldMetadata? GetTypeMetadata(Type? type)
+    [RequiresUnreferencedCode("Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.")]
     bool IsIgnored(MemberInfo member)
+    [RequiresUnreferencedCode("Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.")]
     bool IsTextField(MemberInfo member)
+    [RequiresUnreferencedCode("Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.")]
     string Resolve(MemberInfo member)
 
   [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]

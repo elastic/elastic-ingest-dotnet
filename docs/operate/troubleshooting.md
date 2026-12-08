@@ -57,7 +57,7 @@ A `429` means the cluster rejected the work because its write queue is full. The
 
 ## The project does not compile after adding a mapping context
 
-The source generator reports a problem as an error with an id: `EMAP001` to `EMAP008` or `ELASTIC001`. [Generator diagnostics](../mapping/generator-diagnostics.md) lists each one with its fix. The most common are `EMAP003` (the context is not `partial`) and `EMAP008` (the project is below C# 11).
+The source generator reports a problem as an error with an id: `EMAP001` to `EMAP009` or `ELASTIC001`. [Generator diagnostics](../mapping/generator-diagnostics.md) lists each one with its fix. The most common are `EMAP003` (the context is not `partial`) and `EMAP008` (the project is below C# 11).
 
 ## Still stuck
 

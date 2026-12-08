@@ -228,7 +228,36 @@ public AnalysisBuilder ConfigureAnalysis(AnalysisBuilder analysis) =>
         .Merge<OtherDocument>(OtherContext.OtherDocument);
 ```
 
-Names already defined on the current builder are never overwritten. See [mapping merge](merge-strategies.md) for the complete reference.
+Names already defined on the current builder are never overwritten, and when two merge sources define a name the first one wins. See [mapping merge](merge-strategies.md) for the complete reference.
+
+## Validation
+
+`AnalysisBuilder.Build()` checks every component you declared and throws an `ArgumentException` that names it, so a definition that cannot work fails when the index JSON is first computed instead of as a `400` from Elasticsearch when the index is created:
+
+```text
+The token filter 'k' (keep) is not valid: one of keep_words, keep_words_path is required.
+The token filter 'e' (edge_ngram) is not valid: max_gram (2) must not be less than min_gram (3).
+The analyzer 'a' is defined more than once; names must be unique within an analysis configuration.
+```
+
+The checks follow the parameters the Elasticsearch 9.x reference marks as required:
+
+| Check | Components |
+|-------|------------|
+| One of a list, a path or a set is required | token filters `keep`, `common_grams`, `elision`, `stemmer_override`, `synonym`, `synonym_graph`; char filter `mapping` (`mappings`, `mappings_path`) |
+| A parameter is required | `keep_types` (types), `multiplexer` (filters), `condition` (filter and script), `predicate_token_filter` (script), `pattern_capture` (patterns), `stemmer` and `snowball` (language), `hunspell` (locale), `pattern_replace` (pattern; token filter and char filter), tokenizers `pattern`, `char_group` (`tokenize_on_chars`), `simple_pattern` and `simple_pattern_split`, analyzers `custom` (tokenizer), `pattern` and `language` |
+| A range | `min_gram` is at least 1 and `max_gram` is not below it, for `ngram` and `edge_ngram` (filters and tokenizers); `min_shingle_size` is at least 2 and `max_shingle_size` is not below it; `truncate` `length` is at least 1; a `length` filter's `min` is not above its `max` |
+| Unique names | each of analyzers, tokenizers, token filters, normalizers and char filters |
+
+Components that arrive through `Merge` are not checked again: they were checked when their own builder ran `Build()`.
+
+:::{note}
+The builders do not set the index settings a wide range needs. Elasticsearch rejects an index when `max_gram` minus `min_gram` of an `ngram` filter or tokenizer exceeds `index.max_ngram_diff` (default 1), and when the size range of a `shingle` filter exceeds `index.max_shingle_diff` (default 3). Raise them through `IndexSettings` of your configuration class when you need a wider range. The library does not add them for you, because `index.max_shingle_diff` is not available on Serverless.
+:::
+
+:::{note}
+The `edge_ngram` filter's `Side` parameter is deprecated by Elasticsearch since 8.16, which still accepts it. To cut grams from the back, put a `reverse` filter before and after the `edge_ngram` filter.
+:::
 
 ## How analysis flows to Elasticsearch
 

@@ -1,12 +1,12 @@
 # Elastic.Mapping
 
-Compile-time Elasticsearch mappings for .NET. **Native AOT ready.** Define your index mappings, analysis chains, and field metadata with C# attributes and get reflection-free generated code that works with `System.Text.Json` source generation out of the box.
+Compile-time Elasticsearch mappings for .NET. **Built for Native AOT.** Define your index mappings, analysis chains, and field metadata with C# attributes and get reflection-free generated code that works with `System.Text.Json` source generation out of the box.
 
 ## Why?
 
 Elasticsearch field names are strings. Typos are silent. Refactors break queries. Manual JSON mappings drift from your code.
 
-**Elastic.Mapping** fixes this with a source generator that turns your POCOs into type-safe, pre-computed mapping infrastructure at build time -- zero reflection, zero runtime overhead, fully AOT compatible.
+**Elastic.Mapping** fixes this with a source generator that turns your POCOs into type-safe, pre-computed mapping infrastructure at build time -- generated code that reads no types by reflection.
 
 ## Quick Start
 
@@ -96,14 +96,14 @@ This means your Elasticsearch field names, your JSON wire format, and your C# pr
 
 ## Native AOT
 
-Every feature in Elastic.Mapping is AOT compatible:
+The package is built with the trim and AOT analyzers on (`IsAotCompatible`), and CI publishes a Native AOT binary that uses a generated mapping context on Linux, macOS and Windows.
 
-- **No reflection at runtime** -- all field names, mappings JSON, and type metadata are generated as constants at compile time
-- **No dynamic code generation** -- source generators run during build, not at runtime
-- **Pre-computed JSON** -- settings and mappings are embedded as string literals, ready to send to Elasticsearch
-- **STJ source generation** -- link your `JsonSerializerContext` for a fully AOT serialization pipeline
+- **Generated code does not use reflection**: field names, mappings JSON, settings JSON and type metadata are constants emitted at compile time.
+- **The generator runs at build time**, so nothing is generated at runtime.
+- **One reflection fallback exists**: `TypeFieldMetadataResolver` discovers a type that is not in a mapping context from its public properties. The members that can reach it are marked `RequiresUnreferencedCode`, so the trimmer warns where you use them. Register the type in an `[ElasticsearchMappingContext]` and it never runs.
+- **Serialization** is your `JsonSerializerContext`: link it to the mapping context for a source-generated pipeline end to end.
 
-Publish with `dotnet publish -p:PublishAot=true` and everything works.
+Publish with `dotnet publish -p:PublishAot=true`.
 
 ## Field Type Attributes
 
@@ -113,7 +113,11 @@ Control how properties map to Elasticsearch field types:
 |-----------------------------|--------------------|--------------------------------------|
 | `[Text]`                    | `text`             | Full-text search, analyzers          |
 | `[Keyword]`                 | `keyword`          | Exact match, aggregations, sorting   |
-| `[Date]`                    | `date`             | Timestamps, date math                |
+| `[Date]`, `[DateNanos]`     | `date`, `date_nanos` | Timestamps, date math              |
+| `[Integer]`, `[Long]`, `[Short]`, `[Byte]`, `[UnsignedLong]` | `integer`, `long`, `short`, `byte`, `unsigned_long` | Whole numbers |
+| `[Float]`, `[HalfFloat]`, `[Double]`, `[ScaledFloat]` | `float`, `half_float`, `double`, `scaled_float` | Fractions, fixed-point amounts |
+| `[Boolean]`                 | `boolean`          | Flags                                |
+| `[Binary]`                  | `binary`           | Base64 blobs                         |
 | `[Nested]`                  | `nested`           | Preserve array element relationships |
 | `[GeoPoint]`                | `geo_point`        | Latitude/longitude                   |
 | `[DenseVector(Dims = 384)]` | `dense_vector`     | Embeddings, kNN search               |
@@ -121,7 +125,7 @@ Control how properties map to Elasticsearch field types:
 | `[Ip]`                      | `ip`               | IPv4/IPv6 addresses                  |
 | `[Completion]`              | `completion`       | Autocomplete suggestions             |
 
-Properties without attributes are inferred from their CLR type (`string` -> `keyword`, `int` -> `integer`, `DateTime` -> `date`, etc.).
+Properties without attributes are inferred from their CLR type, by what `System.Text.Json` writes for it (`string` -> `text` with a `keyword` sub-field, `int` -> `integer`, `DateTime` -> `date`, `byte[]` -> `binary`, `IPAddress` -> `ip`, etc.). The [field attributes](https://elastic.github.io/elastic-ingest-dotnet/mapping/field-attributes/) page has the whole table.
 
 ## Custom Configuration with `IConfigureElasticsearch<T>`
 
@@ -275,4 +279,4 @@ For each registered type, the source generator produces:
 - **Analysis accessors** -- type-safe constants for custom analyzers/filters
 - **Mappings builder extensions** -- per-property fluent API on `MappingsBuilder<T>` for customization
 
-All generated at compile time. Zero reflection at runtime. AOT compatible. Aligned with your `System.Text.Json` configuration.
+All generated at compile time. Aligned with your `System.Text.Json` configuration.

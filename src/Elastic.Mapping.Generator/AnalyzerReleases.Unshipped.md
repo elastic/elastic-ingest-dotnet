@@ -11,3 +11,4 @@ EMAP005 | Elastic.Mapping | Error | A mapping name contains a quote, a backslash
 EMAP006 | Elastic.Mapping | Error | A document type is registered more than once in a context without a Variant.
 EMAP007 | Elastic.Mapping | Error | A [Timestamp], [LastUpdated] or [BatchIndexDate] property is not a DateTimeOffset or DateTime.
 EMAP008 | Elastic.Mapping | Error | The language version is older than C# 11, which the generated code needs.
+EMAP009 | Elastic.Mapping | Error | A shard or replica count that Elasticsearch would reject.

@@ -93,4 +93,14 @@ internal static class MappingDiagnostics
 		DiagnosticSeverity.Error,
 		isEnabledByDefault: true
 	);
+
+	/// <summary>EMAP009: a shard or replica count that Elasticsearch would reject.</summary>
+	public static readonly DiagnosticDescriptor InvalidShardCount = new(
+		"EMAP009",
+		"Invalid shard or replica count",
+		"{0} is {1}: use {2}",
+		"Elastic.Mapping",
+		DiagnosticSeverity.Error,
+		isEnabledByDefault: true
+	);
 }

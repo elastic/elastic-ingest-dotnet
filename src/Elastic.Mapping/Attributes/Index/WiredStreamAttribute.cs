@@ -13,6 +13,11 @@ namespace Elastic.Mapping;
 /// Bootstrap is fully managed by Elasticsearch — no index templates or component templates are created.
 /// </para>
 /// <para>
+/// So the options that act on a template are not here: <c>MappingVersion</c> guards the template of an older deployment from
+/// overwriting a newer one, and <c>AiIndex</c> adds the AI index fields to it. Use <see cref="DataStreamAttribute{T}"/> when
+/// you manage the template yourself.
+/// </para>
+/// <para>
 /// Like data streams, names follow the <c>{type}-{dataset}-{namespace}</c> convention.
 /// When <see cref="Namespace"/> is omitted, it is resolved at runtime from environment variables.
 /// </para>

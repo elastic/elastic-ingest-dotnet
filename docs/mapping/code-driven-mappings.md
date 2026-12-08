@@ -23,6 +23,8 @@ public interface IConfigureElasticsearch<TDocument> where TDocument : class
 | `ConfigureMappings` | Field overrides, dynamic templates, runtime fields merged into the mappings component template |
 | `IndexSettings` | Additional key-value pairs in the settings JSON (e.g. `index.default_pipeline`) |
 
+The interface is available on every target framework `Elastic.Mapping` supports, `netstandard2.0` included. A field override that `ConfigureMappings` makes adds to the generated field when it has the same type, and replaces it when it has another: see [what an override does to a field](merge-strategies.md#what-an-override-does-to-a-field). `ConfigureAnalysis` is checked when the settings are built: see [analysis validation](analysis.md#validation).
+
 ## Priority resolution
 
 The source generator discovers configuration using this priority chain (first match wins):
