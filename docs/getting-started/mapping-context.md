@@ -186,7 +186,7 @@ This generates:
 - `ArticleContext.Article.Context` (lexical, default variant)
 - `ArticleContext.ArticleSemantic.Context` (semantic variant)
 
-Use variants with `IncrementalSyncOrchestrator` to coordinate multiple indices over the same data. See [semantic enrichment](../use-cases/semantic-enrichment.md) for an end-to-end example.
+Use variants with `IngestWorkflows.IncrementalSync` to coordinate multiple indices over the same data. See [semantic enrichment](../use-cases/semantic-enrichment.md) for an end-to-end example.
 
 ## Overriding inferred strategies
 

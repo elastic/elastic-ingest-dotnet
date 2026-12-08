@@ -4,7 +4,7 @@ navigation_title: Semantic enrichment
 
 # Incremental sync with semantic enrichment
 
-This use case shows how to maintain a lexical search index and a semantic search index over the same data, using `IncrementalSyncOrchestrator` to coordinate both channels. The semantic index uses an ELSER inference endpoint for embedding generation.
+This use case shows how to maintain a lexical search index and a semantic search index over the same data, using `IngestWorkflows.IncrementalSync` to coordinate both channels. The semantic index uses an ELSER inference endpoint for embedding generation.
 
 ## When to use
 
@@ -70,11 +70,10 @@ var transport = new DistributedTransport(
     new TransportConfiguration(new Uri("http://localhost:9200"))
 );
 
-using var orchestrator = new IncrementalSyncOrchestrator<Article>(
+using var orchestrator = IngestWorkflows.IncrementalSync<Article>(
     transport,
     primary: ArticleContext.Article.Context,
-    secondary: ArticleContext.ArticleSemantic.Context
-);
+    secondary: ArticleContext.ArticleSemantic.Context);
 ```
 
 ## Adding an inference endpoint

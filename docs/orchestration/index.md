@@ -17,18 +17,17 @@ await orchestrator.BootstrapAllAsync(BootstrapMethod.Failure);
 
 Use `ChannelOrchestrator` when you have multiple independent channels that need coordinated bootstrap but write independently.
 
-## IncrementalSyncOrchestrator
+## IngestWorkflows.IncrementalSync
 
-`IncrementalSyncOrchestrator<T>` coordinates a primary and secondary channel for incremental sync workflows. It automatically determines whether to use reindex mode (same schema) or multiplex mode (schema change), and handles drain, refresh, alias swapping, and cleanup in a single `CompleteAsync` call.
+`IngestWorkflows.IncrementalSync` coordinates a primary and secondary channel for incremental sync workflows. It automatically determines whether to use reindex mode (same schema) or multiplex mode (schema change), and handles drain, refresh, alias swapping, and cleanup in a single `CompleteAsync` call.
 
 Internally, the orchestrator uses [helper APIs](../helpers/index.md) (`ServerReindex`, `DeleteByQuery`) for its reindex and cleanup operations, with proper async task monitoring via `ElasticsearchTaskMonitor`.
 
 ```csharp
-using var orchestrator = new IncrementalSyncOrchestrator<Product>(
+using var orchestrator = IngestWorkflows.IncrementalSync<Product>(
     transport,
     primary: MyContext.Product.Context,
-    secondary: MyContext.ProductSemantic.Context
-);
+    secondary: MyContext.ProductSemantic.Context);
 
 var strategy = await orchestrator.StartAsync(BootstrapMethod.Failure);
 foreach (var product in products)

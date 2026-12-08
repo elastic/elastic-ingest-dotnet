@@ -7,7 +7,7 @@ namespace Elastic.Mapping;
 /// <summary>
 /// Marks a <see cref="DateTimeOffset"/> property as the batch-index-date tracking field.
 /// The source generator produces a setter delegate so that
-/// <see cref="IStaticMappingResolver{T}"/> consumers (e.g., IncrementalSyncOrchestrator)
+/// <see cref="IStaticMappingResolver{T}"/> consumers (e.g., IngestWorkflows.IncrementalSync)
 /// can stamp each document with the current batch timestamp automatically.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]

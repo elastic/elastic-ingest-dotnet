@@ -68,7 +68,7 @@ public class IncrementalToDeltaHandoffTests(IngestionCluster cluster)
 		string phase1PrimaryIndex;
 		string phase1SecondaryIndex;
 
-		using (var orch1 = new IncrementalSyncOrchestrator<HashableArticle>(
+		using (var orch1 = IngestWorkflows.IncrementalSync<HashableArticle>(
 			Transport,
 			TestMappingContext.HashableArticleDeltaPrimary,
 			TestMappingContext.HashableArticleDeltaSecondary))
@@ -90,7 +90,7 @@ public class IncrementalToDeltaHandoffTests(IngestionCluster cluster)
 		await AssertDocCount(SecondaryAlias, 1000, "Phase 1 secondary");
 
 		// ── Phase 2: Update 150 + add 150 with DeltaSyncOrchestrator (V1) ──
-		using (var orch2 = new DeltaSyncOrchestrator<HashableArticle>(
+		using (var orch2 = IngestWorkflows.DeltaSync<HashableArticle>(
 			Transport,
 			TestMappingContext.HashableArticleDeltaPrimary,
 			TestMappingContext.HashableArticleDeltaSecondary))
@@ -137,7 +137,7 @@ public class IncrementalToDeltaHandoffTests(IngestionCluster cluster)
 		}
 
 		// ── Phase 3: V2 mapping — rollover + backfill + 150 more docs ──────
-		using (var orch3 = new DeltaSyncOrchestrator<HashableArticleV2>(
+		using (var orch3 = IngestWorkflows.DeltaSync<HashableArticleV2>(
 			Transport,
 			TestMappingContext.HashableArticleV2DeltaPrimaryV2,
 			TestMappingContext.HashableArticleV2DeltaSecondaryV2))

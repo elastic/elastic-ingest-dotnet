@@ -69,17 +69,18 @@ The library fills in only the provenance, see [Provenance](#provenance). Set the
 `governance.provenance` records which mechanism wrote a document. Pass the mechanism to a sync orchestrator and it stamps every `AiIndexDocument` it writes:
 
 ```csharp
-var orchestrator = new IncrementalSyncOrchestrator<Article>(transport, primary, secondary)
-{
-    Provenance = new AiIndexActor
+var orchestrator = IngestWorkflows.IncrementalSync<Article>(transport, primary, secondary,
+	o =>
+	{
+		o.Provenance = new AiIndexActor
     {
         Uri = "workflow://docs-sync",
         Metadata = new() { ["version"] = "3", ["run_id"] = runId }
-    }
-};
+    };
+	});
 ```
 
-`IncrementalSyncOrchestrator` and `DeltaSyncOrchestrator` both have the `Provenance` option. For each document they set `governance.provenance.updated_by` and `updated_at` to the batch timestamp, and `created_by` when it is empty. Documents that do not derive from `AiIndexDocument` are not touched. Without an orchestrator, call `AiIndexDocument.StampProvenance(actor, at)` yourself.
+`IngestWorkflows.IncrementalSync` and `IngestWorkflows.DeltaSync` both have the `Provenance` option. For each document they set `governance.provenance.updated_by` and `updated_at` to the batch timestamp, and `created_by` when it is empty. Documents that do not derive from `AiIndexDocument` are not touched. Without an orchestrator, call `AiIndexDocument.StampProvenance(actor, at)` yourself.
 
 - A document whose content hash matches the stored one is not replaced, so it keeps its provenance. `ForceReindex` replaces it, and then it gets the new stamp.
 - A replaced document carries what the incoming document has. The orchestrator does not read the stored one, so `created_by` is only the original creator if you carry it over from the stored document; otherwise it is the mechanism that wrote this version.

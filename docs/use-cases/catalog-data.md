@@ -73,7 +73,7 @@ public class KnowledgeArticle
 
 ## Dual-index orchestration
 
-When you need a second index with different mappings (for example, semantic search), use `IncrementalSyncOrchestrator` to coordinate both indices automatically.
+When you need a second index with different mappings (for example, semantic search), use `IngestWorkflows.IncrementalSync` to coordinate both indices automatically.
 
 ### Mapping context with variants
 
@@ -101,7 +101,7 @@ This generates two type contexts:
 - `ExampleMappingContext.KnowledgeArticle.Context` (lexical)
 - `ExampleMappingContext.KnowledgeArticleSemantic.Context` (semantic variant)
 
-### IncrementalSyncOrchestrator
+### IngestWorkflows.IncrementalSync
 
 The orchestrator coordinates both indices, handling schema change detection and the decision between reindex and multiplex modes automatically:
 
@@ -110,11 +110,10 @@ var transport = new DistributedTransport(
     new TransportConfiguration(new Uri("http://localhost:9200"))
 );
 
-using var orchestrator = new IncrementalSyncOrchestrator<KnowledgeArticle>(
+using var orchestrator = IngestWorkflows.IncrementalSync<KnowledgeArticle>(
     transport,
     primary: ExampleMappingContext.KnowledgeArticle.Context,
-    secondary: ExampleMappingContext.KnowledgeArticleSemantic.Context
-);
+    secondary: ExampleMappingContext.KnowledgeArticleSemantic.Context);
 
 // Optional: add tasks that run before channel bootstrap
 orchestrator.AddPreBootstrapTask(async (transport, ctx) =>

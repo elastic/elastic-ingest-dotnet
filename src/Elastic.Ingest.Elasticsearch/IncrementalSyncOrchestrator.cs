@@ -66,7 +66,7 @@ public class OrchestratorContext<TEvent> : ISyncOrchestratorContext where TEvent
 /// has changed, a new backing index is created and all data is reindexed from primary.
 /// Multiplex (write to both) is only used when creating entirely new backing indices.
 /// </summary>
-public class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEvent : class
+internal class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEvent : class
 {
 	private readonly ITransport _transport;
 	private readonly ElasticsearchTypeContext _primaryTypeContext;

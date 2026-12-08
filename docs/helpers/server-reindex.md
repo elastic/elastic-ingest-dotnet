@@ -10,7 +10,7 @@ navigation_title: Server-side reindex
 
 Use server-side reindex when you want Elasticsearch to copy documents between indices entirely on the server. This is the fastest option when you don't need to transform documents in application code. For transformations beyond what ingest pipelines or painless scripts support, see [client-side reindex](client-reindex.md).
 
-The `IncrementalSyncOrchestrator` uses server-side reindex internally for its reindex-mode workflow. See [incremental sync](../orchestration/incremental-sync.md).
+The `IngestWorkflows.IncrementalSync` uses server-side reindex internally for its reindex-mode workflow. See [incremental sync](../orchestration/incremental-sync.md).
 
 ## Basic usage
 

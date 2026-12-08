@@ -1,0 +1,110 @@
+// Licensed to Elasticsearch B.V under one or more agreements.
+// Elasticsearch B.V licenses this file to you under the Apache 2.0 License.
+// See the LICENSE file in the project root for more information
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Elastic.Ingest.Elasticsearch.Helpers;
+using Elastic.Ingest.Elasticsearch.Indices;
+using Elastic.Mapping;
+using Elastic.Transport;
+
+namespace Elastic.Ingest.Elasticsearch;
+
+/// <summary>What the two sync workflows have in common. Set it in the callback of <see cref="IngestWorkflows"/>.</summary>
+public interface ISyncOptions<TEvent> where TEvent : class
+{
+	/// <summary>The field name used for last-updated range queries in the reindex-updates step.</summary>
+	string LastUpdatedField { get; set; }
+
+	/// <summary>The field name stamped on each document for observability and the reindex-updates cutoff.</summary>
+	string BatchIndexDateField { get; set; }
+
+	/// <summary>
+	/// The mechanism that writes the documents, such as a workflow or a job. For every document that derives from
+	/// <see cref="AiIndexDocument"/> the workflow calls <see cref="AiIndexDocument.StampProvenance"/> with it, at the batch timestamp.
+	/// <c>created_by</c> is only set when it is empty, so a caller that reads the stored document can carry the original creator over.
+	/// </summary>
+	AiIndexActor? Provenance { get; set; }
+
+	/// <summary>Optional configuration callback for the primary channel options.</summary>
+	Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
+
+	/// <summary>Optional configuration callback for the secondary channel options.</summary>
+	Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
+
+	/// <summary>
+	/// Callback invoked on each progress poll during a server-side _reindex step. The string is a label identifying the step
+	/// (for example <c>reindex-updates</c>).
+	/// </summary>
+	Action<string, ReindexProgress>? OnReindexProgress { get; set; }
+
+	/// <summary>
+	/// Callback invoked when a rollover decision is made for an index during <see cref="ISyncOrchestrator{TEvent}.StartAsync"/>: once for the
+	/// primary and once for the secondary index.
+	/// </summary>
+	Action<IndexRolloverInfo>? OnRolloverDecision { get; set; }
+}
+
+/// <summary>The settings of <see cref="IngestWorkflows.IncrementalSync{TEvent}(ITransport, Elastic.Mapping.ElasticsearchTypeContext, Elastic.Mapping.ElasticsearchTypeContext, Action{IIncrementalSyncOptions{TEvent}})"/>.</summary>
+public interface IIncrementalSyncOptions<TEvent> : ISyncOptions<TEvent> where TEvent : class
+{
+	/// <summary>
+	/// Replace every incoming document even when its content hash matches the stored one. The stored hash stays deterministic, so the next run
+	/// without this flag matches again and skips unchanged documents.
+	/// </summary>
+	bool ForceReindex { get; set; }
+
+	/// <summary>Callback invoked on each progress poll during a _delete_by_query step. The string is a label identifying the step.</summary>
+	Action<string, DeleteByQueryProgress>? OnDeleteByQueryProgress { get; set; }
+
+	/// <summary>Optional hook that runs after the completion finished all its operations.</summary>
+	Func<OrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; set; }
+}
+
+/// <summary>The settings of <see cref="IngestWorkflows.DeltaSync{TEvent}(ITransport, Elastic.Mapping.ElasticsearchTypeContext, Elastic.Mapping.ElasticsearchTypeContext, Action{IDeltaSyncOptions{TEvent}})"/>.</summary>
+public interface IDeltaSyncOptions<TEvent> : ISyncOptions<TEvent> where TEvent : class
+{
+	/// <summary>Optional hook that runs after the completion finished all its operations.</summary>
+	Func<DeltaOrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; set; }
+}
+
+internal sealed class IncrementalSyncOptions<TEvent> : IIncrementalSyncOptions<TEvent> where TEvent : class
+{
+	public string LastUpdatedField { get; set; } = "last_updated";
+	public string BatchIndexDateField { get; set; } = "batch_index_date";
+	public AiIndexActor? Provenance { get; set; }
+	public Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
+	public Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
+	public Action<string, ReindexProgress>? OnReindexProgress { get; set; }
+	public Action<IndexRolloverInfo>? OnRolloverDecision { get; set; }
+	public bool ForceReindex { get; set; }
+	public Action<string, DeleteByQueryProgress>? OnDeleteByQueryProgress { get; set; }
+	public Func<OrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; set; }
+}
+
+internal sealed class DeltaSyncOptions<TEvent> : IDeltaSyncOptions<TEvent> where TEvent : class
+{
+	public string LastUpdatedField { get; set; } = "last_updated";
+	public string BatchIndexDateField { get; set; } = "batch_index_date";
+	public AiIndexActor? Provenance { get; set; }
+	public Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
+	public Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
+	public Action<string, ReindexProgress>? OnReindexProgress { get; set; }
+	public Action<IndexRolloverInfo>? OnRolloverDecision { get; set; }
+	public Func<DeltaOrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; set; }
+}
+
+/// <summary>
+/// The delta sync workflow. Next to what every workflow does it backfills an index that rolled over, which has to finish before the first
+/// document is written.
+/// </summary>
+public interface IDeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEvent : class
+{
+	/// <summary>
+	/// Fills the indices that rolled over during <see cref="ISyncOrchestrator{TEvent}.StartAsync"/> from the ones they replace, one step at a
+	/// time. Cancellable and resumable: the next start finds the same pending backfills until the alias has swapped.
+	/// </summary>
+	System.Collections.Generic.IAsyncEnumerable<RolloverBackfillProgress> BackfillRolledOverIndicesAsync(CancellationToken ct = default);
+}

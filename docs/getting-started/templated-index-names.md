@@ -151,12 +151,11 @@ Each `CreateContext` call returns an independent context. You can create multipl
 var semantic = ArticleContext.KnowledgeArticle.CreateContext("semantic", env: "production");
 var lexical  = ArticleContext.KnowledgeArticle.CreateContext("lexical", env: "production");
 
-// Use with IncrementalSyncOrchestrator
-using var orchestrator = new IncrementalSyncOrchestrator<KnowledgeArticle>(
+// Use with IngestWorkflows.IncrementalSync
+using var orchestrator = IngestWorkflows.IncrementalSync<KnowledgeArticle>(
     transport,
     primary: lexical,
-    secondary: semantic
-);
+    secondary: semantic);
 ```
 
 ## Data streams and namespace resolution

@@ -125,7 +125,7 @@ An exception that escapes `ExportAsync` is not a response the server gave. The t
 
 ## The sync orchestrators
 
-`IncrementalSyncOrchestrator` and `DeltaSyncOrchestrator` are started once.
+`IngestWorkflows.IncrementalSync` and `IngestWorkflows.DeltaSync` are started once.
 
 ```mermaid
 stateDiagram-v2

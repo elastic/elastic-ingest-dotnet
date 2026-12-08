@@ -77,9 +77,8 @@ public class IncrementalSyncOrchestratorTests(IngestionCluster cluster)
 	public async Task SecondRunUsesReindexAndSyncsCorrectly()
 	{
 		// ── Run 1: secondary doesn't exist → Multiplex ──────────────────
-		using var orch1 = new IncrementalSyncOrchestrator<HashableArticle>(
-			Transport, TestMappingContext.HashableArticlePrimary, TestMappingContext.HashableArticleSecondary
-		);
+		using var orch1 = IngestWorkflows.IncrementalSync<HashableArticle>(
+			Transport, TestMappingContext.HashableArticlePrimary, TestMappingContext.HashableArticleSecondary);
 
 		var context1 = await orch1.StartAsync(BootstrapMethod.Failure);
 		context1.Strategy.Should().Be(IngestSyncStrategy.Multiplex,
@@ -102,9 +101,8 @@ public class IncrementalSyncOrchestratorTests(IngestionCluster cluster)
 		await AssertDocCount(SecondaryAlias, 10);
 
 		// ── Run 2: secondary exists → Reindex ───────────────────────────
-		using var orch2 = new IncrementalSyncOrchestrator<HashableArticle>(
-			Transport, TestMappingContext.HashableArticlePrimary, TestMappingContext.HashableArticleSecondary
-		);
+		using var orch2 = IngestWorkflows.IncrementalSync<HashableArticle>(
+			Transport, TestMappingContext.HashableArticlePrimary, TestMappingContext.HashableArticleSecondary);
 
 		var context2 = await orch2.StartAsync(BootstrapMethod.Failure);
 		context2.Strategy.Should().Be(IngestSyncStrategy.Reindex,
@@ -155,10 +153,12 @@ public class IncrementalSyncOrchestratorTests(IngestionCluster cluster)
 
 	private async Task<DateTimeOffset> RunAsync(bool forceReindex)
 	{
-		using var orch = new IncrementalSyncOrchestrator<HashableArticle>(
-			Transport, TestMappingContext.HashableArticlePrimary, TestMappingContext.HashableArticleSecondary
-		)
-		{ ForceReindex = forceReindex };
+		using var orch = IngestWorkflows.IncrementalSync<HashableArticle>(
+			Transport, TestMappingContext.HashableArticlePrimary, TestMappingContext.HashableArticleSecondary,
+	o =>
+	{
+		o.ForceReindex = forceReindex;
+	});
 
 		await orch.StartAsync(BootstrapMethod.Failure);
 		for (var i = 0; i < 3; i++)

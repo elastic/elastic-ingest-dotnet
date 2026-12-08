@@ -107,7 +107,7 @@ await channel.ApplyAliasesAsync(string.Empty, ctx);
 
 ## Next steps
 
-For a complete sync workflow that handles alias swapping and old-index cleanup automatically, see [IncrementalSyncOrchestrator](../orchestration/incremental-sync.md). It wraps the single-channel pattern shown above with coordinated multi-index management, schema change detection, and automatic cleanup.
+For a complete sync workflow that handles alias swapping and old-index cleanup automatically, see [IngestWorkflows.IncrementalSync](../orchestration/incremental-sync.md). It wraps the single-channel pattern shown above with coordinated multi-index management, schema change detection, and automatic cleanup.
 
 ## Related
 
