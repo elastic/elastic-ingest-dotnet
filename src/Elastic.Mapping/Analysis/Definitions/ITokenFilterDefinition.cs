@@ -17,7 +17,7 @@ public interface ITokenFilterDefinition
 /// <param name="MinGram">The shortest gram to emit. Elasticsearch defaults to 1.</param>
 /// <param name="MaxGram">The longest gram to emit. Elasticsearch defaults to 2.</param>
 /// <param name="PreserveOriginal">Also emit the original token next to the generated ones.</param>
-/// <param name="Side">Which edge the grams are cut from: <c>front</c> (the default) or <c>back</c>.</param>
+/// <param name="Side">Which edge the grams are cut from: <c>front</c> (the default) or <c>back</c>. Deprecated by Elasticsearch in 8.16, which still accepts it.</param>
 public sealed record EdgeNGramFilterDefinition(int MinGram = 1, int MaxGram = 2, bool PreserveOriginal = false, string Side = "front") : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
