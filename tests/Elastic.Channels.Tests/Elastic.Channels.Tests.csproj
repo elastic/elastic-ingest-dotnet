@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Elastic.Channels\Elastic.Channels.csproj" />
+    <!-- checks the diagrams of the documentation against the specifications -->
+    <Compile Include="..\Elastic.Ingest.Elasticsearch.Tests\SpecDoc.cs" Link="SpecDoc.cs" />
   </ItemGroup>
 
   <ItemGroup>

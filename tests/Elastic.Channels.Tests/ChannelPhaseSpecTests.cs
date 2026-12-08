@@ -8,6 +8,7 @@ using System;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using CsCheck;
+using Elastic.Ingest.Elasticsearch.Tests;
 using TUnit.Core;
 
 namespace Elastic.Channels.Tests;
@@ -100,4 +101,8 @@ public class ChannelPhaseSpecTests
 		report.CaughtBy("a write is accepted after the channel completed").Should().Be("NO-WRITE-AFTER-COMPLETE");
 		report.CaughtBy("a disposed channel claims it drained").Should().Be("DRAIN-AFTER-DISPOSE-TELLS-THE-TRUTH");
 	}
+
+	[Test]
+	public void TheDocumentedDiagramIsTheSpec() =>
+		SpecDoc.Verify("docs/architecture/channel-lifecycle.md", "channel-phase", Model().Mermaid(200));
 }
