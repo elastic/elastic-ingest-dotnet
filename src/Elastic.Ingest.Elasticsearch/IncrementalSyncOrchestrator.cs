@@ -28,7 +28,7 @@ namespace Elastic.Ingest.Elasticsearch;
 public record IndexRolloverInfo(string Label, string LocalHash, string RemoteHash, bool RolledOver);
 
 /// <summary>
-/// Context returned by <see cref="IncrementalSyncOrchestrator{TEvent}.StartAsync"/> and passed
+/// Context returned by <see cref="IIngestRun{TEvent}.StartAsync"/> and passed
 /// to <see cref="IncrementalSyncOrchestrator{TEvent}.OnPostComplete"/> hooks.
 /// </summary>
 public class OrchestratorContext<TEvent> : IIngestRunContext where TEvent : class
@@ -66,28 +66,9 @@ public class OrchestratorContext<TEvent> : IIngestRunContext where TEvent : clas
 /// has changed, a new backing index is created and all data is reindexed from primary.
 /// Multiplex (write to both) is only used when creating entirely new backing indices.
 /// </summary>
-internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TEvent : class
+internal class IncrementalSyncOrchestrator<TEvent> : SyncRun<TEvent> where TEvent : class
 {
-	private readonly ITransport _transport;
-	private readonly ElasticsearchTypeContext _primaryTypeContext;
-	private readonly ElasticsearchTypeContext _secondaryTypeContext;
-	private DateTimeOffset _batchTimestamp = DateTimeOffset.UtcNow;
-	private readonly List<Func<ITransport, CancellationToken, Task>> _preBootstrapTasks = new();
-	private readonly Action<TEvent, DateTimeOffset>? _setBatchIndexDate;
-	private readonly Action<TEvent, DateTimeOffset>? _setLastUpdated;
 
-	private readonly OrchestratorLifecycle _lifecycle = new();
-	private readonly CompletionJournal _journal = new();
-	private IngestChannel<TEvent>? _primaryChannel;
-	private IngestChannel<TEvent>? _secondaryChannel;
-	private IngestSyncStrategy _strategy = IngestSyncStrategy.Multiplex;
-
-	private string? _primaryWriteAlias;
-	private string? _secondaryWriteAlias;
-	private string? _primaryIndexName;
-	private string? _secondaryIndexName;
-	private string? _secondaryReindexTarget;
-	private DateTimeOffset _reindexCutoff;
 	private bool _primaryRolledOver;
 	private OrchestratorContext<TEvent>? _context;
 
@@ -97,42 +78,30 @@ internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TE
 	/// with fully configured <see cref="IndexStrategy"/> and <see cref="SearchStrategy"/>.
 	/// Batch tracking field names and setter delegates are resolved from the primary resolver.
 	/// </summary>
-	public IncrementalSyncOrchestrator(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary)
+	public IncrementalSyncOrchestrator(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary) : base(
+			transport,
+			primary.Context,
+			secondary.Context,
+			primary.SetBatchIndexDate,
+			primary.SetLastUpdated
+		)
 	{
-		_transport = transport;
-		_setBatchIndexDate = primary.SetBatchIndexDate;
-		_setLastUpdated = primary.SetLastUpdated;
-
 		BatchIndexDateField = primary.BatchIndexDateFieldName ?? "batch_index_date";
 		LastUpdatedField = primary.LastUpdatedFieldName ?? "last_updated";
-
-		_primaryTypeContext = primary.Context with
-		{
-			IndexPatternUseBatchDate = true
-		};
-		_secondaryTypeContext = secondary.Context with
-		{
-			IndexPatternUseBatchDate = true
-		};
 	}
 
 	/// <summary>
 	/// Creates the orchestrator from two raw <see cref="ElasticsearchTypeContext"/> instances.
 	/// Batch tracking delegates and field names are read from the primary context.
 	/// </summary>
-	public IncrementalSyncOrchestrator(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary)
+	public IncrementalSyncOrchestrator(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary) : base(
+			transport,
+			primary,
+			secondary,
+			primary.SetBatchIndexDate,
+			primary.SetLastUpdated
+		)
 	{
-		_transport = transport;
-		_primaryTypeContext = primary with
-		{
-			IndexPatternUseBatchDate = true
-		};
-		_secondaryTypeContext = secondary with
-		{
-			IndexPatternUseBatchDate = true
-		};
-		_setBatchIndexDate = primary.SetBatchIndexDate;
-		_setLastUpdated = primary.SetLastUpdated;
 		if (primary.BatchIndexDateFieldName != null)
 			BatchIndexDateField = primary.BatchIndexDateFieldName;
 		if (primary.LastUpdatedFieldName != null)
@@ -171,7 +140,7 @@ internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TE
 	/// <summary> Optional configuration callback for the secondary channel options. </summary>
 	public Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; init; }
 
-	/// <summary> Optional hook that runs after <see cref="CompleteAsync"/> finishes all operations. </summary>
+	/// <summary> Optional hook that runs after <see cref="IIngestRun{TEvent}.CompleteAsync"/> finishes all operations. </summary>
 	public Func<OrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; init; }
 
 	/// <summary>
@@ -187,55 +156,14 @@ internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TE
 	public Action<string, DeleteByQueryProgress>? OnDeleteByQueryProgress { get; init; }
 
 	/// <summary>
-	/// Callback invoked when a rollover decision is made for an index during <see cref="StartAsync"/>.
+	/// Callback invoked when a rollover decision is made for an index during <see cref="IIngestRun{TEvent}.StartAsync"/>.
 	/// Fired once for the primary and once for the secondary index.
 	/// </summary>
 	public Action<IndexRolloverInfo>? OnRolloverDecision { get; init; }
 
-	/// <summary> The resolved ingest strategy after <see cref="StartAsync"/> completes. </summary>
-	public IngestSyncStrategy Strategy => _strategy;
+	protected override bool IsDelta => false;
 
-	/// <summary> The batch timestamp assigned when the orchestrator was created. </summary>
-	public DateTimeOffset BatchTimestamp => _batchTimestamp;
-
-	/// <summary>
-	/// Replaces the batch timestamp, which is the time the orchestrator was created by default. The index of a run is named after it to the
-	/// second, so tests that run several syncs in a second need to give each its own.
-	/// </summary>
-	internal DateTimeOffset FixedBatchTimestamp { init => _batchTimestamp = value; }
-
-	/// <summary>Steps that run when the start finished.</summary>
-	internal IReadOnlyList<IIngestStep> PrepareSteps { get; init; } = [];
-
-	/// <summary>Steps that run after the built-in completion.</summary>
-	internal IReadOnlyList<IIngestStep> CompleteSteps { get; init; } = [];
-
-	/// <summary>
-	/// Adds a task that runs before channel bootstrap (e.g., creating synonym sets or query rules).
-	/// </summary>
-	public IIngestRun<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
-	{
-		_preBootstrapTasks.Add(task);
-		return this;
-	}
-
-	/// <summary>
-	/// Creates channels, runs bootstrap, and determines the ingest strategy.
-	/// Returns the orchestrator context with resolved aliases, strategy, and rollover info.
-	/// If the secondary alias already exists, Reindex is used. When the secondary's template
-	/// hash changed, a new backing index is created and all data is reindexed from primary.
-	/// Multiplex (write to both) is only used when creating entirely new backing indices.
-	/// </summary>
-	public async Task<IIngestRunContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default) =>
-		await _lifecycle.StartAsync(() => StartCoreAsync(method, ctx), () =>
-		{
-			_primaryChannel?.Dispose();
-			_secondaryChannel?.Dispose();
-			_primaryChannel = null;
-			_secondaryChannel = null;
-		}).ConfigureAwait(false);
-
-	private async Task<IIngestRunContext> StartCoreAsync(BootstrapMethod method, CancellationToken ctx = default)
+	protected override async Task<IIngestRunContext> StartCoreAsync(BootstrapMethod method, CancellationToken ctx)
 	{
 		// 1. Run pre-bootstrap tasks
 		foreach (var task in _preBootstrapTasks)
@@ -274,63 +202,8 @@ internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TE
 		return _context;
 	}
 
-	/// <inheritdoc />
-	public bool TryWrite(TEvent item)
-	{
-		EnsureStarted();
-		StampDocument(item);
-		if (_strategy == IngestSyncStrategy.Multiplex)
-			return _primaryChannel!.TryWrite(item) && _secondaryChannel!.TryWrite(item);
-		return _primaryChannel!.TryWrite(item);
-	}
 
-	/// <inheritdoc />
-	public Task<bool> WaitToWriteAsync(TEvent item, CancellationToken ctx = default)
-	{
-		EnsureStarted();
-		StampDocument(item);
-		if (_strategy == IngestSyncStrategy.Multiplex)
-			return WaitToWriteBothAsync(item, ctx);
-		return _primaryChannel!.WaitToWriteAsync(item, ctx);
-	}
-
-	/// <inheritdoc />
-	public bool TryWriteMany(IEnumerable<TEvent> events)
-	{
-		EnsureStarted();
-		var allWritten = true;
-		foreach (var e in events)
-		{
-			if (!TryWrite(e))
-				allWritten = false;
-		}
-		return allWritten;
-	}
-
-	/// <inheritdoc />
-	public async Task<bool> WaitToWriteManyAsync(IEnumerable<TEvent> events, CancellationToken ctx = default)
-	{
-		EnsureStarted();
-		var allWritten = true;
-		foreach (var e in events)
-		{
-			if (!await WaitToWriteAsync(e, ctx).ConfigureAwait(false))
-				allWritten = false;
-		}
-		return allWritten;
-	}
-
-
-	/// <summary>
-	/// Drains both channels, then performs reindex/delete-by-query (Reindex mode) or
-	/// delete-old + alias (Multiplex mode), then runs the post-complete hook.
-	/// <para>Returns <c>false</c> without changing anything when a channel did not drain within <paramref name="drainMaxWait"/>:
-	/// deleting old documents or switching aliases is only right when every document of the run reached Elasticsearch.</para>
-	/// </summary>
-	public async Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default) =>
-		await _lifecycle.CompleteAsync(GetType().Name, _journal, () => CompleteCoreAsync(drainMaxWait, ctx)).ConfigureAwait(false);
-
-	private async Task<bool> CompleteCoreAsync(TimeSpan? drainMaxWait, CancellationToken ctx)
+	protected override async Task<bool> CompleteCoreAsync(TimeSpan? drainMaxWait, CancellationToken ctx)
 	{
 
 		// 1. Drain every channel that receives documents before anything changes: an alias switch or a delete is only right when all of them arrived
@@ -384,15 +257,6 @@ internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TE
 		return await _secondaryChannel!.ApplyAliasesAsync(_secondaryIndexName!, ctx).ConfigureAwait(false);
 	}
 
-	/// <inheritdoc />
-	public void Dispose()
-	{
-		_lifecycle.MarkDisposed();
-		_primaryChannel?.Dispose();
-		_secondaryChannel?.Dispose();
-		GC.SuppressFinalize(this);
-	}
-
 	// ── Private helpers ───────────────────────────────────────────────────
 
 	/// <summary>
@@ -421,19 +285,12 @@ internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TE
 		);
 	}
 
-	private void StampDocument(TEvent item)
+	protected override void StampDocument(TEvent item)
 	{
 		_setBatchIndexDate?.Invoke(item, _batchTimestamp);
 		_setLastUpdated?.Invoke(item, _batchTimestamp);
 		if (Provenance != null && item is AiIndexDocument document)
 			document.StampProvenance(Provenance, _batchTimestamp);
-	}
-
-	private async Task<bool> WaitToWriteBothAsync(TEvent item, CancellationToken ctx)
-	{
-		var primary = await _primaryChannel!.WaitToWriteAsync(item, ctx).ConfigureAwait(false);
-		var secondary = await _secondaryChannel!.WaitToWriteAsync(item, ctx).ConfigureAwait(false);
-		return primary && secondary;
 	}
 
 	private OrchestratorContext<TEvent> BuildContext(IndexRolloverInfo primaryRollover, IndexRolloverInfo secondaryRollover) =>
@@ -483,20 +340,4 @@ internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TE
 		SyncOps.QueryMaxBatchDateAsync(_transport, index, BatchIndexDateField, ctx);
 
 
-	private Task RunStepsAsync(IReadOnlyList<IIngestStep> steps, CompletionJournal? journal, CancellationToken ctx) =>
-		WorkflowSteps.RunAsync(steps, false, _transport, _primaryChannel!.Options.BufferOptions.TimeProvider, Provide, journal, ctx);
-
-	/// <summary>What the steps of the workflow can read.</summary>
-	private void Provide(IngestContext context)
-	{
-		context.Set(WorkflowKeys.Strategy, _strategy);
-		context.Set(WorkflowKeys.BatchTimestamp, _batchTimestamp);
-		context.Set(WorkflowKeys.PrimaryWriteAlias, _primaryWriteAlias!);
-		context.Set(WorkflowKeys.SecondaryWriteAlias, _secondaryWriteAlias!);
-		context.Set(WorkflowKeys.PrimaryReadAlias, _primaryTypeContext.ResolveReadTarget());
-		context.Set(WorkflowKeys.SecondaryReadAlias, _secondaryTypeContext.ResolveReadTarget());
-
-	}
-
-	private void EnsureStarted() => _lifecycle.EnsureStarted();
 }
