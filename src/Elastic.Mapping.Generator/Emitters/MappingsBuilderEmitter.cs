@@ -33,6 +33,7 @@ internal static class MappingsBuilderEmitter
 	private const string DenseVectorFieldBuilderFqn = "global::Elastic.Mapping.Mappings.Builders.DenseVectorFieldBuilder";
 	private const string SemanticTextFieldBuilderFqn = "global::Elastic.Mapping.Mappings.Builders.SemanticTextFieldBuilder";
 	private const string FlattenedFieldBuilderFqn = "global::Elastic.Mapping.Mappings.Builders.FlattenedFieldBuilder";
+	private const string BinaryFieldBuilderFqn = "global::Elastic.Mapping.Mappings.Builders.BinaryFieldBuilder";
 
 	/// <summary>
 	/// Emits extension methods on MappingsBuilder&lt;T&gt; for a type registration within a context.
@@ -98,6 +99,7 @@ internal static class MappingsBuilderEmitter
 		FieldTypes.DenseVector => DenseVectorFieldBuilderFqn,
 		FieldTypes.SemanticText => SemanticTextFieldBuilderFqn,
 		FieldTypes.Flattened => FlattenedFieldBuilderFqn,
+		FieldTypes.Binary => BinaryFieldBuilderFqn,
 		_ => FieldBuilderFqn
 	};
 
@@ -122,6 +124,7 @@ internal static class MappingsBuilderEmitter
 		FieldTypes.DenseVector => "DenseVector",
 		FieldTypes.SemanticText => "SemanticText",
 		FieldTypes.Flattened => "Flattened",
+		FieldTypes.Binary => "Binary",
 		_ => null
 	};
 
