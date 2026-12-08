@@ -64,7 +64,7 @@ The generator:
 
 The generated code uses raw string literals and file-scoped namespaces, so the project needs **C# 11 or later** (`<LangVersion>11.0</LangVersion>`). A context can sit in the global namespace or nested in other `partial` types; the context and every type that contains it must be `partial`.
 
-A context the generator cannot write is reported where it is declared, and nothing is generated for it. The diagnostics are `EMAP001` to `EMAP008` and `ELASTIC001`: see [generator diagnostics](generator-diagnostics.md) for each one, with the fix.
+A context the generator cannot write is reported where it is declared, and nothing is generated for it. The diagnostics are `EMAP001` to `EMAP009` and `ELASTIC001`: see [generator diagnostics](generator-diagnostics.md) for each one, with the fix.
 
 A document type that is not public gets `internal` extension methods and resolver, and an `[Id]` or `[ContentHash]` property can be of any type (an `int` or a `Guid` is written as text).
 

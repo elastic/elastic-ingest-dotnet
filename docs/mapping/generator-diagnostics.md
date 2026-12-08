@@ -16,6 +16,7 @@ The mapping source generator reports a problem as a compiler error at the place 
 | [`EMAP006`](#emap006) | a document type is registered twice without a different `Variant` |
 | [`EMAP007`](#emap007) | a `[BatchIndexDate]` or `[LastUpdated]` property is not a date |
 | [`EMAP008`](#emap008) | the project's language version is older than C# 11 |
+| [`EMAP009`](#emap009) | `Shards` is 0 or below -1, or `Replicas` is below -1 |
 | [`ELASTIC001`](#elastic001) | `[AiEnrichment<T>]` is applied twice for one document type |
 
 ## EMAP001
@@ -100,6 +101,16 @@ The generated code uses raw string literals and file-scoped namespaces. Set the 
 ```
 
 Projects that target `net8.0` or later already use C# 12 or newer by default. This one shows up on `netstandard2.0` and older `net` targets.
+
+## EMAP009
+
+**`{0} is {1}: use {2}`**
+
+`-1` is the default of `Shards` and `Replicas` and leaves the setting out of the index settings, which Elasticsearch Serverless needs. Any other value has to be one Elasticsearch accepts: at least 1 shard, at least 0 replicas. The generator used to drop `Shards = 0` and negative values without a word.
+
+```csharp
+[Index<Product>(Name = "products", Shards = 1, Replicas = 0)]
+```
 
 ## ELASTIC001
 

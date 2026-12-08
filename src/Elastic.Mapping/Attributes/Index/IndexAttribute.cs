@@ -83,13 +83,13 @@ public sealed class IndexAttribute<T> : Attribute where T : class
 
 	/// <summary>
 	/// Number of primary shards. Set to <c>-1</c> (default) to omit from index settings,
-	/// which is required for Elasticsearch Serverless compatibility.
+	/// which is required for Elasticsearch Serverless compatibility. Any other value must be valid (at least 1 shard, 0 replicas): EMAP009 reports the rest.
 	/// </summary>
 	public int Shards { get; init; } = -1;
 
 	/// <summary>
 	/// Number of replica shards. Set to <c>-1</c> (default) to omit from index settings,
-	/// which is required for Elasticsearch Serverless compatibility.
+	/// which is required for Elasticsearch Serverless compatibility. Any other value must be valid (at least 1 shard, 0 replicas): EMAP009 reports the rest.
 	/// </summary>
 	public int Replicas { get; init; } = -1;
 
@@ -135,7 +135,7 @@ public sealed class IndexAttribute<T> : Attribute where T : class
 	/// </para>
 	/// <para>
 	/// When omitted (the default), bootstrap uses hash-only comparison.
-	/// Overridden by <see cref="MappingVersionFromAssembly"/> when that is <see langword="true"/>.
+	/// Use <see cref="MappingVersions.FromAssembly"/> to take the version of the assembly that contains the mapping context.
 	/// </para>
 	/// <example>
 	/// Explicit version:
@@ -145,20 +145,6 @@ public sealed class IndexAttribute<T> : Attribute where T : class
 	/// </example>
 	/// </summary>
 	public string? MappingVersion { get; init; }
-
-	/// <summary>
-	/// When <see langword="true"/>, uses the assembly version of the assembly containing the
-	/// mapping context class as the <c>mapping_version</c>. This is resolved at runtime via
-	/// <c>typeof(ContextClass).Assembly.GetName().Version</c>.
-	/// <para>
-	/// Takes precedence over <see cref="MappingVersion"/> when both are set.
-	/// </para>
-	/// <example>
-	/// Use your application's assembly version:
-	/// <code>[Index&lt;Product&gt;(Name = "products", MappingVersionFromAssembly = true)]</code>
-	/// </example>
-	/// </summary>
-	public bool MappingVersionFromAssembly { get; init; }
 
 	/// <summary>
 	/// Makes this index an Elasticsearch AI index (Elasticsearch 9.6+): the generated mapping gains the

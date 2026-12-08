@@ -84,20 +84,10 @@ public sealed class DataStreamAttribute<T> : Attribute where T : class
 	/// </para>
 	/// <para>
 	/// When omitted (the default), bootstrap uses hash-only comparison.
-	/// Overridden by <see cref="MappingVersionFromAssembly"/> when that is <see langword="true"/>.
+	/// Use <see cref="MappingVersions.FromAssembly"/> to take the version of the assembly that contains the mapping context.
 	/// </para>
 	/// </summary>
 	public string? MappingVersion { get; init; }
-
-	/// <summary>
-	/// When <see langword="true"/>, uses the assembly version of the assembly containing the
-	/// mapping context class as the <c>mapping_version</c>. This is resolved at runtime via
-	/// <c>typeof(ContextClass).Assembly.GetName().Version</c>.
-	/// <para>
-	/// Takes precedence over <see cref="MappingVersion"/> when both are set.
-	/// </para>
-	/// </summary>
-	public bool MappingVersionFromAssembly { get; init; }
 
 	/// <summary>
 	/// Makes this data stream an Elasticsearch AI index (Elasticsearch 9.6+): the generated mapping gains the

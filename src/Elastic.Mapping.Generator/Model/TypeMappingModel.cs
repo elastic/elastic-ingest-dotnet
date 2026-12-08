@@ -45,21 +45,13 @@ internal sealed record IndexConfigModel(
 	string? RefreshInterval,
 	bool Dynamic,
 	string? MappingVersion = null,
-	bool MappingVersionFromAssembly = false,
 	bool AiIndex = false
 );
 
 /// <summary>
 /// Represents [DataStream] or [WiredStream] attribute configuration.
 /// </summary>
-internal sealed record DataStreamConfigModel(
-	string Type,
-	string Dataset,
-	string? Namespace,
-	string? MappingVersion = null,
-	bool MappingVersionFromAssembly = false,
-	bool AiIndex = false
-)
+internal sealed record DataStreamConfigModel(string Type, string Dataset, string? Namespace, string? MappingVersion = null, bool AiIndex = false)
 {
 	public string? FullName => Namespace != null ? $"{Type}-{Dataset}-{Namespace}" : null;
 	public string SearchPattern => $"{Type}-{Dataset}-*";

@@ -190,7 +190,6 @@ namespace Elastic.Mapping
     DataStreamMode DataStreamMode { get; init; }
     required string Dataset { get; init; }
     string? MappingVersion { get; init; }
-    bool MappingVersionFromAssembly { get; init; }
     string? Namespace { get; init; }
     required string Type { get; init; }
     string? Variant { get; init; }
@@ -363,7 +362,6 @@ namespace Elastic.Mapping
     string? DatePattern { get; init; }
     bool Dynamic { get; init; }
     string? MappingVersion { get; init; }
-    bool MappingVersionFromAssembly { get; init; }
     string? Name { get; init; }
     string? NameTemplate { get; init; }
     string? ReadAlias { get; init; }
@@ -409,6 +407,9 @@ namespace Elastic.Mapping
     LongAttribute()
     bool DocValues { get; init; }
     bool Index { get; init; }
+
+  static class MappingVersions
+    const string FromAssembly = "{assembly}"
 
   enum MetadataSource
     Context = 0

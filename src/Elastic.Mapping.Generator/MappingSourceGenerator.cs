@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information
 
 using System.Collections.Immutable;
+using System.Globalization;
 using Elastic.Mapping.Generator.Analysis;
 using Elastic.Mapping.Generator.Diagnostics;
 using Elastic.Mapping.Generator.Emitters;
@@ -364,6 +365,31 @@ public class MappingSourceGenerator : IIncrementalGenerator
 					problems.Add(new ContextProblem("EMAP005", value, what, string.Empty, location));
 			}
 
+			if (reg.IndexConfig is { } sized)
+			{
+				// -1 is the default and omits the setting; anything else below 1 shard or below 0 replicas is a typo
+				if (sized.Shards is 0 or < -1)
+					problems.Add(
+						new ContextProblem(
+							"EMAP009",
+							"Shards",
+							sized.Shards.ToString(CultureInfo.InvariantCulture),
+							"-1 (omit the setting) or at least 1",
+							location
+						)
+					);
+				if (sized.Replicas < -1)
+					problems.Add(
+						new ContextProblem(
+							"EMAP009",
+							"Replicas",
+							sized.Replicas.ToString(CultureInfo.InvariantCulture),
+							"-1 (omit the setting) or at least 0",
+							location
+						)
+					);
+			}
+
 			foreach (var (attributeName, propertyName, propertyType) in reg.IngestProperties.DateProperties())
 			{
 				if (!IsSupportedDateType(propertyType))
@@ -441,7 +467,6 @@ public class MappingSourceGenerator : IIncrementalGenerator
 			GetNamedArg<string>(attr, "RefreshInterval"),
 			GetNamedArg<bool>(attr, "Dynamic", true),
 			GetNamedArg<string>(attr, "MappingVersion"),
-			GetNamedArg<bool>(attr, "MappingVersionFromAssembly", false),
 			GetNamedArg<bool>(attr, "AiIndex", false)
 		);
 
@@ -492,7 +517,6 @@ public class MappingSourceGenerator : IIncrementalGenerator
 				dataset!,
 				GetNamedArg<string>(attr, "Namespace"),
 				GetNamedArg<string>(attr, "MappingVersion"),
-				GetNamedArg<bool>(attr, "MappingVersionFromAssembly", false),
 				GetNamedArg<bool>(attr, "AiIndex", false)
 			);
 		}
@@ -1034,6 +1058,7 @@ public class MappingSourceGenerator : IIncrementalGenerator
 				"EMAP006" => MappingDiagnostics.DuplicateRegistration,
 				"EMAP007" => MappingDiagnostics.UnsupportedDatePropertyType,
 				"EMAP008" => MappingDiagnostics.LanguageVersionTooLow,
+				"EMAP009" => MappingDiagnostics.InvalidShardCount,
 				_ => throw new InvalidOperationException($"No descriptor for {problem.Id}")
 			};
 			context.ReportDiagnostic(Diagnostic.Create(descriptor, problem.Location?.ToLocation() ?? Location.None, problem.Arg0, problem.Arg1, problem.Arg2));

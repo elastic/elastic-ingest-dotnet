@@ -180,6 +180,27 @@ public class DiagnosticsTests
 	}
 
 	[Test]
+	[Arguments("Shards = 0", "Shards")]
+	[Arguments("Shards = -2", "Shards")]
+	[Arguments("Replicas = -3", "Replicas")]
+	public void A_shard_or_replica_count_that_elasticsearch_would_reject_is_reported(string setting, string what)
+	{
+		var registration = "[Index<Doc>(Name = \"docs\", " + setting + ")]";
+		var source = Source("namespace Demo;\n" + Doc + "[ElasticsearchMappingContext]\n" + registration + "\npublic static partial class Ctx;\n");
+		Message(ShouldReport(source, "EMAP009", LineOf(source, registration))).Should().Contain(what);
+	}
+
+	[Test]
+	[Arguments("Shards = -1, Replicas = -1")]
+	[Arguments("Shards = 1, Replicas = 0")]
+	[Arguments("Shards = 3, Replicas = 2")]
+	public void The_unset_value_and_valid_counts_generate(string settings)
+	{
+		var source = Source("namespace Demo;\n" + Doc + "[ElasticsearchMappingContext]\n[Index<Doc>(Name = \"docs\", " + settings + ")]\npublic static partial class Ctx;\n");
+		ShouldGenerateAndCompile(source, LanguageVersion.Latest);
+	}
+
+	[Test]
 	[Arguments("BatchIndexDate")]
 	[Arguments("LastUpdated")]
 	public void A_date_stamp_property_that_is_not_a_date_is_reported(string attribute)
