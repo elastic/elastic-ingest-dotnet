@@ -118,7 +118,11 @@ public class TypeFieldMetadataResolver(IElasticsearchMappingContext? context = n
 		if (map.Count == 0)
 			return null;
 
-		return new TypeFieldMetadata(map, ignored, null, MetadataSource.Attributes, textFields);
+		return new TypeFieldMetadata(map, ignored, null)
+		{
+			Source = MetadataSource.Attributes,
+			TextFields = textFields
+		};
 	}
 
 	/// <summary>The rules of <c>JsonNamingPolicy.CamelCase</c>, so the name matches what the serializer writes (<c>HTTPStatus</c> is <c>httpStatus</c>).</summary>

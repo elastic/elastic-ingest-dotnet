@@ -26,8 +26,10 @@ var typeContext = new ElasticsearchTypeContext(
 	() => "{}", () => "{}", () => "{}", "hash", "settings-hash", "mappings-hash",
 	new IndexStrategy { Type = "logs", Dataset = "smoketest", Namespace = "default" },
 	new SearchStrategy(),
-	EntityTarget.DataStream,
-	MappedType: typeof(MyDocument));
+	EntityTarget.DataStream)
+{
+	MappedType = typeof(MyDocument),
+};
 var options = new IngestChannelOptions<MyDocument>(transport, typeContext)
 {
 	SerializerContext = ExampleJsonSerializerContext.Default,

@@ -26,11 +26,13 @@ public class IngestTargetTests
 		() => "{}", () => "{}", () => "{}", "hash", "settings-hash", "mappings-hash",
 		new IndexStrategy { WriteTarget = "docs" },
 		new SearchStrategy(),
-		EntityTarget.Index,
-		GetId: withId ? static o => ((Doc)o).Id : null,
-		GetContentHash: withHash ? static o => ((Doc)o).Hash : null,
-		ContentHashFieldName: "doc_hash",
-		MappedType: typeof(Doc));
+		EntityTarget.Index)
+	{
+		GetId = withId ? static o => ((Doc)o).Id : null,
+		GetContentHash = withHash ? static o => ((Doc)o).Hash : null,
+		ContentHashFieldName = "doc_hash",
+		MappedType = typeof(Doc),
+	};
 
 	private static readonly Gen<string?> OptionalText = Gen.String[Gen.Char.AlphaNumeric, 1, 8].Null();
 

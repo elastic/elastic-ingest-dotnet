@@ -12,13 +12,17 @@ public static class BenchContext
 		() => "{}", () => "{}", () => "{}", "hash", "settings-hash", "mappings-hash",
 		new IndexStrategy { WriteTarget = writeTarget },
 		new SearchStrategy(),
-		EntityTarget.Index,
-		MappedType: typeof(T));
+		EntityTarget.Index)
+	{
+		MappedType = typeof(T),
+	};
 
 	public static ElasticsearchTypeContext DataStream<T>(string type = "logs", string dataset = "generic", string @namespace = "default") => new(
 		() => "{}", () => "{}", () => "{}", "hash", "settings-hash", "mappings-hash",
 		new IndexStrategy { Type = type, Dataset = dataset, Namespace = @namespace },
 		new SearchStrategy(),
-		EntityTarget.DataStream,
-		MappedType: typeof(T));
+		EntityTarget.DataStream)
+	{
+		MappedType = typeof(T),
+	};
 }

@@ -135,10 +135,11 @@ public class AiIndexTemplateTests
 			"mappings-hash",
 			new IndexStrategy { WriteTarget = "ai-index-idx-docs" },
 			new SearchStrategy(),
-			EntityTarget.Index,
-			MappedType: typeof(TestDocument),
-			AiIndex: aiIndex
-		);
+			EntityTarget.Index)
+		{
+			MappedType = typeof(TestDocument),
+			AiIndex = aiIndex,
+		};
 		var real = IngestStrategy.Context<TestDocument>(typeContext);
 		var recording = new RecordingStep();
 		var strategy = new IngestStrategy<TestDocument>(
