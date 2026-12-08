@@ -2,7 +2,7 @@
 navigation_title: Mapping context
 ---
 
-# Mapping context and strategy resolution
+# Mapping context and how it drives a channel
 
 The target-specific attributes -- `[Index<T>]`, `[DataStream<T>]`, and `[WiredStream<T>]` -- on your mapping context drive everything the channel does: what kind of Elasticsearch target to create, which templates to put in place, how to format bulk operations, and how to manage aliases. This page is the complete reference for how attribute parameters map to channel behavior.
 
@@ -34,7 +34,7 @@ Each Elasticsearch target type has its own attribute with properties that make s
 [WiredStream<LogEntry>(Type = "logs", Dataset = "myapp")]
 ```
 
-### Strategy resolution by target
+### What each target resolves to
 
 | | Index | DataStream | WiredStream |
 |---|---|---|---|
@@ -45,9 +45,9 @@ Each Elasticsearch target type has its own attribute with properties that make s
 
 ## Document attributes
 
-Attributes on your document class further refine the resolved strategy:
+Attributes on your document class refine what the channel does with the target:
 
-| Attribute | Effect on strategy |
+| Attribute | Effect |
 |-----------|-------------------|
 | `[Id]` | Bulk headers include `_id` field, enabling upserts instead of blind inserts |
 | `[Timestamp]` | Required for data streams. Used for date-based index naming when `DatePattern` is set |
@@ -80,14 +80,16 @@ Attributes on your document class further refine the resolved strategy:
 | `WriteAlias` | None | Enables `LatestAndSearchAliasStrategy` |
 | `ReadAlias` | None | Search alias spanning all matching indices |
 | `DatePattern` | None | Creates time-stamped index names (e.g. `products-2026.02.15.120000`) and auto-derives search pattern |
-| `Shards` | -1 (omitted) | Number of primary shards |
-| `Replicas` | -1 (omitted) | Number of replica shards |
+| `Shards` | -1 (omitted) | Number of primary shards: `-1` leaves the setting out (Elasticsearch Serverless needs that), otherwise at least 1. Anything else is the error [`EMAP009`](../mapping/generator-diagnostics.md#emap009) |
+| `Replicas` | -1 (omitted) | Number of replica shards: `-1` leaves the setting out, otherwise at least 0 (`EMAP009` for the rest) |
 | `RefreshInterval` | None | Index refresh interval |
 | `Dynamic` | `true` | When `false`, unmapped fields are silently ignored |
 | `Configuration` | None | Static class with `ConfigureAnalysis`/`ConfigureMappings` methods |
 | `Variant` | None | Registers multiple configurations for the same type |
+| `MappingVersion` | None | Version stored in `_meta.mapping_version` of the templates, so an older deployment cannot overwrite a newer one. `MappingVersions.FromAssembly` takes the version of the assembly that contains the context. See [the version guard](../concepts/steps.md#the-solution-mappingversion) |
+| `AiIndex` | `false` | Adds the AI index fields to the mapping. See [AI index](../index-management/ai-index.md) |
 
-### Alias strategy resolution
+### Alias resolution
 
 | WriteAlias | ReadAlias | Strategy |
 |-----------|-----------|----------|
@@ -130,10 +132,12 @@ See [templated index names](templated-index-names.md) for the full reference.
 |-----------|---------|--------|
 | `Type` | Required | Data category (`logs`, `metrics`, `traces`) |
 | `Dataset` | Required | Source identifier |
-| `Namespace` | Environment variable | Environment (`production`, `staging`). Resolves from `DOTNET_ENVIRONMENT` > `ASPNETCORE_ENVIRONMENT` > `ENVIRONMENT` > `"development"` when omitted |
+| `Namespace` | Environment variable | Environment (`production`, `staging`). Resolves from `DOTNET_ENVIRONMENT` > `ASPNETCORE_ENVIRONMENT` > `ENVIRONMENT` > `"dev"` when omitted |
 | `DataStreamMode` | `Default` | `Default`, `LogsDb`, or `Tsdb` |
 | `Configuration` | None | Static class with `ConfigureAnalysis`/`ConfigureMappings` methods |
 | `Variant` | None | Registers multiple configurations for the same type |
+| `MappingVersion` | None | Same as on `[Index<T>]`: the version guard for the templates |
+| `AiIndex` | `false` | Same as on `[Index<T>]` |
 
 Data stream name: `{type}-{dataset}-{namespace}` (e.g. `logs-myapp-production`)
 
@@ -157,6 +161,10 @@ Data stream name: `{type}-{dataset}-{namespace}` (e.g. `logs-myapp-production`)
 | `IngestEndpoint` | `Logs` | Bulk path: `logs`, `logs.ecs`, or `logs.otel` |
 | `Configuration` | None | Static class with configuration methods |
 | `Variant` | None | Registers multiple configurations for the same type |
+
+:::{note}
+`[WiredStream<T>]` has no `MappingVersion` and no `AiIndex`. Both act on a template, and a wired stream has none: Elasticsearch manages it. Use `[DataStream<T>]` when you manage the template yourself.
+:::
 
 See [Wired streams](../index-management/wired-streams.md) and [ECS and OTel endpoints](../index-management/ecs-and-otel-endpoints.md).
 
@@ -188,9 +196,9 @@ This generates:
 
 Use variants with `IngestWorkflows.IncrementalSync` to coordinate multiple indices over the same data. See [semantic enrichment](../use-cases/semantic-enrichment.md) for an end-to-end example.
 
-## Overriding inferred strategies
+## Overriding what the channel infers
 
-When the auto-resolved strategy isn't enough, use the `IngestStrategy` and `BootstrapPlans` factory methods:
+When what the channel infers from the context isn't enough, use the `IngestStrategy` and `BootstrapPlans` factory methods:
 
 ```csharp
 // Add 30-day retention to a data stream
@@ -203,4 +211,4 @@ var strategy = IngestStrategy.Index<Product>(context,
 var options = new IngestChannelOptions<Product>(transport, strategy, context);
 ```
 
-See [strategies](../concepts/index.md) for the complete factory method reference.
+See [concepts](../concepts/index.md) for the complete factory method reference.

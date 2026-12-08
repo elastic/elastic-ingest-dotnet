@@ -37,7 +37,7 @@ When the channel bootstraps (before its first export, or when your application c
 4. Checks if the component template in Elasticsearch already has the same hash
 5. If unchanged, skips the update (no-op)
 6. If changed, creates or updates the component template and index template
-7. Provisions the index according to the strategy (create new, or reuse existing)
+7. Provisions the index (creates a new one, or reuses the existing one when the hash matches)
 
 :::{tip}
 The hash-based check means your application can bootstrap on every startup without causing unnecessary template updates. Only actual mapping changes trigger writes to Elasticsearch.
@@ -55,7 +55,7 @@ When you deploy a new version with an updated mapping:
 
 1. The new instance starts and its channel bootstraps
 2. The hash differs from the existing template, so it updates the template
-3. Depending on your strategy, it either creates a new index (for date-rolling patterns) or the template applies to the next index creation
+3. Depending on your index layout, it either creates a new index (for date-rolling patterns) or the template applies to the next index creation
 
 For date-rolling indices with aliases, this means zero-downtime schema evolution: the old index keeps the old mapping, the new index gets the new mapping, and the write alias swaps automatically.
 
@@ -103,7 +103,7 @@ For indices that need runtime parameters (e.g. multi-tenant scenarios), use `Nam
 
 This generates a `CreateContext(string tenant)` method instead of a static property. The mapping is the same everywhere, but the index name varies per tenant.
 
-## Strategies for schema evolution
+## Approaches to schema evolution
 
 | Scenario | Approach |
 |----------|----------|
@@ -111,6 +111,22 @@ This generates a `CreateContext(string tenant)` method instead of a static prope
 | Change a field type | Use date-rolling indices with `DatePattern`. The new index gets the new mapping. Old indices are unaffected. |
 | Rename a field | Add the new field, deprecate the old one. Backfill with a reindex if needed. |
 | Remove a field | Remove the property. The template updates. Existing documents still have the old field stored but it is no longer mapped. |
+
+## When the hash changes without a change in your code
+
+The hash of the template body decides whether bootstrap writes, so anything that changes the generated JSON changes it, including an upgrade of `Elastic.Mapping`. After such an upgrade the first bootstrap rewrites the templates of the affected types once, and they are stable again after that. Existing indices keep the mapping they were created with. A field type that changed needs a new index, which a date-rolling pattern with a write alias gives you without downtime.
+
+An upgrade changes the JSON, and so the hash, in these cases:
+
+| Change | Affects |
+|--------|---------|
+| Field names follow the `System.Text.Json` naming rules, so a leading acronym is lower-cased the way the serializer does (`HTTPStatus` is `httpStatus` and `XMLParser` is `xmlParser`, while `UserID` stays `userID`) | types with acronym property names |
+| CLR types map to the field type the serializer's output needs: `byte[]` is `binary`, `byte` is `short`, `sbyte` is `byte`, `ushort`/`uint`/`ulong`, `Half`, `IPAddress`, `DateOnly`, `TimeSpan` and the others in the [type table](field-attributes.md#default-type-inference) | types with a property of one of those types |
+| The index settings JSON is flat and carries the `analysis` at its root (it used to be wrapped in a second `settings`), with analysis components and index settings in ordinal order | types with `ConfigureAnalysis` or index settings |
+| Property options are written in a fixed order | types with more than one option on a property, such as `[Text(Analyzer = "english", Norms = false)]` |
+| An override of another type replaces a field definition, and a merge source adds its dynamic templates | types that override a field with another type, or merge a source with dynamic templates |
+
+A type with none of those produces the same JSON and the same hash as before.
 
 ## Complete example: from code to cluster
 
