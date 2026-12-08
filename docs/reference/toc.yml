@@ -1,0 +1,7 @@
+toc:
+  - file: index.md
+  - file: migration.md
+  - file: legacy-channels.md
+  - file: glossary.md
+  - file: custom-steps.md
+  - file: serialization.md

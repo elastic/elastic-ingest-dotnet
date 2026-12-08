@@ -37,11 +37,12 @@ public class DeltaSyncOrchestratorTests
 			"mappings-hash",
 			new IndexStrategy { WriteTarget = writeTarget, DatePattern = datePattern },
 			new SearchStrategy { ReadAlias = readAlias, Pattern = searchPattern },
-			EntityTarget.Index,
-			GetId: static obj => ((TestDocument)obj).Timestamp.ToString("o"),
-			GetTimestamp: static obj => ((TestDocument)obj).Timestamp,
-			MappedType: typeof(TestDocument)
-		);
+			EntityTarget.Index)
+		{
+			GetId = static obj => ((TestDocument)obj).Timestamp.ToString("o"),
+			GetTimestamp = static obj => ((TestDocument)obj).Timestamp,
+			MappedType = typeof(TestDocument),
+		};
 
 	// A context WITH the required batch setters
 	private static ElasticsearchTypeContext CreateBatchContext(string writeTarget) =>
@@ -54,15 +55,16 @@ public class DeltaSyncOrchestratorTests
 			"mappings-hash",
 			new IndexStrategy { WriteTarget = writeTarget },
 			new SearchStrategy(),
-			EntityTarget.Index,
-			GetId: static obj => ((TestDocument)obj).Timestamp.ToString("o"),
-			GetTimestamp: static obj => ((TestDocument)obj).Timestamp,
-			MappedType: typeof(TestDocument),
-			SetBatchIndexDate: static (_, _) => { },
-			SetLastUpdated: static (_, _) => { },
-			BatchIndexDateFieldName: "batch_index_date",
-			LastUpdatedFieldName: "last_updated"
-		);
+			EntityTarget.Index)
+		{
+			GetId = static obj => ((TestDocument)obj).Timestamp.ToString("o"),
+			GetTimestamp = static obj => ((TestDocument)obj).Timestamp,
+			MappedType = typeof(TestDocument),
+			SetBatchIndexDate = static (_, _) => { },
+			SetLastUpdated = static (_, _) => { },
+			BatchIndexDateFieldName = "batch_index_date",
+			LastUpdatedFieldName = "last_updated",
+		};
 
 	private static DeltaSyncRun<TestDocument> CreateOrchestrator(ITransport transport) =>
 		new(transport, CreateBatchContext("delta-primary"), CreateBatchContext("delta-secondary"));

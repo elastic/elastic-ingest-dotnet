@@ -17,6 +17,11 @@ namespace Elastic.Mapping;
 /// Type-specific context containing all Elasticsearch metadata generated at compile time.
 /// Provides centralized resolve methods for index names, aliases, and search patterns.
 /// </summary>
+/// <remarks>
+/// The generator in your assembly creates this type, so it stays public. The nine parameters of the constructor are what every
+/// context has; everything else is an <c>init</c> property with a default, so a later release can add one without breaking code
+/// that an earlier generator produced. Use <c>with</c> or an object initializer, not a longer constructor.
+/// </remarks>
 /// <param name="GetSettingsJson">Function that returns the index settings JSON.</param>
 /// <param name="GetMappingsJson">Function that returns the mappings JSON.</param>
 /// <param name="GetIndexJson">Function that returns the complete index JSON (settings + mappings).</param>
@@ -26,33 +31,6 @@ namespace Elastic.Mapping;
 /// <param name="IndexStrategy">Write target configuration (alias, data stream name, date pattern).</param>
 /// <param name="SearchStrategy">Search target configuration (pattern, read alias).</param>
 /// <param name="EntityTarget">The Elasticsearch target type (Index, DataStream, WiredStream).</param>
-/// <param name="DataStreamMode">Data stream mode for specialized types (Default, LogsDb, Tsdb).</param>
-/// <param name="WiredStreamIngestEndpoint">Bulk path prefix for wired streams (<c>logs</c>, <c>logs.ecs</c>, <c>logs.otel</c>).</param>
-/// <param name="GetId">Generated accessor delegate for the [Id] property. Returns document _id.</param>
-/// <param name="GetContentHash">Generated accessor delegate for the [ContentHash] property. Returns content hash for upserts.</param>
-/// <param name="ContentHashFieldName">The JSON field name of the [ContentHash] property (resolved from [JsonPropertyName] or naming policy).</param>
-/// <param name="GetTimestamp">Generated accessor delegate for the [Timestamp] property. Returns timestamp for data streams/date patterns.</param>
-/// <param name="ConfigureAnalysis">Optional delegate for configuring analysis settings at runtime.</param>
-/// <param name="MappedType">The CLR type this context maps.</param>
-/// <param name="IndexSettings">
-/// Additional index settings (for example <c>index.default_pipeline</c>) written to the settings component template, from
-/// the <c>IndexSettings</c> of <see cref="IConfigureElasticsearch{TDocument}"/>. A setting here replaces one of the same name that the bootstrap
-/// sets itself, such as <c>index.lifecycle.name</c>.
-/// </param>
-/// <param name="IndexPatternUseBatchDate">
-/// When true, the index pattern uses a single fixed batch date (captured at channel creation)
-/// instead of per-document timestamps. All documents in a batch are written to the same concrete index.
-/// </param>
-/// <param name="SetBatchIndexDate">Generated setter delegate for the [BatchIndexDate] property. Stamps each document with the batch date.</param>
-/// <param name="SetLastUpdated">Generated setter delegate for the [LastUpdated] property. Stamps each document with the current time.</param>
-/// <param name="BatchIndexDateFieldName">The JSON field name of the [BatchIndexDate] property.</param>
-/// <param name="LastUpdatedFieldName">The JSON field name of the [LastUpdated] property.</param>
-/// <param name="AiEnrichmentProvider">Source-generated AI enrichment provider for this document type, if any.</param>
-/// <param name="MappingVersion">Optional mapping version for version-aware bootstrap guards.</param>
-/// <param name="AiIndex">
-/// When true, the mappings include the <see cref="Mapping.AiIndexMapping"/> base fields and the index
-/// template composes the <c>ai-index@mappings</c> component template.
-/// </param>
 public record ElasticsearchTypeContext(
 	Func<string> GetSettingsJson,
 	Func<string> GetMappingsJson,
@@ -62,26 +40,70 @@ public record ElasticsearchTypeContext(
 	string MappingsHash,
 	IndexStrategy? IndexStrategy,
 	SearchStrategy? SearchStrategy,
-	EntityTarget EntityTarget,
-	DataStreamMode DataStreamMode = DataStreamMode.Default,
-	WiredStreamIngestEndpoint WiredStreamIngestEndpoint = WiredStreamIngestEndpoint.Logs,
-	Func<object, string?>? GetId = null,
-	Func<object, string?>? GetContentHash = null,
-	string? ContentHashFieldName = null,
-	Func<object, DateTimeOffset?>? GetTimestamp = null,
-	Func<AnalysisBuilder, AnalysisBuilder>? ConfigureAnalysis = null,
-	Type? MappedType = null,
-	IReadOnlyDictionary<string, string>? IndexSettings = null,
-	bool IndexPatternUseBatchDate = false,
-	Action<object, DateTimeOffset>? SetBatchIndexDate = null,
-	Action<object, DateTimeOffset>? SetLastUpdated = null,
-	string? BatchIndexDateFieldName = null,
-	string? LastUpdatedFieldName = null,
-	IAiEnrichmentProvider? AiEnrichmentProvider = null,
-	string? MappingVersion = null,
-	bool AiIndex = false
+	EntityTarget EntityTarget
 )
 {
+	/// <summary>Data stream mode for specialized types (Default, LogsDb, Tsdb).</summary>
+	public DataStreamMode DataStreamMode { get; init; } = DataStreamMode.Default;
+
+	/// <summary>Bulk path prefix for wired streams (<c>logs</c>, <c>logs.ecs</c>, <c>logs.otel</c>).</summary>
+	public WiredStreamIngestEndpoint WiredStreamIngestEndpoint { get; init; } = WiredStreamIngestEndpoint.Logs;
+
+	/// <summary>Generated accessor delegate for the [Id] property. Returns document _id.</summary>
+	public Func<object, string?>? GetId { get; init; }
+
+	/// <summary>Generated accessor delegate for the [ContentHash] property. Returns content hash for upserts.</summary>
+	public Func<object, string?>? GetContentHash { get; init; }
+
+	/// <summary>The JSON field name of the [ContentHash] property (resolved from [JsonPropertyName] or naming policy).</summary>
+	public string? ContentHashFieldName { get; init; }
+
+	/// <summary>Generated accessor delegate for the [Timestamp] property. Returns timestamp for data streams/date patterns.</summary>
+	public Func<object, DateTimeOffset?>? GetTimestamp { get; init; }
+
+	/// <summary>Optional delegate for configuring analysis settings at runtime.</summary>
+	public Func<AnalysisBuilder, AnalysisBuilder>? ConfigureAnalysis { get; init; }
+
+	/// <summary>The CLR type this context maps.</summary>
+	public Type? MappedType { get; init; }
+
+	/// <summary>
+	/// Additional index settings (for example <c>index.default_pipeline</c>) written to the settings component template, from
+	/// the <c>IndexSettings</c> of <see cref="IConfigureElasticsearch{TDocument}"/>. A setting here replaces one of the same name that the bootstrap
+	/// sets itself, such as <c>index.lifecycle.name</c>.
+	/// </summary>
+	public IReadOnlyDictionary<string, string>? IndexSettings { get; init; }
+
+	/// <summary>
+	/// When true, the index pattern uses a single fixed batch date (captured at channel creation)
+	/// instead of per-document timestamps. All documents in a batch are written to the same concrete index.
+	/// </summary>
+	public bool IndexPatternUseBatchDate { get; init; }
+
+	/// <summary>Generated setter delegate for the [BatchIndexDate] property. Stamps each document with the batch date.</summary>
+	public Action<object, DateTimeOffset>? SetBatchIndexDate { get; init; }
+
+	/// <summary>Generated setter delegate for the [LastUpdated] property. Stamps each document with the current time.</summary>
+	public Action<object, DateTimeOffset>? SetLastUpdated { get; init; }
+
+	/// <summary>The JSON field name of the [BatchIndexDate] property.</summary>
+	public string? BatchIndexDateFieldName { get; init; }
+
+	/// <summary>The JSON field name of the [LastUpdated] property.</summary>
+	public string? LastUpdatedFieldName { get; init; }
+
+	/// <summary>Source-generated AI enrichment provider for this document type, if any.</summary>
+	public IAiEnrichmentProvider? AiEnrichmentProvider { get; init; }
+
+	/// <summary>Optional mapping version for version-aware bootstrap guards.</summary>
+	public string? MappingVersion { get; init; }
+
+	/// <summary>
+	/// When true, the mappings include the <see cref="Mapping.AiIndexMapping"/> base fields and the index
+	/// template composes the <c>ai-index@mappings</c> component template.
+	/// </summary>
+	public bool AiIndex { get; init; }
+
 	// ── Resolve methods ──────────────────────────────────────────────────
 
 	/// <summary>

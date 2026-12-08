@@ -6,7 +6,7 @@ navigation_title: Channels
 
 Channels handle the mechanics of getting your documents into Elasticsearch reliably: buffering, batching into `_bulk` requests, concurrent export, retries with backoff, and backpressure -- so you can focus on producing documents and let the channel handle delivery.
 
-`IngestChannel<T>` is the primary channel type. It uses a [composable strategy pattern](../concepts/index.md) for all behaviors and auto-configures from `ElasticsearchTypeContext` when available.
+`IngestChannel<T>` is the primary channel type. It is composed from a [target, steps and an alias service](../concepts/index.md) and configures itself from the `ElasticsearchTypeContext` of your mapping context.
 
 ## Quick example
 
@@ -20,12 +20,17 @@ channel.TryWrite(new Product { Sku = "ABC", Name = "Widget" });
 await channel.WaitForDrainAsync(TimeSpan.FromSeconds(30), ctx);
 ```
 
-## Topics
+## Read in this order
 
-- [Channel configuration](composable-channel.md): options, buffer configuration, strategies, callbacks
-- [Direct write](direct-write.md): bypass buffering for synchronous request/response writes
-- [Bulk sender and pull ingestion](bulk-sender.md): send a batch or a finite sequence without a channel, or pull a sequence through one
-- [Removed channels](legacy-channels.md): migration guide for `DataStreamChannel`, `IndexChannel`, `CatalogIndexChannel`, and `SemanticIndexChannel`
+1. [Channel configuration](composable-channel.md): the options of a channel and how it configures itself from the mapping context
+2. [Buffering and backpressure](buffering-and-backpressure.md): when a batch is sent, how many run at once, and what a full buffer does
+3. [Failure handling](failure-handling.md): what is retried, what is rejected, how you find out, and why you drain before you dispose
+4. [Logging and diagnostics](logging-and-diagnostics.md) and [metrics](metrics.md): see what the channel does
+5. [Bulk sender and pull ingestion](bulk-sender.md): send a batch or a finite sequence without a channel, or pull a sequence through one
+6. [Direct write](direct-write.md): bypass buffering for a synchronous request and response
+7. [Using Elastic.Channels without Elasticsearch](standalone-channels.md): build a channel for another destination
+
+Coming from 0.x? The channels `DataStreamChannel`, `IndexChannel`, `CatalogIndexChannel` and `SemanticIndexChannel` are gone: see [removed channels](../reference/legacy-channels.md).
 
 ## Channel lifecycle
 

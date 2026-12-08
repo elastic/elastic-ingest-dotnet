@@ -108,24 +108,25 @@ static partial class AlphaContext
 			new global::Elastic.Mapping.SearchStrategy()
 			{
 			},
-			global::Elastic.Mapping.EntityTarget.Index,
-			DataStreamMode: global::Elastic.Mapping.DataStreamMode.Default,
-			WiredStreamIngestEndpoint: global::Elastic.Mapping.WiredStreamIngestEndpoint.Logs,
-			GetId: static (obj) => ((global::Demo.Second)obj).Id?.ToString(),
-			GetContentHash: null,
-			ContentHashFieldName: null,
-			GetTimestamp: null,
-			ConfigureAnalysis: null,
-			MappedType: typeof(global::Demo.Second),
-			IndexSettings: null,
-			SetBatchIndexDate: null,
-			SetLastUpdated: null,
-			BatchIndexDateFieldName: null,
-			LastUpdatedFieldName: null,
-			AiEnrichmentProvider: null,
-			MappingVersion: null,
-			AiIndex: false
-		);
+			global::Elastic.Mapping.EntityTarget.Index)
+		{
+			DataStreamMode = global::Elastic.Mapping.DataStreamMode.Default,
+			WiredStreamIngestEndpoint = global::Elastic.Mapping.WiredStreamIngestEndpoint.Logs,
+			GetId = static (obj) => ((global::Demo.Second)obj).Id?.ToString(),
+			GetContentHash = null,
+			ContentHashFieldName = null,
+			GetTimestamp = null,
+			ConfigureAnalysis = null,
+			MappedType = typeof(global::Demo.Second),
+			IndexSettings = null,
+			SetBatchIndexDate = null,
+			SetLastUpdated = null,
+			BatchIndexDateFieldName = null,
+			LastUpdatedFieldName = null,
+			AiEnrichmentProvider = null,
+			MappingVersion = null,
+			AiIndex = false,
+		};
 
 		/// <summary>Combined hash of settings and mappings (includes ConfigureMappings, ConfigureAnalysis, IndexSettings).</summary>
 		public string Hash => _runtimeContext.Value.Hash;
@@ -224,9 +225,10 @@ static partial class AlphaContext
 		public global::Elastic.Mapping.TypeFieldMetadata GetTypeFieldMetadata() => new(
 			FieldMapping.PropertyToField,
 			IgnoredProperties,
-			GetPropertyMap,
-			TextFields: TextFields
-		);
+			GetPropertyMap)
+		{
+			TextFields = TextFields
+		};
 
 		/// <inheritdoc />
 		public global::System.Action<global::Demo.Second, global::System.DateTimeOffset>? SetBatchIndexDate => null;
@@ -342,24 +344,25 @@ static partial class BetaContext
 			new global::Elastic.Mapping.SearchStrategy()
 			{
 			},
-			global::Elastic.Mapping.EntityTarget.Index,
-			DataStreamMode: global::Elastic.Mapping.DataStreamMode.Default,
-			WiredStreamIngestEndpoint: global::Elastic.Mapping.WiredStreamIngestEndpoint.Logs,
-			GetId: static (obj) => ((global::Demo.First)obj).Id?.ToString(),
-			GetContentHash: null,
-			ContentHashFieldName: null,
-			GetTimestamp: null,
-			ConfigureAnalysis: null,
-			MappedType: typeof(global::Demo.First),
-			IndexSettings: null,
-			SetBatchIndexDate: null,
-			SetLastUpdated: null,
-			BatchIndexDateFieldName: null,
-			LastUpdatedFieldName: null,
-			AiEnrichmentProvider: null,
-			MappingVersion: null,
-			AiIndex: false
-		);
+			global::Elastic.Mapping.EntityTarget.Index)
+		{
+			DataStreamMode = global::Elastic.Mapping.DataStreamMode.Default,
+			WiredStreamIngestEndpoint = global::Elastic.Mapping.WiredStreamIngestEndpoint.Logs,
+			GetId = static (obj) => ((global::Demo.First)obj).Id?.ToString(),
+			GetContentHash = null,
+			ContentHashFieldName = null,
+			GetTimestamp = null,
+			ConfigureAnalysis = null,
+			MappedType = typeof(global::Demo.First),
+			IndexSettings = null,
+			SetBatchIndexDate = null,
+			SetLastUpdated = null,
+			BatchIndexDateFieldName = null,
+			LastUpdatedFieldName = null,
+			AiEnrichmentProvider = null,
+			MappingVersion = null,
+			AiIndex = false,
+		};
 
 		/// <summary>Combined hash of settings and mappings (includes ConfigureMappings, ConfigureAnalysis, IndexSettings).</summary>
 		public string Hash => _runtimeContext.Value.Hash;
@@ -458,9 +461,10 @@ static partial class BetaContext
 		public global::Elastic.Mapping.TypeFieldMetadata GetTypeFieldMetadata() => new(
 			FieldMapping.PropertyToField,
 			IgnoredProperties,
-			GetPropertyMap,
-			TextFields: TextFields
-		);
+			GetPropertyMap)
+		{
+			TextFields = TextFields
+		};
 
 		/// <inheritdoc />
 		public global::System.Action<global::Demo.First, global::System.DateTimeOffset>? SetBatchIndexDate => null;

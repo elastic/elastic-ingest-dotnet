@@ -104,6 +104,6 @@ if (!response.AllItemsPersisted()) { /* respond with an error */ }
 
 ## Next
 
+- [Mapping context](mapping-context.md): attributes and templates
 - [Bulk sender and pull ingestion](../channels/bulk-sender.md): every `BulkAction`, retry policy, ordering and result details
 - [Channel configuration](../channels/composable-channel.md): buffers, concurrency, callbacks
-- [Mapping context](mapping-context.md): attributes and templates

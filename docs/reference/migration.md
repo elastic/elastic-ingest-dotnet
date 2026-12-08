@@ -31,14 +31,14 @@ options.BufferOptions.ExportRetryOnException = e => e is TimeoutException;
 Bootstrapping is a plan of steps now, and there is one way to run it.
 
 - `BootstrapStrategies` is `BootstrapPlans`, and what it returns is a `StepPlan` (`IBootstrapStrategy` and `DefaultBootstrapStrategy` are gone). Pass it where you passed the strategy: `IngestStrategy.Index<T>(tc, BootstrapPlans.IndexWithIlm("policy"))`.
-- A custom step derives from `BootstrapStep` instead of implementing `IBootstrapStep`. It reads what it needs from the `IngestContext` (`BootstrapKeys.Inputs`, `IsServerless`, `ChannelHash`) and says what it requires and provides, so a plan refuses steps in the wrong order when it is built. See [steps](concepts/steps.md).
+- A custom step derives from `BootstrapStep` instead of implementing `IBootstrapStep`. It reads what it needs from the `IngestContext` (`BootstrapKeys.Inputs`, `IsServerless`, `ChannelHash`) and says what it requires and provides, so a plan refuses steps in the wrong order when it is built. See [steps](../concepts/steps.md).
 - `BootstrapContext` is `BootstrapInputs`, and the values steps used to set on it (`ChannelHash`, `MappingConflicts`) are keys of the context.
 - `DataStreamLifecycleStep` is gone: the retention is the argument of `DataStreamTemplateStep`, which `BootstrapPlans.DataStream("30d")` passes.
 - The provisioning strategies (`IIndexProvisioningStrategy`, `AlwaysCreateProvisioning`, `HashBasedReuseProvisioning`) are removed. Nothing called them; the orchestrators decide to reuse an index themselves.
 - The synchronous `BootstrapElasticsearch` and `Refresh` are gone, and so are `GetIndexTemplateMeta`, `ShouldSkipBootstrap`/`ShouldSkipBootstrapAsync` and the protected template helpers of `IngestChannelBase` (`PutComponentTemplate`, `PutIndexTemplate`, `GetDefaultIndexTemplate`, `TemplateName`, `TemplateWildcard` and the rest of the old bootstrap path). `IngestChannel` keeps `GetIndexTemplateMetaAsync`. A logging integration that must not block creates the channel with `BootstrapTiming.BeforeFirstExport` and lets the first export bootstrap.
 - A failing step throws once with `BootstrapMethod.Failure`. With `Silent` nothing is thrown, including an exception a step threw, and the channel reports `false`.
 
-**A completion that failed after it changed the cluster is resumed, not repeated.** Calling `CompleteAsync` again on the same orchestrator used to run every step again. Now the steps that finished (alias swaps, reindexes, deletes) are kept, writes are refused with `InvalidOperationException` until the next `CompleteAsync`, and that call continues at the first step that did not finish. A failure before the first change still starts over. The [state machines](architecture/state-machines.md) page has the diagram.
+**A completion that failed after it changed the cluster is resumed, not repeated.** Calling `CompleteAsync` again on the same orchestrator used to run every step again. Now the steps that finished (alias swaps, reindexes, deletes) are kept, writes are refused with `InvalidOperationException` until the next `CompleteAsync`, and that call continues at the first step that did not finish. A failure before the first change still starts over. The [state machines](../architecture/state-machines.md) page has the diagram.
 
 **The sync orchestrators are built by `IngestWorkflows`.** `IncrementalSyncOrchestrator<T>` and `DeltaSyncOrchestrator<T>` are internal. Their settings moved from an object initializer to a callback on an options interface (`IIncrementalSyncOptions<T>`, `IDeltaSyncOptions<T>`); the names did not change.
 
@@ -52,12 +52,12 @@ using var sync = IngestWorkflows.IncrementalSync<Product>(transport, primary, se
 
 `IngestWorkflows.DeltaSync` returns `IDeltaIngestRun<T>`, which adds `BackfillRolledOverIndicesAsync`. `o.BatchTimestamp` pins the timestamp of the run (stamped on every document, and it names a rolled-over index to the second); unset it is the time the workflow was created.
 
-**Your own work in a workflow is a step.** `IngestSteps` has `BackfillRolledOver` (what the delta workflow's `BackfillRolledOverIndicesAsync` loop did by hand), `AiEnrichmentInitialize` and `AiEnrich`; the options take them in `PreBootstrapSteps`, `PrepareSteps` and `CompleteSteps` (see [steps](orchestration/steps.md)). `AddPreBootstrapTask` and `OnPostComplete` still work.
+**Your own work in a workflow is a step.** `IngestSteps` has `BackfillRolledOver` (what the delta workflow's `BackfillRolledOverIndicesAsync` loop did by hand), `AiEnrichmentInitialize` and `AiEnrich`; the options take them in `PreBootstrapSteps`, `PrepareSteps` and `CompleteSteps` (see [steps](../orchestration/steps.md)). `AddPreBootstrapTask` and `OnPostComplete` still work.
 
 ## Removed
 
-- **The legacy channels.** `IndexChannel<T>`, `DataStreamChannel<T>`, `CatalogIndexChannel<T>` and `SemanticIndexChannel<T>`, with their options, `IndexIngestStrategy` and `CatalogIngestStrategy`, are gone. `IngestChannel<T>` with an `ElasticsearchTypeContext` is the one channel for Elasticsearch. [Removed channels](channels/legacy-channels.md) shows how to move each one.
-- **`IDocumentIngestStrategy<T>` and its implementations.** Where documents go is data now: `IngestTarget<T>`, created by `IngestTarget.Index`, `IngestTarget.DataStream` and `IngestTarget.WiredStream` (see [targets](concepts/targets.md)). There is no interface to implement.
+- **The legacy channels.** `IndexChannel<T>`, `DataStreamChannel<T>`, `CatalogIndexChannel<T>` and `SemanticIndexChannel<T>`, with their options, `IndexIngestStrategy` and `CatalogIngestStrategy`, are gone. `IngestChannel<T>` with an `ElasticsearchTypeContext` is the one channel for Elasticsearch. [Removed channels](legacy-channels.md) shows how to move each one.
+- **`IDocumentIngestStrategy<T>` and its implementations.** Where documents go is data now: `IngestTarget<T>`, created by `IngestTarget.Index`, `IngestTarget.DataStream` and `IngestTarget.WiredStream` (see [targets](../concepts/targets.md)). There is no interface to implement.
 - **Types that became internal.** The AI enrichment helpers `ChunkMeta`, `EsqlChunkResult`, `AiIndexTemplate` and `MappingDiff` are no longer public: `AiEnrichmentOrchestrator` and the steps in `IngestSteps` are the API.
 
 ## Source
@@ -78,7 +78,7 @@ A buffer that is not full is flushed once its lifetime has elapsed (its age is a
 
 ## Elastic.Transport 2.0
 
-The libraries are built and tested on `Elastic.Transport` 2.0, and need it. `ITransport`, `DistributedTransport` and the response types the libraries use are the ones you know, so code that only hands a transport to a channel compiles unchanged. What changes is below. The [transport layer](architecture/transport-layer.md) page says more about how a channel is affected.
+The libraries are built and tested on `Elastic.Transport` 2.0, and need it. `ITransport`, `DistributedTransport` and the response types the libraries use are the ones you know, so code that only hands a transport to a channel compiles unchanged. What changes is below. The [transport layer](../architecture/transport-layer.md) page says more about how a channel is affected.
 
 **An application that references `Elastic.Clients.Elasticsearch` and these libraries needs a client built on transport 2.0.** The response builders of transport 2.0 return `ValueTask` where earlier versions return `Task`. `Elastic.Clients.Elasticsearch` 9.2.1 was built on the earlier ones, and its ES|QL responses throw a `TypeLoadException` (on `EsqlResponseBuilder.BuildAsync`) once the transport is 2.0. The libraries do not use that client.
 
