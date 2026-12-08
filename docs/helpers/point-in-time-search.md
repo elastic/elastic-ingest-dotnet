@@ -103,7 +103,7 @@ var serializerOptions = new JsonSerializerOptions
 var search = new PointInTimeSearch<MyDocument>(transport, options, serializerOptions);
 ```
 
-On netstandard2.0/2.1, reflection-based deserialization is used by default. See [Serialization](../advanced/serialization.md) for more on AOT support.
+On netstandard2.0/2.1, reflection-based deserialization is used by default. See [Serialization](../reference/serialization.md) for more on AOT support.
 
 ## Options reference
 
@@ -134,4 +134,4 @@ The PIT is opened on the first call to `SearchPagesAsync` or `SearchDocumentsAsy
 ## Related
 
 - [Client-side reindex](client-reindex.md): uses PIT search to read documents for reindexing
-- [Serialization](../advanced/serialization.md): AOT-compatible serialization
+- [Serialization](../reference/serialization.md): AOT-compatible serialization

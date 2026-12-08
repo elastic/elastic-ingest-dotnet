@@ -26,14 +26,16 @@ public class OrchestratorDrainTests
 			() => "{}", () => "{}", () => "{}", "test-hash", "settings-hash", "mappings-hash",
 			new IndexStrategy { WriteTarget = writeTarget, DatePattern = "yyyy.MM.dd.HHmmss" },
 			new SearchStrategy { ReadAlias = readAlias, Pattern = pattern },
-			EntityTarget.Index,
-			GetId: static obj => ((TestDocument)obj).Timestamp.ToString("o"),
-			GetTimestamp: static obj => ((TestDocument)obj).Timestamp,
-			MappedType: typeof(TestDocument),
-			SetBatchIndexDate: static (_, _) => { },
-			SetLastUpdated: static (_, _) => { },
-			BatchIndexDateFieldName: "batch_index_date",
-			LastUpdatedFieldName: "last_updated");
+			EntityTarget.Index)
+		{
+			GetId = static obj => ((TestDocument)obj).Timestamp.ToString("o"),
+			GetTimestamp = static obj => ((TestDocument)obj).Timestamp,
+			MappedType = typeof(TestDocument),
+			SetBatchIndexDate = static (_, _) => { },
+			SetLastUpdated = static (_, _) => { },
+			BatchIndexDateFieldName = "batch_index_date",
+			LastUpdatedFieldName = "last_updated",
+		};
 
 	internal static ScriptedResponse Answer(CapturedRequest r, Func<CapturedRequest, bool> slow) =>
 		r.Path.EndsWith("_bulk", StringComparison.Ordinal)

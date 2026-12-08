@@ -100,4 +100,4 @@ The composable channel that users interact with. Adds:
 
 ## Removed channels
 
-Before `IngestChannel<T>`, specialized channel subclasses existed for each use case. They are removed in 1.0. See [removed channels](../channels/legacy-channels.md) for migration guidance.
+Before `IngestChannel<T>`, specialized channel subclasses existed for each use case. They are removed in 1.0. See [removed channels](../reference/legacy-channels.md) for migration guidance.

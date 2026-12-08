@@ -140,7 +140,7 @@ var strategy = IngestStrategy.DataStream<LogEntry>(
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
 ```
 
-See [ILM and lifecycle](../advanced/ilm-and-lifecycle.md) for details.
+See [ILM and lifecycle](../index-management/ilm-and-lifecycle.md) for details.
 
 ## Related
 

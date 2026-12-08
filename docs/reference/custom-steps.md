@@ -1,10 +1,10 @@
 ---
-navigation_title: Custom strategies
+navigation_title: Custom steps
 ---
 
-# Custom strategies
+# Custom steps
 
-All strategy interfaces can be implemented to customize channel behavior. Before implementing a custom strategy from scratch, check whether you can achieve your goal by composing existing pieces with the factory methods.
+A channel is composed from a target, a bootstrap plan of steps, an alias service and a rollover service. Most customization is a step in the plan. Before you write one, check whether composing the existing pieces with the factory methods does the job.
 
 ## Composing with factory methods
 
@@ -49,14 +49,22 @@ public class CustomPipelineStep : BootstrapStep
 
 ## Where documents go
 
-There is no interface to implement for the per-document bulk action. An `IngestTarget<T>` is data, created by `IngestTarget.Index`, `ForDataStream` and `ForWiredStream`. The id, the content hash and the timestamp of a document come from `[Id]`, `[ContentHash]` and `[Timestamp]` on the document type, through the `ElasticsearchTypeContext`. See [ingest targets](../concepts/targets.md).
+There is no interface to implement for the per-document bulk action. An `IngestTarget<T>` is data, created by `IngestTarget.Index`, `IngestTarget.DataStream` and `IngestTarget.WiredStream`. The id, the content hash and the timestamp of a document come from `[Id]`, `[ContentHash]` and `[Timestamp]` on the document type, through the `ElasticsearchTypeContext`. See [ingest targets](../concepts/targets.md).
 
 ## Key patterns
 
-When implementing custom strategies:
+When you write a custom step:
 
 1. **Steps are async only** - there is no sync twin to implement
 2. **Use `ConfigureAwait(false)`** on all await calls
 3. **Return `StepOutcome.Failed`** (or `Fail(...)` in a `BootstrapStep`) instead of throwing; the runner applies `BootstrapMethod`
 4. **Use `StringResponse`** for transport calls that need response body inspection
 5. **Use `VoidResponse`** for transport calls where you only check the status code
+
+## Steps in a workflow
+
+A step can also join a [workflow](../orchestration/steps.md): put it in `PreBootstrapSteps`, `PrepareSteps` or `CompleteSteps` of the options. A step that changes the cluster (`MutatesCluster`, the default of `BootstrapStep`) is recorded when it finishes, and is not repeated when an interrupted completion is resumed.
+
+## Alias and rollover
+
+The alias service (`IAliasStrategy`) and the rollover service (`IRolloverStrategy`) are interfaces you can implement and pass to the `IngestStrategy<T>` constructor. See [alias and rollover](../concepts/alias-and-rollover.md).

@@ -43,11 +43,12 @@ public class IncrementalSyncOrchestratorTests
 				ReadAlias = readAlias,
 				Pattern = searchPattern
 			},
-			EntityTarget.Index,
-			GetId: static obj => ((TestDocument)obj).Timestamp.ToString("o"),
-			GetTimestamp: static obj => ((TestDocument)obj).Timestamp,
-			MappedType: typeof(TestDocument)
-		);
+			EntityTarget.Index)
+		{
+			GetId = static obj => ((TestDocument)obj).Timestamp.ToString("o"),
+			GetTimestamp = static obj => ((TestDocument)obj).Timestamp,
+			MappedType = typeof(TestDocument),
+		};
 
 	private static ElasticsearchTypeContext CreateSimpleTypeContext(string writeTarget) =>
 		new(
@@ -59,11 +60,12 @@ public class IncrementalSyncOrchestratorTests
 			"mappings-hash",
 			new IndexStrategy { WriteTarget = writeTarget },
 			new SearchStrategy(),
-			EntityTarget.Index,
-			GetId: static obj => ((TestDocument)obj).Timestamp.ToString("o"),
-			GetTimestamp: static obj => ((TestDocument)obj).Timestamp,
-			MappedType: typeof(TestDocument)
-		);
+			EntityTarget.Index)
+		{
+			GetId = static obj => ((TestDocument)obj).Timestamp.ToString("o"),
+			GetTimestamp = static obj => ((TestDocument)obj).Timestamp,
+			MappedType = typeof(TestDocument),
+		};
 
 	private static IncrementalSyncRun<TestDocument> CreateOrchestrator(ITransport transport)
 	{

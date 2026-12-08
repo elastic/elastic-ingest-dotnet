@@ -8,9 +8,9 @@ Workflows coordinate multiple channels for complex ingestion runs. When you need
 
 ## IngestWorkflows.IncrementalSync
 
-`IngestWorkflows.IncrementalSync` coordinates a primary and secondary channel for incremental sync workflows. It automatically determines whether to use reindex mode (same schema) or multiplex mode (schema change), and handles drain, refresh, alias swapping, and cleanup in a single `CompleteAsync` call.
+`IngestWorkflows.IncrementalSync` coordinates a primary and secondary channel for incremental sync workflows. It decides whether to fill the secondary by reindex (it exists and its schema did not change) or by multiplexing (it is new or its schema changed), and handles drain, refresh, alias swapping, and cleanup in a single `CompleteAsync` call. Every run sends the whole data set: what it does not send is removed.
 
-Internally, the workflow uses [helper APIs](../helpers/index.md) (`ServerReindex`, `DeleteByQuery`) for its reindex and cleanup operations, with proper async task monitoring via `ElasticsearchTaskMonitor`.
+Internally, the workflow uses [helper APIs](../helpers/index.md) (`ServerReindex`, `DeleteByQuery`) for its reindex and cleanup operations, with monitoring of the server-side tasks.
 
 ```csharp
 using var run = IngestWorkflows.IncrementalSync<Product>(
@@ -18,13 +18,27 @@ using var run = IngestWorkflows.IncrementalSync<Product>(
     primary: MyContext.Product.Context,
     secondary: MyContext.ProductSemantic.Context);
 
-var strategy = await run.StartAsync(BootstrapMethod.Failure);
+await run.StartAsync(BootstrapMethod.Failure);
 foreach (var product in products)
     run.TryWrite(product);
 await run.CompleteAsync(drainMaxWait: TimeSpan.FromSeconds(30));
 ```
 
 [Learn more ->](incremental-sync.md)
+
+## IngestWorkflows.DeltaSync
+
+`IngestWorkflows.DeltaSync` coordinates the same two indices for a source that sends only additions and updates. It never deletes, and when a mapping change creates a new index it backfills it from the old one before accepting writes.
+
+```csharp
+using var run = IngestWorkflows.DeltaSync<Product>(transport, primary, secondary);
+await run.StartAsync(BootstrapMethod.Failure);
+await foreach (var p in run.BackfillRolledOverIndicesAsync()) { }
+run.TryWrite(changedProduct);
+await run.CompleteAsync();
+```
+
+[Learn more ->](delta-sync.md)
 
 ## Lower-level helpers
 

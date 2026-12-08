@@ -77,4 +77,4 @@ if (head.ApiCallDetails.HttpStatusCode == 200) { /* exists */ }
 var response = await transport.GetAsync<StringResponse>(url, ctx);
 ```
 
-See [custom strategies](../advanced/custom-strategies.md) for examples of using the transport in your own strategy implementations.
+See [custom strategies](../reference/custom-steps.md) for examples of using the transport in your own strategy implementations.

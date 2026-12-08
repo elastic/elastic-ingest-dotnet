@@ -27,6 +27,10 @@
         Visible="false" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Elastic.Mapping.Tests" Key="$(TestAssemblyPublicKey)" />
+  </ItemGroup>
+
   <!-- Polyfills for netstandard2.0 -->
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
     <PackageReference Include="System.Text.Json" />

@@ -15,7 +15,9 @@ public static class TypeContexts
 		() => "{}", () => "{}", () => "{}", "hash", "settings-hash", "mappings-hash",
 		new IndexStrategy { WriteTarget = writeTarget },
 		new SearchStrategy(),
-		EntityTarget.Index,
-		GetId: id is null ? null : o => id((T)o),
-		MappedType: typeof(T));
+		EntityTarget.Index)
+	{
+		GetId = id is null ? null : o => id((T)o),
+		MappedType = typeof(T),
+	};
 }
