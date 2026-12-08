@@ -44,4 +44,15 @@ var composed = IngestStrategy.WiredStream<LogEntry>(context);
 
 The plans are `DataStream()`, `DataStream("30d")`, `DataStreamWithIlm(...)`, `Index()`, `IndexWithIlm(...)` and `None()`.
 
-See also [alias and rollover](alias-and-rollover.md) and [custom implementations](../advanced/custom-strategies.md).
+See also [alias and rollover](alias-and-rollover.md) and [custom implementations](../reference/custom-steps.md).
+
+## Read in this order
+
+This section is about keeping an index in sync with a source, and it builds from the parts to the whole:
+
+1. [Targets](targets.md), [steps](steps.md) and [workflows](workflows.md): the three concepts above
+2. [Alias and rollover](alias-and-rollover.md): how an index is swapped for a new one without downtime
+3. [Orchestration](../orchestration/index.md): the two workflows, [incremental sync](../orchestration/incremental-sync.md) and [delta sync](../orchestration/delta-sync.md), and [steps in a workflow](../orchestration/steps.md)
+4. [Helpers](../helpers/index.md): the reindex, delete-by-query and point-in-time operations the workflows are built on, which you can also call yourself
+
+Next in the path: [enrich with AI](../ai-enrichment.md), or jump to the [recipes](../use-cases/index.md).

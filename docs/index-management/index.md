@@ -4,7 +4,7 @@ navigation_title: Index management
 
 # Index management
 
-Elastic.Ingest.Elasticsearch supports several index layouts. The right choice depends on your data pattern, whether you need rollover, and whether you're running on serverless or self-managed Elasticsearch.
+Elastic.Ingest.Elasticsearch supports several index layouts. The right choice depends on your data pattern, whether you need rollover, and whether you're running on serverless or self-managed Elasticsearch. Start with [choosing a layout](choosing-a-layout.md): a few questions about your data that end in one of the pages below.
 
 ## Decision matrix
 
@@ -41,3 +41,14 @@ When you call `BootstrapElasticsearchAsync`, the channel runs the steps of its b
 3. Optional steps: `IlmPolicyStep`, `InferenceEndpointStep` (data retention is an argument of `DataStreamTemplateStep`)
 
 If the index template already exists with the same content hash, the PUT is skipped entirely. This makes bootstrap safe to call on every startup.
+
+## Read in this order
+
+1. [Choosing a layout](choosing-a-layout.md)
+2. [Single index](single-index.md), then [rollover](rollover/index.md) for indices that rotate behind aliases
+3. [Data streams](data-streams.md), and the modes [TSDB](tsdb.md) and [LogsDB](logsdb.md)
+4. [Streams](streams.md), [wired streams](wired-streams.md), [ECS and OTel endpoints](ecs-and-otel-endpoints.md) and [downstream Streams features](streams-downstream-features.md)
+5. [ILM and data stream lifecycle](ilm-and-lifecycle.md): retention, for any of the above
+6. [AI index](ai-index.md): an index layout that carries AI-enriched fields
+
+Next in the path: [keep an index in sync](../concepts/index.md).

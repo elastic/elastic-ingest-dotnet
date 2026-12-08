@@ -12,7 +12,7 @@ navigation_title: Getting started
 dotnet add package Elastic.Ingest.Elasticsearch
 ```
 
-This pulls in `Elastic.Mapping` (source-generated mapping contexts) and `Elastic.Channels` (buffered channel infrastructure) as transitive dependencies.
+This pulls in `Elastic.Mapping` (source-generated mapping contexts) and `Elastic.Channels` (buffered channel infrastructure) as transitive dependencies. [Install and packages](install-and-packages.md) says which package you need, which frameworks they target, and what to know about C# 11 and AOT.
 
 ## Define a document type
 
@@ -98,7 +98,9 @@ Different attribute parameters resolve to different strategies. See [mapping con
 
 ## Next steps
 
-- [Mapping context](mapping-context.md): full attribute reference and strategy resolution
-- [Templated index names](templated-index-names.md): runtime-parameterized index names
-- [Channels](../channels/index.md): buffer tuning, callbacks, and channel lifecycle
-- [Use cases](../use-cases/index.md): end-to-end guides for every ingestion pattern
+This section has four more pages, then the path moves on to the channel itself:
+
+1. [Quick starts](quick-starts.md): the other ways to write documents, with or without a mapping context
+2. [Mapping context](mapping-context.md): the attribute reference and how each option picks the target
+3. [Templated index names](templated-index-names.md): index names that depend on a value at runtime
+4. [Channels](../channels/index.md): configure buffering, handle failures, and see what the channel does

@@ -1,7 +1,6 @@
 toc:
   - file: index.md
   - file: why-mapping-as-code.md
-  - file: how-it-deploys.md
   - file: field-attributes.md
   - file: code-driven-mappings.md
   - file: analysis.md
@@ -9,4 +8,6 @@ toc:
   - file: dynamic-templates.md
   - file: runtime-fields.md
   - file: merge-strategies.md
+  - file: how-it-deploys.md
   - file: integration-with-ingest.md
+  - file: generator-diagnostics.md
