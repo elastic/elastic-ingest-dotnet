@@ -34,6 +34,11 @@ namespace Elastic.Mapping;
 /// <param name="GetTimestamp">Generated accessor delegate for the [Timestamp] property. Returns timestamp for data streams/date patterns.</param>
 /// <param name="ConfigureAnalysis">Optional delegate for configuring analysis settings at runtime.</param>
 /// <param name="MappedType">The CLR type this context maps.</param>
+/// <param name="IndexSettings">
+/// Additional index settings (for example <c>index.default_pipeline</c>) written to the settings component template, from
+/// the <c>IndexSettings</c> of <c>IConfigureElasticsearch&lt;TDocument&gt;</c>. A setting here replaces one of the same name that the bootstrap
+/// sets itself, such as <c>index.lifecycle.name</c>.
+/// </param>
 /// <param name="IndexPatternUseBatchDate">
 /// When true, the index pattern uses a single fixed batch date (captured at channel creation)
 /// instead of per-document timestamps. All documents in a batch are written to the same concrete index.
@@ -94,7 +99,7 @@ public record ElasticsearchTypeContext(
 	}
 
 	/// <summary>
-	/// Builds a <see cref="string.Format"/>-compatible index name pattern for bulk operations.
+	/// Builds a <see cref="string.Format(string, object[])"/>-compatible index name pattern for bulk operations.
 	/// <para>
 	/// When <paramref name="batchTimestamp"/> is provided and a date pattern is set,
 	/// returns a precomputed concrete name. When only a date pattern is set, returns a

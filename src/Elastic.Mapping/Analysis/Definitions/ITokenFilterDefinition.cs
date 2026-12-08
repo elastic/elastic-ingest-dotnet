@@ -16,6 +16,7 @@ public interface ITokenFilterDefinition
 /// <summary>An edge_ngram token filter definition.</summary>
 public sealed record EdgeNGramFilterDefinition(int MinGram = 1, int MaxGram = 2, bool PreserveOriginal = false, string Side = "front") : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -43,6 +44,7 @@ public sealed record StopFilterDefinition(
 	bool RemoveTrailing = true
 ) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -68,6 +70,7 @@ public sealed record StopFilterDefinition(
 /// <summary>A stemmer token filter definition.</summary>
 public sealed record StemmerFilterDefinition(string Language) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -86,6 +89,7 @@ public sealed record ShingleFilterDefinition(
 	string? FillerToken = null
 ) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -126,6 +130,7 @@ public sealed record WordDelimiterGraphFilterDefinition(
 	IReadOnlyList<string>? TypeTable = null
 ) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -173,6 +178,7 @@ public sealed record WordDelimiterGraphFilterDefinition(
 /// <summary>A pattern_capture token filter definition.</summary>
 public sealed record PatternCaptureFilterDefinition(IReadOnlyList<string> Patterns, bool PreserveOriginal = true) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -191,6 +197,7 @@ public sealed record PatternCaptureFilterDefinition(IReadOnlyList<string> Patter
 /// <summary>A pattern_replace token filter definition.</summary>
 public sealed record PatternReplaceFilterDefinition(string Pattern, string? Replacement = null, string? Flags = null, bool All = true) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -222,6 +229,7 @@ public sealed record SynonymFilterDefinition(
 	bool? Updateable = null
 ) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -261,6 +269,7 @@ public sealed record SynonymGraphFilterDefinition(
 	bool? Updateable = null
 ) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -293,6 +302,7 @@ public sealed record SynonymGraphFilterDefinition(
 /// <summary>A stemmer_override token filter definition — applies curated stemming exceptions ahead of a stemmer.</summary>
 public sealed record StemmerOverrideFilterDefinition(IReadOnlyList<string>? Rules = null, string? RulesPath = null) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -313,6 +323,7 @@ public sealed record StemmerOverrideFilterDefinition(IReadOnlyList<string>? Rule
 /// <summary>A lowercase token filter definition.</summary>
 public sealed record LowercaseFilterDefinition(string? Language = null) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -330,6 +341,7 @@ public sealed record LowercaseFilterDefinition(string? Language = null) : IToken
 /// <summary>An uppercase token filter definition.</summary>
 public sealed record UppercaseFilterDefinition : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -340,6 +352,7 @@ public sealed record UppercaseFilterDefinition : ITokenFilterDefinition
 /// <summary>An asciifolding token filter definition.</summary>
 public sealed record AsciiFoldingFilterDefinition(bool PreserveOriginal = false) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -357,6 +370,7 @@ public sealed record AsciiFoldingFilterDefinition(bool PreserveOriginal = false)
 /// <summary>A trim token filter definition.</summary>
 public sealed record TrimFilterDefinition : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -367,6 +381,7 @@ public sealed record TrimFilterDefinition : ITokenFilterDefinition
 /// <summary>A truncate token filter definition.</summary>
 public sealed record TruncateFilterDefinition(int Length = 10) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -378,6 +393,7 @@ public sealed record TruncateFilterDefinition(int Length = 10) : ITokenFilterDef
 /// <summary>A unique token filter definition.</summary>
 public sealed record UniqueFilterDefinition(bool OnlyOnSamePosition = false) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -395,6 +411,7 @@ public sealed record UniqueFilterDefinition(bool OnlyOnSamePosition = false) : I
 /// <summary>A length token filter definition.</summary>
 public sealed record LengthFilterDefinition(int Min = 0, int Max = int.MaxValue) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -415,6 +432,7 @@ public sealed record LengthFilterDefinition(int Min = 0, int Max = int.MaxValue)
 /// <summary>An ngram token filter definition.</summary>
 public sealed record NGramFilterDefinition(int MinGram = 1, int MaxGram = 2, bool PreserveOriginal = false) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -434,6 +452,7 @@ public sealed record NGramFilterDefinition(int MinGram = 1, int MaxGram = 2, boo
 /// <summary>A reverse token filter definition.</summary>
 public sealed record ReverseFilterDefinition : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -448,6 +467,7 @@ public sealed record ElisionFilterDefinition(
 	bool ArticlesCase = false
 ) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -471,6 +491,7 @@ public sealed record ElisionFilterDefinition(
 /// <summary>A snowball token filter definition.</summary>
 public sealed record SnowballFilterDefinition(string Language) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -482,6 +503,7 @@ public sealed record SnowballFilterDefinition(string Language) : ITokenFilterDef
 /// <summary>A kstem token filter definition.</summary>
 public sealed record KStemFilterDefinition : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -492,6 +514,7 @@ public sealed record KStemFilterDefinition : ITokenFilterDefinition
 /// <summary>A porter_stem token filter definition.</summary>
 public sealed record PorterStemFilterDefinition : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -506,6 +529,7 @@ public sealed record KeepWordsFilterDefinition(
 	bool KeepWordsCase = false
 ) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -529,6 +553,7 @@ public sealed record KeepWordsFilterDefinition(
 /// <summary>A keep_types token filter definition.</summary>
 public sealed record KeepTypesFilterDefinition(IReadOnlyList<string> Types, string Mode = "include") : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -547,6 +572,7 @@ public sealed record KeepTypesFilterDefinition(IReadOnlyList<string> Types, stri
 /// <summary>A multiplexer token filter definition.</summary>
 public sealed record MultiplexerFilterDefinition(IReadOnlyList<string> Filters, bool PreserveOriginal = true) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -565,6 +591,7 @@ public sealed record MultiplexerFilterDefinition(IReadOnlyList<string> Filters, 
 /// <summary>A condition token filter definition.</summary>
 public sealed record ConditionFilterDefinition(IReadOnlyList<string> Filter, string Script) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -580,6 +607,7 @@ public sealed record ConditionFilterDefinition(IReadOnlyList<string> Filter, str
 /// <summary>A predicate_token_filter token filter definition.</summary>
 public sealed record PredicateTokenFilterDefinition(string Script) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -594,6 +622,7 @@ public sealed record PredicateTokenFilterDefinition(string Script) : ITokenFilte
 /// <summary>A hunspell token filter definition.</summary>
 public sealed record HunspellFilterDefinition(string Locale, bool Dedup = true, bool LongestOnly = false) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -620,6 +649,7 @@ public sealed record CommonGramsFilterDefinition(
 	string? QueryMode = null
 ) : ITokenFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject

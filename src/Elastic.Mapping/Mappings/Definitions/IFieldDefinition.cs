@@ -27,8 +27,10 @@ public sealed record TextFieldDefinition(
 	IReadOnlyDictionary<string, IFieldDefinition>? MultiFields = null
 ) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "text";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -76,8 +78,10 @@ public sealed record KeywordFieldDefinition(
 	IReadOnlyDictionary<string, IFieldDefinition>? MultiFields = null
 ) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "keyword";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -115,8 +119,10 @@ public sealed record KeywordFieldDefinition(
 /// <summary>A date field definition.</summary>
 public sealed record DateFieldDefinition(string? Format = null, bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "date";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -140,8 +146,10 @@ public sealed record DateFieldDefinition(string? Format = null, bool? DocValues 
 /// <summary>A long field definition.</summary>
 public sealed record LongFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "long";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -162,8 +170,10 @@ public sealed record LongFieldDefinition(bool? DocValues = null, bool? Index = n
 /// <summary>An integer field definition.</summary>
 public sealed record IntegerFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "integer";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -184,8 +194,10 @@ public sealed record IntegerFieldDefinition(bool? DocValues = null, bool? Index 
 /// <summary>A short field definition.</summary>
 public sealed record ShortFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "short";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -206,8 +218,10 @@ public sealed record ShortFieldDefinition(bool? DocValues = null, bool? Index = 
 /// <summary>A byte field definition.</summary>
 public sealed record ByteFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "byte";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -228,8 +242,10 @@ public sealed record ByteFieldDefinition(bool? DocValues = null, bool? Index = n
 /// <summary>A double field definition.</summary>
 public sealed record DoubleFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "double";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -250,8 +266,10 @@ public sealed record DoubleFieldDefinition(bool? DocValues = null, bool? Index =
 /// <summary>A float field definition.</summary>
 public sealed record FloatFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "float";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -272,8 +290,10 @@ public sealed record FloatFieldDefinition(bool? DocValues = null, bool? Index = 
 /// <summary>A boolean field definition.</summary>
 public sealed record BooleanFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "boolean";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -294,8 +314,10 @@ public sealed record BooleanFieldDefinition(bool? DocValues = null, bool? Index 
 /// <summary>An IP field definition.</summary>
 public sealed record IpFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "ip";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -316,8 +338,10 @@ public sealed record IpFieldDefinition(bool? DocValues = null, bool? Index = nul
 /// <summary>A geo_point field definition.</summary>
 public sealed record GeoPointFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "geo_point";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -338,8 +362,10 @@ public sealed record GeoPointFieldDefinition(bool? DocValues = null, bool? Index
 /// <summary>A geo_shape field definition.</summary>
 public sealed record GeoShapeFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "geo_shape";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -364,8 +390,10 @@ public sealed record NestedFieldDefinition(
 	IReadOnlyDictionary<string, IFieldDefinition>? Properties = null
 ) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "nested";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -394,8 +422,10 @@ public sealed record NestedFieldDefinition(
 /// <summary>An object field definition.</summary>
 public sealed record ObjectFieldDefinition(bool? Enabled = null, IReadOnlyDictionary<string, IFieldDefinition>? Properties = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "object";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -421,8 +451,10 @@ public sealed record ObjectFieldDefinition(bool? Enabled = null, IReadOnlyDictio
 /// <summary>A completion field definition.</summary>
 public sealed record CompletionFieldDefinition(string? Analyzer = null, string? SearchAnalyzer = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "completion";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -443,8 +475,10 @@ public sealed record CompletionFieldDefinition(string? Analyzer = null, string? 
 /// <summary>A dense_vector field definition.</summary>
 public sealed record DenseVectorFieldDefinition(int Dims, string? Similarity = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "dense_vector";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -466,8 +500,10 @@ public sealed record DenseVectorFieldDefinition(int Dims, string? Similarity = n
 /// <summary>A semantic_text field definition.</summary>
 public sealed record SemanticTextFieldDefinition(string? InferenceId = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "semantic_text";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -490,8 +526,10 @@ public sealed record SearchAsYouTypeFieldDefinition(
 	string? IndexOptions = null
 ) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "search_as_you_type";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -518,8 +556,10 @@ public sealed record SearchAsYouTypeFieldDefinition(
 /// <summary>A flattened field definition.</summary>
 public sealed record FlattenedFieldDefinition(int? DepthLimit = null, int? IgnoreAbove = null, bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "flattened";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -546,8 +586,10 @@ public sealed record FlattenedFieldDefinition(int? DepthLimit = null, int? Ignor
 /// <summary>A binary field definition.</summary>
 public sealed record BinaryFieldDefinition(bool? DocValues = null, bool? Store = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "binary";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -568,8 +610,10 @@ public sealed record BinaryFieldDefinition(bool? DocValues = null, bool? Store =
 /// <summary>A range field definition (integer_range, long_range, float_range, double_range, date_range, ip_range).</summary>
 public sealed record RangeFieldDefinition(string RangeType, bool? Coerce = null, bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => RangeType;
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -593,8 +637,10 @@ public sealed record RangeFieldDefinition(string RangeType, bool? Coerce = null,
 /// <summary>An alias field definition.</summary>
 public sealed record AliasFieldDefinition(string Path) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "alias";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -606,8 +652,10 @@ public sealed record AliasFieldDefinition(string Path) : IFieldDefinition
 /// <summary>A join field definition.</summary>
 public sealed record JoinFieldDefinition(IReadOnlyDictionary<string, IReadOnlyList<string>> Relations) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "join";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var relations = new JsonObject();
@@ -625,8 +673,10 @@ public sealed record JoinFieldDefinition(IReadOnlyDictionary<string, IReadOnlyLi
 /// <summary>A percolator field definition.</summary>
 public sealed record PercolatorFieldDefinition : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "percolator";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -637,8 +687,10 @@ public sealed record PercolatorFieldDefinition : IFieldDefinition
 /// <summary>A rank_feature field definition.</summary>
 public sealed record RankFeatureFieldDefinition(bool? PositiveScoreImpact = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "rank_feature";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -656,8 +708,10 @@ public sealed record RankFeatureFieldDefinition(bool? PositiveScoreImpact = null
 /// <summary>A rank_features field definition.</summary>
 public sealed record RankFeaturesFieldDefinition : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "rank_features";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -668,8 +722,10 @@ public sealed record RankFeaturesFieldDefinition : IFieldDefinition
 /// <summary>A histogram field definition.</summary>
 public sealed record HistogramFieldDefinition : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "histogram";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -680,8 +736,10 @@ public sealed record HistogramFieldDefinition : IFieldDefinition
 /// <summary>A constant_keyword field definition.</summary>
 public sealed record ConstantKeywordFieldDefinition(string? Value = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "constant_keyword";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -699,8 +757,10 @@ public sealed record ConstantKeywordFieldDefinition(string? Value = null) : IFie
 /// <summary>A wildcard field definition.</summary>
 public sealed record WildcardFieldDefinition(int? IgnoreAbove = null) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "wildcard";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -723,8 +783,10 @@ public sealed record TokenCountFieldDefinition(
 	bool? Index = null
 ) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "token_count";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -751,8 +813,10 @@ public sealed record TokenCountFieldDefinition(
 /// <summary>A version field definition.</summary>
 public sealed record VersionFieldDefinition : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => "version";
 
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -767,8 +831,10 @@ public sealed record RawFieldDefinition(
 	IReadOnlyDictionary<string, IFieldDefinition>? MultiFields = null
 ) : IFieldDefinition
 {
+	/// <inheritdoc/>
 	public string Type => FieldType;
 
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject

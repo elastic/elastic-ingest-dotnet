@@ -16,6 +16,7 @@ public interface IAnalyzerDefinition
 /// <summary>A custom analyzer definition with configurable tokenizer and filters.</summary>
 public sealed record CustomAnalyzerDefinition(string Tokenizer, IReadOnlyList<string> Filters, IReadOnlyList<string> CharFilters) : IAnalyzerDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -37,6 +38,7 @@ public sealed record CustomAnalyzerDefinition(string Tokenizer, IReadOnlyList<st
 /// <summary>A pattern analyzer definition.</summary>
 public sealed record PatternAnalyzerDefinition(string Pattern, bool Lowercase = true, string? Stopwords = null) : IAnalyzerDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -56,6 +58,7 @@ public sealed record PatternAnalyzerDefinition(string Pattern, bool Lowercase = 
 /// <summary>A standard analyzer definition with optional stopwords.</summary>
 public sealed record StandardAnalyzerDefinition(string? Stopwords = null, int? MaxTokenLength = null) : IAnalyzerDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -76,6 +79,7 @@ public sealed record StandardAnalyzerDefinition(string? Stopwords = null, int? M
 /// <summary>A simple analyzer definition.</summary>
 public sealed record SimpleAnalyzerDefinition : IAnalyzerDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -86,6 +90,7 @@ public sealed record SimpleAnalyzerDefinition : IAnalyzerDefinition
 /// <summary>A whitespace analyzer definition.</summary>
 public sealed record WhitespaceAnalyzerDefinition : IAnalyzerDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -96,6 +101,7 @@ public sealed record WhitespaceAnalyzerDefinition : IAnalyzerDefinition
 /// <summary>A keyword analyzer definition (no tokenization).</summary>
 public sealed record KeywordAnalyzerDefinition : IAnalyzerDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -106,6 +112,7 @@ public sealed record KeywordAnalyzerDefinition : IAnalyzerDefinition
 /// <summary>A language-specific analyzer definition.</summary>
 public sealed record LanguageAnalyzerDefinition(string Language) : IAnalyzerDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{
@@ -116,6 +123,7 @@ public sealed record LanguageAnalyzerDefinition(string Language) : IAnalyzerDefi
 /// <summary>A fingerprint analyzer definition.</summary>
 public sealed record FingerprintAnalyzerDefinition(char? Separator = null, int? MaxOutputSize = null, string? Stopwords = null) : IAnalyzerDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
