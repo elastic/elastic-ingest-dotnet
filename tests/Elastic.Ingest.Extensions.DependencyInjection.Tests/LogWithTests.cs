@@ -86,6 +86,9 @@ public class LogWithTests
 		var logger = new RecordingLogger();
 		var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 		var options = ScriptedChannel.Opts(inbound: 100, outbound: 5, lifetime: TimeSpan.FromHours(1));
+		// The channel's own count of what it abandoned depends on how far the documents had moved; the log must say what the callback says.
+		long reported = -1;
+		options.ItemsAbandonedCallback = n => reported = n;
 		options.LogWith(logger);
 		var channel = new ScriptedChannel(options, async (_, _, ct) =>
 		{
@@ -100,7 +103,8 @@ public class LogWithTests
 
 		var abandoned = logger.Of(ChannelLoggingExtensions.ItemsAbandonedEventId).Should().ContainSingle().Which;
 		abandoned.Level.Should().Be(LogLevel.Error);
-		abandoned.Field<long>("Count").Should().Be(12);
+		reported.Should().BeGreaterThan(0);
+		abandoned.Field<long>("Count").Should().Be(reported);
 	}
 
 	[Test]
