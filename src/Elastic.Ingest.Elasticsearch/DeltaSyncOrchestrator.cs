@@ -167,8 +167,6 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaSyncOrchestrator<TEvent> wh
 	/// </summary>
 	internal DateTimeOffset FixedBatchTimestamp { init => _batchTimestamp = value; }
 
-	/// <inheritdoc />
-	public IChannelDiagnosticsListener? DiagnosticsListener => null;
 
 	// ── Lifecycle ────────────────────────────────────────────────────────
 

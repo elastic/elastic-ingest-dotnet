@@ -283,14 +283,6 @@ public class IncrementalSyncOrchestratorTests
 	}
 
 	[Test]
-	public void DiagnosticsListenerIsNull()
-	{
-		using var orchestrator = CreateOrchestrator(Transport);
-
-		orchestrator.DiagnosticsListener.Should().BeNull();
-	}
-
-	[Test]
 	public async Task ConfigurePrimaryIsInvoked()
 	{
 		var primary = CreateTypeContext("primary-docs", "primary-search", "primary-docs-*");

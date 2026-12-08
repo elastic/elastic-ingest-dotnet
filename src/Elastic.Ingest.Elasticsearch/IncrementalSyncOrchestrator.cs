@@ -313,8 +313,6 @@ internal class IncrementalSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> w
 		return allWritten;
 	}
 
-	/// <inheritdoc />
-	public IChannelDiagnosticsListener? DiagnosticsListener => null;
 
 	/// <summary>
 	/// Drains both channels, then performs reindex/delete-by-query (Reindex mode) or

@@ -306,13 +306,6 @@ public class DeltaSyncOrchestratorTests
 	}
 
 	[Test]
-	public void DiagnosticsListenerIsNull()
-	{
-		using var orchestrator = CreateOrchestrator(Transport);
-		orchestrator.DiagnosticsListener.Should().BeNull();
-	}
-
-	[Test]
 	public async Task ConfigurePrimaryAndConfigureSecondaryAreInvoked()
 	{
 		var primaryInvoked = false;

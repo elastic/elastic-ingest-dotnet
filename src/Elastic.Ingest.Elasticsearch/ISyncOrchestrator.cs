@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Channels;
@@ -53,8 +54,20 @@ public interface ISyncOrchestratorContext
 /// the concrete type before handing off to code that targets this interface.
 /// </para>
 /// </summary>
-public interface ISyncOrchestrator<TEvent> : IBufferedChannel<TEvent>, IDisposable where TEvent : class
+public interface ISyncOrchestrator<TEvent> : IDisposable where TEvent : class
 {
+	/// <summary> Writes a document to the run, without waiting. Returns <c>false</c> when it was not accepted. </summary>
+	bool TryWrite(TEvent item);
+
+	/// <summary> Writes a document to the run, waiting while its buffers are full. </summary>
+	Task<bool> WaitToWriteAsync(TEvent item, CancellationToken ctx = default);
+
+	/// <summary> Writes the documents to the run, without waiting. Returns <c>false</c> when they were not all accepted. </summary>
+	bool TryWriteMany(IEnumerable<TEvent> events);
+
+	/// <summary> Writes the documents to the run, waiting while its buffers are full. </summary>
+	Task<bool> WaitToWriteManyAsync(IEnumerable<TEvent> events, CancellationToken ctx = default);
+
 	/// <summary>
 	/// Creates channels, runs bootstrap, and resolves the ingest strategy.
 	/// Must be called before <see cref="IBufferedChannel{TEvent}.TryWrite"/> or

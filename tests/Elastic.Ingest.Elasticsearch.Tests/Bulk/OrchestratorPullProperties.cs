@@ -174,7 +174,6 @@ public class OrchestratorPullProperties
 	{
 		public bool Completed { get; private set; }
 		public int Writes { get; private set; }
-		public Elastic.Channels.Diagnostics.IChannelDiagnosticsListener? DiagnosticsListener => null;
 		public DateTimeOffset BatchTimestamp => DateTimeOffset.UnixEpoch;
 		public IngestSyncStrategy Strategy => default;
 		public Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default) => Task.FromResult<ISyncOrchestratorContext>(null!);
