@@ -74,9 +74,9 @@ BulkResponse response = await sender.SendAsync(batch, ct);
 
 `BulkAction` also covers `Create`, `Update` (`doc_as_upsert`), `Delete` and `ScriptedHashUpsert`. Documents are serialized the same way channels do (`DefaultIgnoreCondition.WhenWritingDefault`), so the output is identical; see [bulk sender and pull ingestion](https://elastic.github.io/elastic-ingest-dotnet/channels/bulk-sender) for details and how to opt out.
 
-## Strategies
+## Targets and steps
 
-When you need more control, use the `IngestStrategies` and `BootstrapPlans` factory methods:
+A channel writes to a target and bootstraps through a plan of steps; the zero-config path picks both from your mapping context. When you need more control, use the `IngestStrategies` and `BootstrapPlans` factory methods:
 
 ```csharp
 // Data stream with 30-day retention
