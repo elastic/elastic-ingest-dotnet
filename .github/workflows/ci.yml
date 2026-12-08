@@ -132,18 +132,16 @@ jobs:
   # The Elasticsearch integration tests start a real Elasticsearch (Elastic.Elasticsearch.Ephemeral) and run the channels,
   # strategies and orchestrators against it over HTTP.
   #
-  # Reports and does not block, for now. The tests in category RunnerDependent are left out of this run: they need a second Elasticsearch
-  # cluster on a trial licence (security, the ELSER inference endpoint), which the runner does not reliably give. The second cluster now and
-  # then does not start within two minutes, and the ELSER model has no ML node with enough capacity to deploy on. They run locally
-  # (`dotnet test --project tests/Elastic.Ingest.Elasticsearch.IntegrationTests -c Release`). Take continue-on-error away once the rest
-  # has held for a while.
+  # Blocks, and gates publish: it passed in every recent run on main. The tests in category RunnerDependent are left out of this run: they
+  # need a second Elasticsearch cluster on a trial licence (security, the ELSER inference endpoint), which the runner does not reliably give.
+  # The second cluster now and then does not start within two minutes, and the ELSER model has no ML node with enough capacity to deploy on.
+  # They run locally (`dotnet test --project tests/Elastic.Ingest.Elasticsearch.IntegrationTests -c Release`).
   integration:
     if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
     permissions:
       contents: read # runs pull request code: no write token
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    continue-on-error: true
     steps:
 
     - uses: actions/checkout@v7
@@ -164,9 +162,9 @@ jobs:
       name: Integration tests
 
   # The only job with a write token and the publishing secrets. It runs for a push to main and for a published release,
-  # never for a pull request, and only publishes what the build job built and tested.
+  # never for a pull request, and only publishes what the build job built and tested, once the AOT and the integration jobs passed too.
   publish:
-    needs: build
+    needs: [build, aot-validate, integration]
     if: github.event_name != 'pull_request'
     permissions:
       artifact-metadata: write # the attestation of the packages
