@@ -32,6 +32,7 @@ public class ChannelBodyProperties
 	{
 		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 			BufferOptions = new BufferOptions { OutboundBufferMaxSize = 1_000, OutboundBufferMaxBytes = null }
 		};

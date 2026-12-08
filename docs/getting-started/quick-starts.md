@@ -30,7 +30,7 @@ public static partial class MyContext;
 var options = new IngestChannelOptions<Product>(transport, MyContext.Product.Context);
 using var channel = new IngestChannel<Product>(options);
 
-await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
+// the channel creates the templates and the index before its first export
 channel.TryWrite(new Product { Sku = "ABC", Name = "Widget" });
 await channel.WaitForDrainAsync(TimeSpan.FromSeconds(10), ctx);
 ```

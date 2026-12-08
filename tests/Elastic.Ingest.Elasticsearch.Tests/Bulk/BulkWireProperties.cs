@@ -37,6 +37,7 @@ public class BulkWireProperties
 			var t = ScriptedTransport.AlwaysSucceeds();
 			using var channel = new IngestChannel<BulkWire.Doc>(new IngestChannelOptions<BulkWire.Doc>(t.Transport, TestSetup.IndexContext<BulkWire.Doc>("my-index"))
 			{
+				BootstrapMethod = BootstrapMethod.None,
 				BufferOptions = new BufferOptions
 				{
 					InboundBufferMaxSize = list.Count, OutboundBufferMaxSize = list.Count, ExportMaxConcurrency = 1,

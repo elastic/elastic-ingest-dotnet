@@ -34,9 +34,10 @@ internal enum BootstrapGateRole
 }
 
 /// <summary>
-/// The gate in front of the first export of a channel with <see cref="BootstrapTiming.BeforeFirstExport"/>. The first export to arrive runs the
-/// bootstrap, the ones that arrive meanwhile wait for it, and none of them exports before it succeeded. A bootstrap that fails opens the gate
-/// for the next try: the exports that were waiting fail with it, and so reject their items, instead of writing to an index nobody prepared.
+/// The gate in front of the first export of a channel that bootstraps itself. The first export to arrive runs the bootstrap, the ones that
+/// arrive meanwhile wait for it, and none of them exports before it succeeded. A bootstrap that fails opens the gate for the next try: the
+/// exports that were waiting fail with it, and so reject their items, instead of writing to an index nobody prepared. A bootstrap that
+/// somebody else ran successfully (<see cref="ExplicitlyBootstrapped"/>) opens the gate for good, whatever the gate was doing.
 /// </summary>
 internal sealed class BootstrapGate
 {
@@ -85,11 +86,19 @@ internal sealed class BootstrapGate
 		}
 	}
 
-	/// <summary>The bootstrap that was running failed: the ones waiting fail with it, and the next export runs it again.</summary>
+	/// <summary>
+	/// A bootstrap that the caller ran succeeded: the gate is open for good, and the exports that wait for the bootstrap of another go ahead,
+	/// since every step of it is done. A bootstrap of the gate that ends after this changes nothing.
+	/// </summary>
+	internal void ExplicitlyBootstrapped() => Succeeded();
+
+	/// <summary>The bootstrap that was running failed: the ones waiting fail with it, and the next export runs it again. A gate that is open stays open.</summary>
 	internal void Failed(Exception exception)
 	{
 		lock (_lock)
 		{
+			if (_state == BootstrapGateState.Ready)
+				return;
 			_state = BootstrapGateState.NotBootstrapped;
 			_ = _run?.TrySetException(exception);
 		}

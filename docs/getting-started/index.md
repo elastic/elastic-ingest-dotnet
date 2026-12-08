@@ -71,10 +71,8 @@ var transport = new DistributedTransport(
 var options = new IngestChannelOptions<Product>(transport, MyContext.Product.Context);
 using var channel = new IngestChannel<Product>(options);
 
-// Create templates and index in Elasticsearch
-await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
-
-// Write documents (buffered, batched automatically)
+// Write documents (buffered, batched automatically). The channel creates the
+// templates and the index in Elasticsearch before its first export.
 foreach (var product in products)
     channel.TryWrite(product);
 

@@ -27,6 +27,7 @@ public class IngestAllChannelTests
 	private static IngestChannel<TestDocument> Channel(ScriptedTransport t, int batch, int concurrency = 1, int retries = 1, TimeSpan? lifetime = null, FakeTimeProvider time = null) =>
 		new(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 			BufferOptions = new BufferOptions
 			{
@@ -90,6 +91,7 @@ public class IngestAllChannelTests
 		// moved from the test either outruns those threads or never reaches them. Nothing asserts how long anything takes.
 		using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 			BufferOptions = new BufferOptions
 			{

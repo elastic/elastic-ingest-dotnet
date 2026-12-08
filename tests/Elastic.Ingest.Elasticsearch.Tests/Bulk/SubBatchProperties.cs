@@ -38,6 +38,7 @@ public class SubBatchProperties
 			var t = ScriptedTransport.AlwaysSucceeds();
 			using var channel = new IngestChannel<SizedDocument>(new IngestChannelOptions<SizedDocument>(t.Transport, TestSetup.IndexContext<SizedDocument>("my-index"))
 			{
+				BootstrapMethod = BootstrapMethod.None,
 				BufferOptions = new BufferOptions
 				{
 					InboundBufferMaxSize = n, OutboundBufferMaxSize = n, OutboundBufferMaxBytes = maxBytes, ExportMaxConcurrency = 1,
@@ -88,6 +89,7 @@ public class SubBatchProperties
 				var t = ScriptedTransport.AlwaysSucceeds();
 				using var channel = new IngestChannel<SizedDocument>(new IngestChannelOptions<SizedDocument>(t.Transport, TestSetup.IndexContext<SizedDocument>("my-index"))
 				{
+					BootstrapMethod = BootstrapMethod.None,
 					BufferOptions = new BufferOptions
 					{
 						InboundBufferMaxSize = count, OutboundBufferMaxSize = count, OutboundBufferMaxBytes = maxBytes, ExportMaxConcurrency = 1,

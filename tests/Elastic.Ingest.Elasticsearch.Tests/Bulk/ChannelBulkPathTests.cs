@@ -24,7 +24,7 @@ public class ChannelBulkPathTests
 	{
 		await Gen.Select(BulkSenderPropertyTests.Actions, BulkSenderPropertyTests.Docs).List[0, 20].SampleAsync(async items =>
 		{
-			var options = new IngestChannelOptions<Doc>(ScriptedTransport.AlwaysSucceeds().Transport, TestSetup.IndexContext<Doc>()) { SerializerContext = BulkTestContext.Default };
+			var options = new IngestChannelOptions<Doc>(ScriptedTransport.AlwaysSucceeds().Transport, TestSetup.IndexContext<Doc>()) { BootstrapMethod = BootstrapMethod.None, SerializerContext = BulkTestContext.Default };
 			var page = new ArraySegment<Doc>(items.Select(i => i.Item2).ToArray());
 
 			var queue = new System.Collections.Generic.Queue<BulkAction>(items.Select(i => i.Item1));
@@ -63,7 +63,7 @@ public class ChannelBulkPathTests
 	}
 
 	private static IngestChannel<TestDocument> Channel(ScriptedTransport t) =>
-		new(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index")) { });
+		new(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index")) { BootstrapMethod = BootstrapMethod.None });
 
 	private static TestDocument[] Documents(int n) =>
 		Enumerable.Range(0, n).Select(i => new TestDocument { Timestamp = DateTimeOffset.UnixEpoch.AddSeconds(i) }).ToArray();

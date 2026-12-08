@@ -42,13 +42,13 @@ var transport = new DistributedTransport(
 var options = new IngestChannelOptions<Product>(transport, MyContext.Product.Context);
 using var channel = new IngestChannel<Product>(options);
 
-await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
-
 foreach (var product in products)
     channel.TryWrite(product);
 
 await channel.WaitForDrainAsync(TimeSpan.FromSeconds(10), ctx);
 ```
+
+The channel creates the templates and the index itself, once, before its first export. Call `await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure)` at startup to fail fast instead, and the channel skips its own. Set `BootstrapMethod = BootstrapMethod.None` when the templates are managed elsewhere: see [bootstrap](channels/composable-channel.md#bootstrap).
 
 No template JSON, no bulk request assembly. From `[Index<Product>]` the channel works out that it writes to an index named `products`, which templates to create, and which bulk operation to use.
 

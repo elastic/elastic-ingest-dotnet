@@ -98,6 +98,7 @@ public static class TestSetup
 			};
 			ChannelOptions = new IngestChannelOptions<TestDocument>(transport, TestSetup.IndexContext<TestDocument>())
 			{
+				BootstrapMethod = BootstrapMethod.None,
 				BufferOptions = BufferOptions,
 #pragma warning disable CS0618
 				UseReadOnlyMemory = true,

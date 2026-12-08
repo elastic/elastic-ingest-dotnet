@@ -21,6 +21,7 @@ public class IngestChannelDefectTests
 	private static IngestChannel<TestDocument> Channel(ScriptedTransport t, ConcurrentBag<int> exhausted, long? maxBytes = null, int batch = 10) =>
 		new(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 			ExportMaxRetriesCallback = items => { foreach (var d in items) exhausted.Add((int)(d.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds); },
 			BufferOptions = new BufferOptions
@@ -94,6 +95,7 @@ public class IngestChannelDefectTests
 			: ScriptedResponse.Items(Enumerable.Repeat(201, ScriptedTransport.CountOperations(r)).ToArray()));
 		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 			ServerRejectionCallback = items => { foreach (var (d, _) in items) rejected.Add((int)(d.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds); },
 			BufferOptions = new BufferOptions
@@ -120,6 +122,7 @@ public class IngestChannelDefectTests
 			: ScriptedResponse.Items(Enumerable.Repeat(201, ScriptedTransport.CountOperations(r)).ToArray()));
 		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 			ServerRejectionCallback = items => { foreach (var (d, _) in items) rejected.Add((int)(d.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds); },
 			ExportMaxRetriesCallback = items => { foreach (var d in items) exhausted.Add((int)(d.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds); },
@@ -154,6 +157,7 @@ public class IngestChannelDefectTests
 		});
 		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 			ServerRejectionCallback = items => { foreach (var (d, _) in items) rejected.Add((int)(d.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds); },
 			ExportMaxRetriesCallback = items => { foreach (var d in items) exhausted.Add((int)(d.Timestamp - DateTimeOffset.UnixEpoch).TotalSeconds); },

@@ -45,6 +45,10 @@ await PushToChannel(channel);
 await channel.WaitForDrainAsync();
 Console.WriteLine();
 Console.WriteLine(channel);
+// the channel bootstrapped itself before its first export, in the published binary too: the step plan, the template bodies and their hash
+if (string.IsNullOrEmpty(channel.ChannelHash))
+	throw new InvalidOperationException("the channel did not bootstrap before its first export");
+Console.WriteLine($"channel hash {channel.ChannelHash}");
 
 // channel-free: one _bulk request per call, then the one-off "store this list" helper
 var sender = BulkSender.Create(transport, ExampleJsonSerializerContext.Default.MyDocument,

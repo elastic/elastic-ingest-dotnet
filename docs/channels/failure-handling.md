@@ -92,7 +92,7 @@ A step that fails, such as a reindex or a delete-by-query that ends with failure
 
 ## Bootstrap failures
 
-`BootstrapElasticsearchAsync(BootstrapMethod.Failure)` throws when a step fails. `BootstrapMethod.Silent` returns `false` and carries on, and `None` does nothing. With `BootstrapTiming.BeforeFirstExport` the channel bootstraps before its first export, without blocking the constructor: with `Failure` a failed bootstrap rejects the documents of the export that asked for it, through the callbacks above, and the next export tries again.
+The channel bootstraps itself before its first export, without blocking the constructor. With `BootstrapMethod.Failure`, the default, a failed bootstrap rejects the documents of the export that asked for it, through the callbacks above, and the next export tries again. `BootstrapMethod.Silent` carries on and exports anyway, and `None` never bootstraps. `BootstrapElasticsearchAsync(BootstrapMethod.Failure)` at startup throws when a step fails instead, and when it succeeds the channel skips its own bootstrap. A cluster that answers 401 or 403 puts the way out in the message: set `BootstrapMethod.None` when the credentials may write but not manage templates. See [bootstrap](composable-channel.md#bootstrap).
 
 ## Next
 
