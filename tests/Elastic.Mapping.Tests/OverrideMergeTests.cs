@@ -33,13 +33,23 @@ public class OverrideMergeTests
 	}
 
 	[Test]
-	public void Override_KeepsTheMultiFieldsOfTheBase_WhenTheNewDefinitionHasNone()
+	public void Override_OfTheSameType_AddsToTheBase_AndKeepsItsAnalyzer()
 	{
-		var merged = Merge(new MappingsBuilder<object>().AddPropertyField("title", f => f.Text()));
+		// the shape of HashableArticle: the attribute gives the analyzer, the configuration only adds a multi-field
+		var merged = Merge(new MappingsBuilder<object>().AddPropertyField("title", f => f.Text().MultiField("keyword", mf => mf.Keyword().IgnoreAbove(256))));
 		var title = merged["properties"]!["title"]!.AsObject();
 
-		title["fields"]!["raw"]!["type"]!.GetValue<string>().Should().Be("keyword");
-		title.ContainsKey("analyzer").Should().BeFalse("the override did not set an analyzer");
+		title["analyzer"]!.GetValue<string>().Should().Be("english");
+		title["norms"]!.GetValue<bool>().Should().BeFalse();
+		title["fields"]!["raw"]!["type"]!.GetValue<string>().Should().Be("keyword", "the base multi-field stays");
+		title["fields"]!["keyword"]!["ignore_above"]!.GetValue<int>().Should().Be(256);
+	}
+
+	[Test]
+	public void Override_OfTheSameType_ReplacesTheKeysItSets()
+	{
+		var merged = Merge(new MappingsBuilder<object>().AddPropertyField("title", f => f.Text().Analyzer("german")));
+		merged["properties"]!["title"]!["analyzer"]!.GetValue<string>().Should().Be("german");
 	}
 
 	[Test]
