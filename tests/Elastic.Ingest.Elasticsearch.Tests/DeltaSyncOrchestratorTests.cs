@@ -112,7 +112,7 @@ public class DeltaSyncOrchestratorTests
 	{
 		using var orchestrator = CreateOrchestrator(Transport);
 
-		orchestrator.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		orchestrator.Strategy.Should().Be(SyncMode.Multiplex);
 		orchestrator.LastUpdatedField.Should().Be("last_updated");
 		orchestrator.BatchIndexDateField.Should().Be("batch_index_date");
 		orchestrator.BatchTimestamp.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromSeconds(5));
@@ -170,8 +170,8 @@ public class DeltaSyncOrchestratorTests
 		using var orchestrator = CreateOrchestrator(Transport);
 
 		var context = await orchestrator.StartAsync(BootstrapMethod.Silent);
-		context.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
-		orchestrator.Strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		context.Strategy.Should().Be(SyncMode.Multiplex);
+		orchestrator.Strategy.Should().Be(SyncMode.Multiplex);
 	}
 
 	[Test]

@@ -282,7 +282,7 @@ internal class DeltaSyncRun<TEvent> : SyncRun<TEvent>, IDeltaIngestRun<TEvent> w
 		if (
 			!await OrchestratorSteps.DrainReceivingChannelsAsync(
 				_primaryChannel!,
-				_strategy == IngestSyncStrategy.Multiplex ? _secondaryChannel : null,
+				_strategy == SyncMode.Multiplex ? _secondaryChannel : null,
 				drainMaxWait,
 				ctx
 			).ConfigureAwait(false)

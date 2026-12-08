@@ -23,7 +23,7 @@ Each channel exposes a `BufferOptions` instance that controls buffering behavior
 | `OutboundBufferMaxBytes`    | Optional byte budget per outbound batch (netstandard2.1+/net8+). When set, a single outbound page is sliced into multiple sub-requests at export time so each stays within the limit (see below). |
 | `ExportMaxConcurrency`      | Controls how many concurrent `Export` operations may occur                                                                   |
 | `ExportMaxRetries`          | The maximum number of retries over `Export`                                                                                  |
-| `ExportBackOfPeriod`        | Func that calculates an appropriate backoff time for a retry                                                                 |
+| `ExportBackoffPeriod`       | Func that calculates an appropriate backoff time for a retry                                                                 |
 | `ExportBufferCallback`      | Called `once` whenever a buffer is flushed, excluding retries                                                                |
 | `WaitHandle`                | Inject a waithandle that will be signalled after each flush, excluding retries.                                              |
 

@@ -313,6 +313,25 @@ public class ChannelDefectTests
 		channel.SeenByCompletedExports().Distinct().Count().Should().Be(40);
 	}
 
+	// the response callback reports the items of each attempt: a retry sends fewer than the buffer held
+	[Test]
+	public async Task TheResponseCallbackCountsTheItemsOfTheAttemptNotTheOriginalBuffer()
+	{
+		var counts = new List<int>();
+		var options = ScriptedChannel.Opts(outbound: 5, configure: o => o.ExportResponseCallback = (_, buffer) =>
+		{
+			lock (counts)
+				counts.Add(buffer.Count);
+		});
+		using var channel = new ScriptedChannel(options, (call, _, _) =>
+			Task.FromResult(call == 1 ? new Response { Retry = [0, 1] } : new Response()));
+
+		Write(channel, 5);
+		(await Drain(channel).ConfigureAwait(false)).Should().BeTrue();
+
+		counts.Should().Equal([5, 2], "five items were sent first and two of them again; the sum is what was exported");
+	}
+
 	// a writer blocked by back pressure wakes when the reader makes room, and does not wait for a poll of the clock
 	[Test]
 	public async Task ABlockedWriterIsWokenWhenRoomIsMadeWithoutTheClockMoving()

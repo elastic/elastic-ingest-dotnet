@@ -54,8 +54,15 @@ using var sync = IngestWorkflows.IncrementalSync<Product>(transport, primary, se
 
 **Your own work in a workflow is a step.** `IngestSteps` has `BackfillRolledOver` (what the delta workflow's `BackfillRolledOverIndicesAsync` loop did by hand), `AiEnrichmentInitialize` and `AiEnrich`; the options take them in `PreBootstrapSteps`, `PrepareSteps` and `CompleteSteps` (see [steps](orchestration/steps.md)). `AddPreBootstrapTask` and `OnPostComplete` still work.
 
+## Removed
+
+- **The legacy channels.** `IndexChannel<T>`, `DataStreamChannel<T>`, `CatalogIndexChannel<T>` and `SemanticIndexChannel<T>`, with their options, `IndexIngestStrategy` and `CatalogIngestStrategy`, are gone. `IngestChannel<T>` with an `ElasticsearchTypeContext` is the one channel for Elasticsearch. [Removed channels](channels/legacy-channels.md) shows how to move each one.
+- **`IDocumentIngestStrategy<T>` and its implementations.** Where documents go is data now: `IngestTarget<T>`, created by `IngestTarget.Index`, `IngestTarget.DataStream` and `IngestTarget.WiredStream` (see [targets](concepts/targets.md)). There is no interface to implement.
+- **Types that became internal.** The AI enrichment helpers `ChunkMeta`, `EsqlChunkResult`, `AiIndexTemplate` and `MappingDiff` are no longer public: `AiEnrichmentOrchestrator` and the steps in `IngestSteps` are the API.
+
 ## Source
 
+- The enum `IngestSyncStrategy` (`Reindex`, `Multiplex`) is `SyncMode`: it has nothing to do with `IngestStrategy`.
 - The `For` is dropped from the factories of `IngestTarget` (`IngestTarget.Index`, `IngestTarget.DataStream`, `IngestTarget.WiredStream`), and `IngestStrategies` is `IngestStrategy` (`IngestStrategy.Context`, `.DataStream`, `.Index`, `.WiredStream`). `IngestTarget<T>` is the data the factories return.
 - Parameter names changed to match what they override: `ctx` is `cancellationToken` on `WaitToWriteAsync(CancellationToken)`, `events` is `currentBuffer` and `consumedBufferStatistics` is `statistics` on `RetryBuffer`, and the `@event` of `RetryEvent` and `RejectEvent` is `item`. Positional calls are not affected; a call that names the parameter is.
 - `ISyncOrchestrator<T>` is `IIngestRun<T>` (a run is one execution of a workflow), `ISyncOrchestratorContext` is `IIngestRunContext` and `IDeltaSyncOrchestrator<T>` is `IDeltaIngestRun<T>`. `IIngestRun<T>` no longer extends `IBufferedChannel<T>`: it declares `TryWrite`, `WaitToWriteAsync`, `TryWriteMany` and `WaitToWriteManyAsync` itself, and `DiagnosticsListener` is gone (it was always `null` on an orchestrator).
