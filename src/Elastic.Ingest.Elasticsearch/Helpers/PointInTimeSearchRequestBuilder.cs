@@ -11,7 +11,7 @@ namespace Elastic.Ingest.Elasticsearch.Helpers;
 /// Builds the JSON body for PIT-based <c>POST /_search</c> requests.
 /// <see cref="PointInTimeSearch{TDocument}"/> uses this; call directly only for custom transports or tests.
 /// </summary>
-public static class PointInTimeSearchRequestBuilder
+internal static class PointInTimeSearchRequestBuilder
 {
 	/// <summary>
 	/// Serializes the search request body (PIT, pagination, optional query, slice, and optional <c>_source</c> filter).
