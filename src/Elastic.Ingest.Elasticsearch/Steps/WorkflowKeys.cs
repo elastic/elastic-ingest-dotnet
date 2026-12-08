@@ -13,7 +13,7 @@ namespace Elastic.Ingest.Elasticsearch.Steps;
 public static class WorkflowKeys
 {
 	/// <summary>Whether the run reindexes or writes to both indices.</summary>
-	public static readonly ContextKey<IngestSyncStrategy> Strategy = new("workflow.strategy");
+	public static readonly ContextKey<SyncMode> Strategy = new("workflow.strategy");
 
 	/// <summary>The batch timestamp of the run.</summary>
 	public static readonly ContextKey<DateTimeOffset> BatchTimestamp = new("workflow.batch-timestamp");

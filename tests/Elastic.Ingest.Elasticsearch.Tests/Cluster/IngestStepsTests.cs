@@ -69,7 +69,7 @@ public class IngestStepsTests
 		var order = new List<string>();
 		string? primaryWrite = null, secondaryRead = null;
 		string[] primaryReadIndices = [];
-		IngestSyncStrategy? strategy = null;
+		SyncMode? strategy = null;
 		using var run = IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, Primary(), Secondary(), o =>
 		{
 			Json(o);
@@ -103,7 +103,7 @@ public class IngestStepsTests
 		order.Should().Equal("prepare", "complete-1", "complete-2");
 		primaryWrite.Should().StartWith(PrimaryTarget);
 		secondaryRead.Should().Be(SecondaryRead);
-		strategy.Should().Be(IngestSyncStrategy.Multiplex);
+		strategy.Should().Be(SyncMode.Multiplex);
 		primaryReadIndices.Should().HaveCount(1);
 	}
 

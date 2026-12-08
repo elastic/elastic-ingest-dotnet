@@ -175,7 +175,7 @@ public class OrchestratorPullProperties
 		public bool Completed { get; private set; }
 		public int Writes { get; private set; }
 		public DateTimeOffset BatchTimestamp => DateTimeOffset.UnixEpoch;
-		public IngestSyncStrategy Strategy => default;
+		public SyncMode Strategy => default;
 		public Task<IIngestRunContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default) => Task.FromResult<IIngestRunContext>(null!);
 		public Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default)
 		{

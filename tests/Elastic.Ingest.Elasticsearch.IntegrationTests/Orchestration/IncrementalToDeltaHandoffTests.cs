@@ -74,7 +74,7 @@ public class IncrementalToDeltaHandoffTests(IngestionCluster cluster)
 			TestMappingContext.HashableArticleDeltaSecondary))
 		{
 			var ctx1 = await orch1.StartAsync(BootstrapMethod.Failure);
-			ctx1.Strategy.Should().Be(IngestSyncStrategy.Multiplex,
+			ctx1.Strategy.Should().Be(SyncMode.Multiplex,
 				"first run: secondary doesn't exist yet → Multiplex");
 
 			for (var i = 0; i < 1000; i++)
@@ -96,7 +96,7 @@ public class IncrementalToDeltaHandoffTests(IngestionCluster cluster)
 			TestMappingContext.HashableArticleDeltaSecondary))
 		{
 			var ctx2 = (DeltaOrchestratorContext<HashableArticle>)await orch2.StartAsync(BootstrapMethod.Failure);
-			ctx2.Strategy.Should().Be(IngestSyncStrategy.Reindex,
+			ctx2.Strategy.Should().Be(SyncMode.Reindex,
 				"Phase 2: secondary already exists + no mapping change → Reindex");
 			ctx2.PendingRolloverBackfills.Should().BeEmpty(
 				"mapping unchanged → no rollover → no backfill needed");

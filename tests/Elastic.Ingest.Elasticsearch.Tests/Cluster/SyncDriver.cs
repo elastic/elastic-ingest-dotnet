@@ -20,7 +20,7 @@ public enum SyncKind
 
 /// <summary>What one run of a sync did, as far as the caller can see.</summary>
 public sealed record SyncOutcome(
-	IngestSyncStrategy Strategy,
+	SyncMode Strategy,
 	bool Completed,
 	bool PrimaryRolledOver,
 	bool SecondaryRolledOver,

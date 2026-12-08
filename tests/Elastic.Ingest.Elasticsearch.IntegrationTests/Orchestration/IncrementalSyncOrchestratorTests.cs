@@ -81,7 +81,7 @@ public class IncrementalSyncOrchestratorTests(IngestionCluster cluster)
 			Transport, TestMappingContext.HashableArticlePrimary, TestMappingContext.HashableArticleSecondary);
 
 		var context1 = await orch1.StartAsync(BootstrapMethod.Failure);
-		context1.Strategy.Should().Be(IngestSyncStrategy.Multiplex,
+		context1.Strategy.Should().Be(SyncMode.Multiplex,
 			"first run should Multiplex because the secondary index does not exist yet");
 
 		for (var i = 0; i < 10; i++)
@@ -105,7 +105,7 @@ public class IncrementalSyncOrchestratorTests(IngestionCluster cluster)
 			Transport, TestMappingContext.HashableArticlePrimary, TestMappingContext.HashableArticleSecondary);
 
 		var context2 = await orch2.StartAsync(BootstrapMethod.Failure);
-		context2.Strategy.Should().Be(IngestSyncStrategy.Reindex,
+		context2.Strategy.Should().Be(SyncMode.Reindex,
 			"second run should Reindex because the secondary index already exists");
 
 		for (var i = 0; i < 7; i++)

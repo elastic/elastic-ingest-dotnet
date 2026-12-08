@@ -42,7 +42,7 @@ namespace Elastic.Ingest.Elasticsearch
     string SecondaryReadAlias { get; init; }
     IndexRolloverInfo? SecondaryRollover { get; init; }
     string SecondaryWriteAlias { get; init; }
-    IngestSyncStrategy Strategy { get; init; }
+    SyncMode Strategy { get; init; }
 
   interface IDeltaIngestRun<TEvent> : IIngestRun<TEvent>, IDisposable, IRolloverBackfills where TEvent : class
 
@@ -66,11 +66,11 @@ namespace Elastic.Ingest.Elasticsearch
     string SecondaryReadAlias { get; }
     IndexRolloverInfo? SecondaryRollover { get; }
     string SecondaryWriteAlias { get; }
-    IngestSyncStrategy Strategy { get; }
+    SyncMode Strategy { get; }
 
   interface IIngestRun<TEvent> : IDisposable where TEvent : class
     DateTimeOffset BatchTimestamp { get; }
-    IngestSyncStrategy Strategy { get; }
+    SyncMode Strategy { get; }
     IIngestRun<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
     Task<bool> CompleteAsync(TimeSpan? drainMaxWait = default, CancellationToken ctx = default)
     Task<IIngestRunContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
@@ -180,10 +180,6 @@ namespace Elastic.Ingest.Elasticsearch
     bool Rollover(string? maxAge = null, string? maxSize = null, long? maxDocs = default)
     Task<bool> RolloverAsync(string? maxAge = null, string? maxSize = null, long? maxDocs = default, CancellationToken ctx = default)
 
-  enum IngestSyncStrategy
-    Reindex = 0
-    Multiplex = 1
-
   static class IngestWorkflows
     static IDeltaIngestRun<TEvent> DeltaSync<TEvent>(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary, Action<IDeltaSyncOptions<TEvent>>? configure = null) where TEvent : class
     static IDeltaIngestRun<TEvent> DeltaSync<TEvent>(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary, Action<IDeltaSyncOptions<TEvent>>? configure = null) where TEvent : class
@@ -204,7 +200,7 @@ namespace Elastic.Ingest.Elasticsearch
     string SecondaryReadAlias { get; init; }
     IndexRolloverInfo? SecondaryRollover { get; init; }
     string SecondaryWriteAlias { get; init; }
-    IngestSyncStrategy Strategy { get; init; }
+    SyncMode Strategy { get; init; }
 
   class RolloverBackfillProgress
     RolloverBackfillProgress()
@@ -232,6 +228,10 @@ namespace Elastic.Ingest.Elasticsearch
     override string ToString()
     static bool operator ==(RolloverBackfillTask? left, RolloverBackfillTask? right)
     static bool operator !=(RolloverBackfillTask? left, RolloverBackfillTask? right)
+
+  enum SyncMode
+    Reindex = 0
+    Multiplex = 1
 
   static class SyncOrchestratorExtensions
     static Task<OrchestratedIngestResult> IngestAllAsync<TEvent>(this IIngestRun<TEvent> orchestrator, IAsyncEnumerable<TEvent> source, BootstrapMethod method, TimeSpan? drainMaxWait = default, CancellationToken ctx = default) where TEvent : class
@@ -928,7 +928,7 @@ namespace Elastic.Ingest.Elasticsearch.Steps
     static readonly ContextKey<IRolloverBackfills> RolloverBackfills
     static readonly ContextKey<string> SecondaryReadAlias
     static readonly ContextKey<string> SecondaryWriteAlias
-    static readonly ContextKey<IngestSyncStrategy> Strategy
+    static readonly ContextKey<SyncMode> Strategy
 
 namespace Elastic.Ingest.Elasticsearch.Strategies
   class AliasContext
