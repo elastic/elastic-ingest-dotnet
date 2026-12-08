@@ -47,10 +47,10 @@ public interface IIngestRunContext
 /// Shared lifecycle interface for orchestrators that synchronise a document type
 /// across a primary and secondary Elasticsearch index pair.
 /// <para>
-/// Callers that need to work with either <see cref="IncrementalSyncOrchestrator{TEvent}"/>
-/// or <see cref="DeltaSyncOrchestrator{TEvent}"/> interchangeably should target this
+/// Callers that need to work with either <see cref="IncrementalSyncRun{TEvent}"/>
+/// or <see cref="DeltaSyncRun{TEvent}"/> interchangeably should target this
 /// interface. Orchestrator-specific setup (e.g.
-/// <c>DeltaSyncOrchestrator.BackfillRolledOverIndicesAsync</c>) is performed against
+/// <c>DeltaSyncRun.BackfillRolledOverIndicesAsync</c>) is performed against
 /// the concrete type before handing off to code that targets this interface.
 /// </para>
 /// </summary>
@@ -78,8 +78,8 @@ public interface IIngestRun<TEvent> : IDisposable where TEvent : class
 	/// <summary>
 	/// Drains buffered writes, propagates changes to the secondary index, and applies
 	/// alias updates. The exact completion steps differ per implementation:
-	/// <see cref="IncrementalSyncOrchestrator{TEvent}"/> reaps stale documents;
-	/// <see cref="DeltaSyncOrchestrator{TEvent}"/> does not.
+	/// <see cref="IncrementalSyncRun{TEvent}"/> reaps stale documents;
+	/// <see cref="DeltaSyncRun{TEvent}"/> does not.
 	/// <para>Returns <c>false</c> without changing anything when a channel did not drain within <paramref name="drainMaxWait"/>, and
 	/// the call can be repeated. After it returned <c>true</c> the run is final: completing again throws
 	/// <see cref="InvalidOperationException"/>, and completing a disposed orchestrator throws <see cref="ObjectDisposedException"/>.</para>

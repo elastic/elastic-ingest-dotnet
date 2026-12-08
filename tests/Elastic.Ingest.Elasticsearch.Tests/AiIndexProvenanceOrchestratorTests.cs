@@ -51,10 +51,10 @@ public class AiIndexProvenanceOrchestratorTests
 	private static ElasticsearchTypeContext PlainContext(string writeTarget) =>
 		Context(writeTarget, typeof(TestDocument), static obj => ((TestDocument)obj).Timestamp.ToString("o"));
 
-	private static IncrementalSyncOrchestrator<ProvenanceDocument> Incremental(AiIndexActor? provenance) =>
+	private static IncrementalSyncRun<ProvenanceDocument> Incremental(AiIndexActor? provenance) =>
 		new(Transport, ProvenanceContext("prov-incr-primary"), ProvenanceContext("prov-incr-secondary")) { Provenance = provenance };
 
-	private static DeltaSyncOrchestrator<ProvenanceDocument> Delta(AiIndexActor? provenance) =>
+	private static DeltaSyncRun<ProvenanceDocument> Delta(AiIndexActor? provenance) =>
 		new(Transport, ProvenanceContext("prov-delta-primary"), ProvenanceContext("prov-delta-secondary")) { Provenance = provenance };
 
 	[Test]
@@ -116,7 +116,7 @@ public class AiIndexProvenanceOrchestratorTests
 	[Test]
 	public async Task IncrementalSyncIgnoresDocumentsThatAreNotAiIndexDocuments()
 	{
-		using var orchestrator = new IncrementalSyncOrchestrator<TestDocument>(
+		using var orchestrator = new IncrementalSyncRun<TestDocument>(
 			Transport, PlainContext("prov-plain-primary"), PlainContext("prov-plain-secondary")) { Provenance = Actor };
 		await orchestrator.StartAsync(BootstrapMethod.Silent);
 

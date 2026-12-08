@@ -9,7 +9,7 @@ namespace Elastic.Ingest.MultiChannel;
 
 /// <summary>
 /// A knowledge-base article indexed to both lexical and semantic indices.
-/// Demonstrates: [Id], [ContentHash], EntityTarget.Index, IncrementalSyncOrchestrator.
+/// Demonstrates: [Id], [ContentHash], EntityTarget.Index, IncrementalSyncRun.
 /// </summary>
 public class KnowledgeArticle
 {

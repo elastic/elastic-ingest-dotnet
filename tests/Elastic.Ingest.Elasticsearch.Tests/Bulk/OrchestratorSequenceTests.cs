@@ -27,12 +27,12 @@ public class OrchestratorSequenceTests
 		var primary = OrchestratorDrainTests.Context("primary-docs", "primary-search", "primary-docs-*");
 		var secondary = OrchestratorDrainTests.Context("secondary-docs", "secondary-search", "secondary-docs-*");
 		return delta
-			? new DeltaSyncOrchestrator<TestDocument>(t.Transport, primary, secondary)
+			? new DeltaSyncRun<TestDocument>(t.Transport, primary, secondary)
 			{
 				ConfigurePrimary = o => o.BufferOptions.TimeProvider = time,
 				ConfigureSecondary = o => o.BufferOptions.TimeProvider = time
 			}
-			: new IncrementalSyncOrchestrator<TestDocument>(t.Transport, primary, secondary)
+			: new IncrementalSyncRun<TestDocument>(t.Transport, primary, secondary)
 			{
 				ConfigurePrimary = o => o.BufferOptions.TimeProvider = time,
 				ConfigureSecondary = o => o.BufferOptions.TimeProvider = time

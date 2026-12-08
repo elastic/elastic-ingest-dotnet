@@ -99,7 +99,7 @@ public class OrchestratorDrainTests
 	{
 		var time = new FakeTimeProvider();
 		var t = SlowBulk(time);
-		using var orchestrator = new IncrementalSyncOrchestrator<TestDocument>(t.Transport,
+		using var orchestrator = new IncrementalSyncRun<TestDocument>(t.Transport,
 			Context("primary-docs", "primary-search", "primary-docs-*"), Context("secondary-docs", "secondary-search", "secondary-docs-*"))
 		{
 			ConfigurePrimary = o => o.BufferOptions.TimeProvider = time,
@@ -120,7 +120,7 @@ public class OrchestratorDrainTests
 	{
 		var time = new FakeTimeProvider();
 		var t = SlowBulk(time);
-		using var orchestrator = new DeltaSyncOrchestrator<TestDocument>(t.Transport,
+		using var orchestrator = new DeltaSyncRun<TestDocument>(t.Transport,
 			Context("primary-docs", "primary-search", "primary-docs-*"), Context("secondary-docs", "secondary-search", "secondary-docs-*"))
 		{
 			ConfigurePrimary = o => o.BufferOptions.TimeProvider = time,
@@ -141,7 +141,7 @@ public class OrchestratorDrainTests
 	{
 		var time = new FakeTimeProvider();
 		var t = SlowSecondaryBulk(time);
-		using var orchestrator = new IncrementalSyncOrchestrator<TestDocument>(t.Transport,
+		using var orchestrator = new IncrementalSyncRun<TestDocument>(t.Transport,
 			Context("primary-docs", "primary-search", "primary-docs-*"), Context("secondary-docs", "secondary-search", "secondary-docs-*"))
 		{
 			ConfigurePrimary = o => o.BufferOptions.TimeProvider = time,
@@ -163,7 +163,7 @@ public class OrchestratorDrainTests
 	{
 		var time = new FakeTimeProvider();
 		var t = SlowSecondaryBulk(time);
-		using var orchestrator = new DeltaSyncOrchestrator<TestDocument>(t.Transport,
+		using var orchestrator = new DeltaSyncRun<TestDocument>(t.Transport,
 			Context("primary-docs", "primary-search", "primary-docs-*"), Context("secondary-docs", "secondary-search", "secondary-docs-*"))
 		{
 			ConfigurePrimary = o => o.BufferOptions.TimeProvider = time,
@@ -185,7 +185,7 @@ public class OrchestratorDrainTests
 	public async Task StartingTwiceThrowsInsteadOfLeakingTheFirstChannels()
 	{
 		var t = new ScriptedTransport((_, r) => ScriptedResponse.Raw("{}"));
-		using var orchestrator = new IncrementalSyncOrchestrator<TestDocument>(t.Transport,
+		using var orchestrator = new IncrementalSyncRun<TestDocument>(t.Transport,
 			Context("primary-docs", "primary-search", "primary-docs-*"), Context("secondary-docs", "secondary-search", "secondary-docs-*"));
 		_ = await orchestrator.StartAsync(BootstrapMethod.Silent);
 
@@ -201,7 +201,7 @@ public class OrchestratorDrainTests
 		var t = new ScriptedTransport((_, r) => r.Path.Contains("secondary", StringComparison.Ordinal)
 			? new ScriptedResponse(0, null, new InvalidOperationException("network down"))
 			: ScriptedResponse.Raw("{}"));
-		using var orchestrator = new IncrementalSyncOrchestrator<TestDocument>(t.Transport,
+		using var orchestrator = new IncrementalSyncRun<TestDocument>(t.Transport,
 			Context("primary-docs", "primary-search", "primary-docs-*"), Context("secondary-docs", "secondary-search", "secondary-docs-*"));
 
 		var start = async () => await orchestrator.StartAsync(BootstrapMethod.Silent);
@@ -257,12 +257,12 @@ public class OrchestratorDrainTests
 			var primary = Context("primary-docs", "primary-search", "primary-docs-*");
 			var secondary = Context("secondary-docs", "secondary-search", "secondary-docs-*");
 			IIngestRun<TestDocument> orchestrator = delta
-				? new DeltaSyncOrchestrator<TestDocument>(t.Transport, primary, secondary)
+				? new DeltaSyncRun<TestDocument>(t.Transport, primary, secondary)
 				{
 					ConfigurePrimary = o => o.BufferOptions.TimeProvider = time,
 					ConfigureSecondary = o => o.BufferOptions.TimeProvider = time
 				}
-				: new IncrementalSyncOrchestrator<TestDocument>(t.Transport, primary, secondary)
+				: new IncrementalSyncRun<TestDocument>(t.Transport, primary, secondary)
 				{
 					ConfigurePrimary = o => o.BufferOptions.TimeProvider = time,
 					ConfigureSecondary = o => o.BufferOptions.TimeProvider = time
@@ -285,14 +285,14 @@ public class OrchestratorDrainTests
 	public async Task TheDeltaOrchestratorIsStartedOnceAndAFailedStartIsFinalToo()
 	{
 		var ok = new ScriptedTransport((_, _) => ScriptedResponse.Raw("{}"));
-		using var started = new DeltaSyncOrchestrator<TestDocument>(ok.Transport,
+		using var started = new DeltaSyncRun<TestDocument>(ok.Transport,
 			Context("primary-docs", "primary-search", "primary-docs-*"), Context("secondary-docs", "secondary-search", "secondary-docs-*"));
 		_ = await started.StartAsync(BootstrapMethod.Silent);
 		var again = async () => await started.StartAsync(BootstrapMethod.Silent);
 		await again.Should().ThrowAsync<InvalidOperationException>().WithMessage("*already*");
 
 		var down = new ScriptedTransport((_, _) => new ScriptedResponse(0, null, new InvalidOperationException("network down")));
-		using var failed = new DeltaSyncOrchestrator<TestDocument>(down.Transport,
+		using var failed = new DeltaSyncRun<TestDocument>(down.Transport,
 			Context("primary-docs", "primary-search", "primary-docs-*"), Context("secondary-docs", "secondary-search", "secondary-docs-*"));
 		var start = async () => await failed.StartAsync(BootstrapMethod.Silent);
 		await start.Should().ThrowAsync<Exception>();

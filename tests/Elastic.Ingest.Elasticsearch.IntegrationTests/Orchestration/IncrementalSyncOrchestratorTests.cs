@@ -14,7 +14,7 @@ using TUnit.Core;
 namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Orchestration;
 
 /*
- * Tests: IncrementalSyncOrchestrator — two-run incremental sync
+ * Tests: IncrementalSyncRun — two-run incremental sync
  *
  * Validates that the orchestrator:
  *   1. First run (secondary missing)  → Multiplex, both indices populated

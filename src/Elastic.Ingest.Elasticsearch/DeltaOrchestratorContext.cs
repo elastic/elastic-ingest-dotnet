@@ -14,7 +14,7 @@ namespace Elastic.Ingest.Elasticsearch;
 public record RolloverBackfillTask(string Label, string SourceIndex, string DestinationIndex);
 
 /// <summary>
-/// Progress snapshot yielded by <see cref="DeltaSyncOrchestrator{TEvent}.BackfillRolledOverIndicesAsync"/>.
+/// Progress snapshot yielded by <see cref="DeltaSyncRun{TEvent}.BackfillRolledOverIndicesAsync"/>.
 /// </summary>
 public class RolloverBackfillProgress
 {
@@ -42,7 +42,7 @@ public class RolloverBackfillProgress
 
 /// <summary>
 /// Context returned by <see cref="IIngestRun{TEvent}.StartAsync"/> and passed
-/// to <see cref="DeltaSyncOrchestrator{TEvent}.OnPostComplete"/> hooks.
+/// to <see cref="DeltaSyncRun{TEvent}.OnPostComplete"/> hooks.
 /// </summary>
 public class DeltaOrchestratorContext<TEvent> : IIngestRunContext where TEvent : class
 {
@@ -73,7 +73,7 @@ public class DeltaOrchestratorContext<TEvent> : IIngestRunContext where TEvent :
 	/// <summary>
 	/// Rollover backfill tasks detected during <see cref="IIngestRun{TEvent}.StartAsync"/>.
 	/// Surfaced for telemetry. Callers do not need to inspect this before calling
-	/// <see cref="DeltaSyncOrchestrator{TEvent}.BackfillRolledOverIndicesAsync"/> — that method
+	/// <see cref="DeltaSyncRun{TEvent}.BackfillRolledOverIndicesAsync"/> — that method
 	/// is safe to call unconditionally and completes immediately when this list is empty.
 	/// </summary>
 	public IReadOnlyList<RolloverBackfillTask> PendingRolloverBackfills { get; init; } = [];

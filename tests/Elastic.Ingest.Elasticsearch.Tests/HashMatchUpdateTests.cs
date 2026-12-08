@@ -17,7 +17,7 @@ public class HashMatchUpdateTests
 	[Test]
 	public void DefaultOnlyRefreshesTheBatchIndexDate()
 	{
-		var update = IncrementalSyncOrchestrator<TestDocument>.CreateHashMatchUpdate("hash", "combined", "batch_date", Timestamp, forceReindex: false);
+		var update = IncrementalSyncRun<TestDocument>.CreateHashMatchUpdate("hash", "combined", "batch_date", Timestamp, forceReindex: false);
 
 		update.Field.Should().Be("hash");
 		update.Hash.Should().Be("combined");
@@ -28,7 +28,7 @@ public class HashMatchUpdateTests
 	[Test]
 	public void ForceReindexReplacesTheSourceAndKeepsTheStoredHash()
 	{
-		var update = IncrementalSyncOrchestrator<TestDocument>.CreateHashMatchUpdate("hash", "combined", "batch_date", Timestamp, forceReindex: true);
+		var update = IncrementalSyncRun<TestDocument>.CreateHashMatchUpdate("hash", "combined", "batch_date", Timestamp, forceReindex: true);
 
 		update.Hash.Should().Be("combined", "the compared and stored hash stays deterministic");
 		update.UpdateScript.Should().Be("ctx._source = params.doc; ctx._source.hash = params.hash");

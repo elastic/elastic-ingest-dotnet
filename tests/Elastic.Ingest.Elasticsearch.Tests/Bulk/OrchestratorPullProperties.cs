@@ -25,8 +25,8 @@ public class OrchestratorPullProperties
 		var primary = OrchestratorDrainTests.Context("primary-docs", "primary-search", "primary-docs-*");
 		var secondary = OrchestratorDrainTests.Context("secondary-docs", "secondary-search", "secondary-docs-*");
 		return delta
-			? new DeltaSyncOrchestrator<TestDocument>(t.Transport, primary, secondary)
-			: new IncrementalSyncOrchestrator<TestDocument>(t.Transport, primary, secondary);
+			? new DeltaSyncRun<TestDocument>(t.Transport, primary, secondary)
+			: new IncrementalSyncRun<TestDocument>(t.Transport, primary, secondary);
 	}
 
 	private static TestDocument Doc(int i) => new() { Timestamp = DateTimeOffset.UnixEpoch.AddSeconds(i) };

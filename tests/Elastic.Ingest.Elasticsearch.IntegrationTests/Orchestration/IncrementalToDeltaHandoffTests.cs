@@ -17,18 +17,18 @@ namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Orchestration;
  * Tests: IncrementalSync → DeltaSync handoff, including mapping-change rollover.
  *
  *   ┌─────────────────────────────────────────────────────────────────────────┐
- *   │  Phase 1 (IncrementalSyncOrchestrator)                                  │
+ *   │  Phase 1 (IncrementalSyncRun)                                  │
  *   │    Write 1000 docs                                                       │
  *   │    Strategy: Multiplex (first run, secondary doesn't exist)              │
  *   │    Result: primary=1000, secondary=1000                                  │
  *   │                                                                          │
- *   │  Phase 2 (DeltaSyncOrchestrator, same V1 mapping)                       │
+ *   │  Phase 2 (DeltaSyncRun, same V1 mapping)                       │
  *   │    Update 150 existing docs + add 150 new docs                           │
  *   │    Strategy: Reindex (secondary already exists, no rollover)             │
  *   │    Result: primary=1150, secondary=1150                                  │
  *   │    Alias still points to original V1 backing index                       │
  *   │                                                                          │
- *   │  Phase 3 (DeltaSyncOrchestrator, V2 mapping → rollover)                 │
+ *   │  Phase 3 (DeltaSyncRun, V2 mapping → rollover)                 │
  *   │    StartAsync detects hash change → PendingRolloverBackfills non-empty   │
  *   │    BackfillRolledOverIndicesAsync copies 1150 docs → new backing index   │
  *   │    Alias still points to OLD index until CompleteAsync                   │
@@ -64,7 +64,7 @@ public class IncrementalToDeltaHandoffTests(IngestionCluster cluster)
 	[Test]
 	public async Task IncrementalToDeltaHandoffWithRollover()
 	{
-		// ── Phase 1: Seed 1000 docs with IncrementalSyncOrchestrator ────────
+		// ── Phase 1: Seed 1000 docs with IncrementalSyncRun ────────
 		string phase1PrimaryIndex;
 		string phase1SecondaryIndex;
 
@@ -89,7 +89,7 @@ public class IncrementalToDeltaHandoffTests(IngestionCluster cluster)
 		await AssertDocCount(PrimaryAlias, 1000, "Phase 1 primary");
 		await AssertDocCount(SecondaryAlias, 1000, "Phase 1 secondary");
 
-		// ── Phase 2: Update 150 + add 150 with DeltaSyncOrchestrator (V1) ──
+		// ── Phase 2: Update 150 + add 150 with DeltaSyncRun (V1) ──
 		using (var orch2 = IngestWorkflows.DeltaSync<HashableArticle>(
 			Transport,
 			TestMappingContext.HashableArticleDeltaPrimary,

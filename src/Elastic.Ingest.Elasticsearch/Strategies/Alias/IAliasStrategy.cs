@@ -20,7 +20,7 @@ public class AliasContext
 	/// The concrete index name to apply aliases to (e.g., <c>my-index-2026.02.22.143055</c>).
 	/// <para>
 	/// May be empty when the caller does not track the timestamped index name directly.
-	/// For example, <see cref="IncrementalSyncOrchestrator{TEvent}"/> precomputes this from
+	/// For example, <see cref="IncrementalSyncRun{TEvent}"/> precomputes this from
 	/// <see cref="IngestChannel{TEvent}.IndexName"/> from its strategy, but callers
 	/// using <see cref="IngestChannel{TEvent}.ApplyAliasesAsync"/> directly may not know the
 	/// concrete index. When empty, <see cref="LatestAndSearchAliasStrategy"/> falls back to

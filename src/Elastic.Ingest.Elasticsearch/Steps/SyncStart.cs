@@ -64,7 +64,7 @@ internal sealed class SyncStart<TEvent> where TEvent : class
 		{
 			PatchExistingIndexOnlyWithHash = reusePrimary != null ? reusePrimaryHash : null,
 			HashUpdate = PrimaryTypeContext.GetContentHash != null
-				? (fieldName, combinedHash) => IncrementalSyncOrchestrator<TEvent>.CreateHashMatchUpdate(
+				? (fieldName, combinedHash) => IncrementalSyncRun<TEvent>.CreateHashMatchUpdate(
 					fieldName,
 					combinedHash,
 					BatchIndexDateField,

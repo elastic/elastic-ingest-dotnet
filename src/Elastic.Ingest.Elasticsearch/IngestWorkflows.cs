@@ -32,7 +32,7 @@ public static class IngestWorkflows
 	{
 		var o = Options<IncrementalSyncOptions<TEvent>, IIncrementalSyncOptions<TEvent>>(new(), configure);
 		return Finish(
-			new IncrementalSyncOrchestrator<TEvent>(transport, primary, secondary)
+			new IncrementalSyncRun<TEvent>(transport, primary, secondary)
 			{
 				ForceReindex = o.ForceReindex,
 				OnDeleteByQueryProgress = o.OnDeleteByQueryProgress,
@@ -70,7 +70,7 @@ public static class IngestWorkflows
 	{
 		var o = Options<DeltaSyncOptions<TEvent>, IDeltaSyncOptions<TEvent>>(new(), configure);
 		return Finish(
-			new DeltaSyncOrchestrator<TEvent>(transport, primary, secondary)
+			new DeltaSyncRun<TEvent>(transport, primary, secondary)
 			{
 				OnPostComplete = o.OnPostComplete,
 				LastUpdatedField = o.LastUpdatedField ?? primary.LastUpdatedFieldName ?? "last_updated",
@@ -99,7 +99,7 @@ public static class IngestWorkflows
 	{
 		var o = Options<IncrementalSyncOptions<TEvent>, IIncrementalSyncOptions<TEvent>>(new(), configure);
 		return Finish(
-			new IncrementalSyncOrchestrator<TEvent>(transport, primary, secondary)
+			new IncrementalSyncRun<TEvent>(transport, primary, secondary)
 			{
 				ForceReindex = o.ForceReindex,
 				OnDeleteByQueryProgress = o.OnDeleteByQueryProgress,
@@ -130,7 +130,7 @@ public static class IngestWorkflows
 	{
 		var o = Options<DeltaSyncOptions<TEvent>, IDeltaSyncOptions<TEvent>>(new(), configure);
 		return Finish(
-			new DeltaSyncOrchestrator<TEvent>(transport, primary, secondary)
+			new DeltaSyncRun<TEvent>(transport, primary, secondary)
 			{
 				OnPostComplete = o.OnPostComplete,
 				LastUpdatedField = o.LastUpdatedField ?? primary.LastUpdatedFieldName ?? "last_updated",

@@ -19,8 +19,8 @@ public class IngestWorkflowsTests
 		var c = new ModelCluster();
 		using var incremental = IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, Primary(), Secondary());
 		using var delta = IngestWorkflows.DeltaSync<ModelDocument>(c.Transport, Primary(), Secondary());
-		incremental.Should().BeOfType<IncrementalSyncOrchestrator<ModelDocument>>();
-		delta.Should().BeOfType<DeltaSyncOrchestrator<ModelDocument>>();
+		incremental.Should().BeOfType<IncrementalSyncRun<ModelDocument>>();
+		delta.Should().BeOfType<DeltaSyncRun<ModelDocument>>();
 	}
 
 	[Test]
@@ -78,19 +78,19 @@ public class IngestWorkflowsTests
 		var c = new ModelCluster();
 		var primary = Primary() with { BatchIndexDateFieldName = "my_batch", LastUpdatedFieldName = "my_updated" };
 
-		using var incremental = (IncrementalSyncOrchestrator<ModelDocument>)IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, primary, Secondary());
+		using var incremental = (IncrementalSyncRun<ModelDocument>)IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, primary, Secondary());
 		incremental.BatchIndexDateField.Should().Be("my_batch");
 		incremental.LastUpdatedField.Should().Be("my_updated");
 
-		using var delta = (DeltaSyncOrchestrator<ModelDocument>)IngestWorkflows.DeltaSync<ModelDocument>(c.Transport, primary, Secondary());
+		using var delta = (DeltaSyncRun<ModelDocument>)IngestWorkflows.DeltaSync<ModelDocument>(c.Transport, primary, Secondary());
 		delta.BatchIndexDateField.Should().Be("my_batch");
 		delta.LastUpdatedField.Should().Be("my_updated");
 
-		using var set = (IncrementalSyncOrchestrator<ModelDocument>)IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, primary, Secondary(), o => o.BatchIndexDateField = "explicit");
+		using var set = (IncrementalSyncRun<ModelDocument>)IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, primary, Secondary(), o => o.BatchIndexDateField = "explicit");
 		set.BatchIndexDateField.Should().Be("explicit");
 		set.LastUpdatedField.Should().Be("my_updated");
 
-		using var plain = (IncrementalSyncOrchestrator<ModelDocument>)IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, Primary() with { BatchIndexDateFieldName = null, LastUpdatedFieldName = null }, Secondary());
+		using var plain = (IncrementalSyncRun<ModelDocument>)IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, Primary() with { BatchIndexDateFieldName = null, LastUpdatedFieldName = null }, Secondary());
 		plain.BatchIndexDateField.Should().Be("batch_index_date");
 		plain.LastUpdatedField.Should().Be("last_updated");
 	}

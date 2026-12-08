@@ -13,7 +13,7 @@ using static Elastic.Ingest.Elasticsearch.Tests.Cluster.SyncDriver;
 namespace Elastic.Ingest.Elasticsearch.Tests.Cluster;
 
 /// <summary>
-/// What <see cref="IncrementalSyncOrchestrator{TEvent}"/> does to a cluster, run after run, written down before the orchestrators are
+/// What <see cref="IncrementalSyncRun{TEvent}"/> does to a cluster, run after run, written down before the orchestrators are
 /// rebuilt from steps. These are the tests the rebuilt orchestrator has to pass without being touched: a refactor keeps behaviour
 /// identical. Where the behaviour is a defect, the test asserts what is right and is marked with <see cref="KnownBug"/> until the fix.
 /// </summary>
@@ -142,7 +142,7 @@ public class IncrementalSyncCharacterizationTests
 	{
 		var d = Driver(out var c);
 		await d.RunAsync(Docs("a", "b", "c"));
-		using var orchestrator = new IncrementalSyncOrchestrator<ModelDocument>(c.Transport, Primary(), Secondary())
+		using var orchestrator = new IncrementalSyncRun<ModelDocument>(c.Transport, Primary(), Secondary())
 		{
 			FixedBatchTimestamp = d.NextBatch,
 			ConfigurePrimary = o => o.SerializerContext = ModelContext.Default,

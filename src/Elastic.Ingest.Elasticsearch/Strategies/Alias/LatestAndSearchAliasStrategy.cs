@@ -38,7 +38,7 @@ public class LatestAndSearchAliasStrategy : IAliasStrategy
 	/// <para>
 	/// When <see cref="AliasContext.IndexName"/> is empty, the concrete index is resolved via
 	/// the <c>_resolve/index</c> API. This can happen when the caller (e.g.,
-	/// <see cref="IncrementalSyncOrchestrator{TEvent}"/>) does not know the timestamped index
+	/// <see cref="IncrementalSyncRun{TEvent}"/>) does not know the timestamped index
 	/// name at call time. Prefer passing a precomputed index name via
 	/// <see cref="IngestChannel{TEvent}.IndexName"/> to avoid the extra round-trip.
 	/// </para>
