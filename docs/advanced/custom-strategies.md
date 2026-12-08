@@ -25,7 +25,7 @@ This gives you the standard data stream ingest and alias strategies while insert
 
 ## Implementing a bootstrap step
 
-Derive from `BootstrapStep` for any setup action. A step reports `StepOutcome.Succeeded()`, `Skipped(reason)` or `Failed(message, error)`. The `StepPlanRunner` throws the first failure with `BootstrapMethod.Failure` and never throws with `Silent`, so the step does not look at the method itself.
+Derive from `BootstrapStep` for any setup action. A step reports `StepOutcome.Succeeded()`, `Skipped(reason)` or `Failed(message, error)`. The plan runner throws the first failure with `BootstrapMethod.Failure` and never throws with `Silent`, so the step does not look at the method itself.
 
 ```csharp
 public class CustomPipelineStep : BootstrapStep

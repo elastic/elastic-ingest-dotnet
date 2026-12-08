@@ -519,9 +519,6 @@ namespace Elastic.Ingest.Elasticsearch.Helpers
     IReadOnlyList<string>? SourceIncludes { get; init; }
     ElasticsearchTypeContext? TypeContext { get; init; }
 
-  static class PointInTimeSearchRequestBuilder
-    static string BuildSearchBody(string pitId, PointInTimeSearchOptions options, string? searchAfter, int? sliceId, int? sliceMax)
-
   sealed class PointInTimeSearch<TDocument> : IAsyncDisposable
     PointInTimeSearch(ITransport transport, PointInTimeSearchOptions options, JsonSerializerOptions? serializerOptions = null)
     ValueTask DisposeAsync()
@@ -869,20 +866,6 @@ namespace Elastic.Ingest.Elasticsearch.Steps
     static IIngestStep AiEnrichmentInitialize(AiEnrichmentOrchestrator enrichment)
     static IIngestStep BackfillRolledOver(Action<RolloverBackfillProgress>? onProgress = null)
 
-  sealed record PlanResult : IEquatable<PlanResult>
-    PlanResult(bool Completed, IReadOnlyList<StepRun> Steps)
-    bool Completed { get; init; }
-    StepRun? Failure { get; }
-    IReadOnlyList<StepRun> Steps { get; init; }
-    PlanResult <Clone>$()
-    void Deconstruct(out bool Completed, out IReadOnlyList<StepRun> Steps)
-    bool Equals(PlanResult? other)
-    override bool Equals(object? obj)
-    override int GetHashCode()
-    override string ToString()
-    static bool operator ==(PlanResult? left, PlanResult? right)
-    static bool operator !=(PlanResult? left, PlanResult? right)
-
   readonly struct StepOutcome
     Exception? Error { get; }
     string? Message { get; }
@@ -896,25 +879,10 @@ namespace Elastic.Ingest.Elasticsearch.Steps
     static StepPlan Create(params IIngestStep[] steps)
     static StepPlan Create(IEnumerable<ContextKey> available, IEnumerable<IIngestStep> steps)
 
-  static class StepPlanRunner
-    static Task<PlanResult> RunAsync(StepPlan plan, IngestContext context, CancellationToken ctx = default)
-
   enum StepResult
     Succeeded = 0
     Skipped = 1
     Failed = 2
-
-  readonly struct StepRun : IEquatable<StepRun>
-    StepRun(string Step, StepOutcome Outcome)
-    StepOutcome Outcome { get; init; }
-    string Step { get; init; }
-    void Deconstruct(out string Step, out StepOutcome Outcome)
-    bool Equals(StepRun other)
-    override bool Equals(object obj)
-    override int GetHashCode()
-    override string ToString()
-    static bool operator ==(StepRun left, StepRun right)
-    static bool operator !=(StepRun left, StepRun right)
 
   static class WorkflowKeys
     static readonly ContextKey<DateTimeOffset> BatchTimestamp
@@ -1029,10 +997,3 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     override string ToString()
     static bool operator ==(TemplateMetadata? left, TemplateMetadata? right)
     static bool operator !=(TemplateMetadata? left, TemplateMetadata? right)
-
-  static class TemplateMetadataHelper
-    static string BuildMappingVersionFragment(string? mappingVersion)
-    static TemplateMetadata FetchMeta(ITransport transport, string templateName)
-    static Task<TemplateMetadata> FetchMetaAsync(ITransport transport, string templateName, CancellationToken ctx = default)
-    static TemplateMetadata ReadMeta(string responseBody)
-    static bool ShouldSkipBootstrap(TemplateMetadata remote, string localHash, string? localMappingVersion)

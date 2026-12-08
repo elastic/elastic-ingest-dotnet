@@ -22,7 +22,7 @@ public record TemplateMetadata(string? Hash, string? MappingVersion)
 /// <summary>
 /// Shared helpers for reading index template <c>_meta</c> and deciding whether bootstrap should proceed.
 /// </summary>
-public static class TemplateMetadataHelper
+internal static class TemplateMetadataHelper
 {
 	private const string FilterPath = "index_templates.index_template._meta.hash,index_templates.index_template._meta.mapping_version";
 
