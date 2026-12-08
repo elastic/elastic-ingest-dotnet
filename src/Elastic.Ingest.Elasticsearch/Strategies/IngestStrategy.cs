@@ -103,34 +103,17 @@ public class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : cla
 		return () =>
 		{
 			var baseJson = tc.GetSettingsJson?.Invoke();
-			string? analysisJson = null;
+			AnalysisSettings? analysisSettings = null;
 
 			if (tc.ConfigureAnalysis != null)
 			{
 				var builder = new AnalysisBuilder();
 				var result = tc.ConfigureAnalysis(builder);
 				if (result.HasConfiguration)
-					analysisJson = result.Build().ToJsonString();
+					analysisSettings = result.Build();
 			}
 
-			if (analysisJson == null)
-				return baseJson ?? "{}";
-
-			if (baseJson == null || IsEmptyJsonObject(baseJson))
-				return $$"""{ "analysis": {{analysisJson}} }""";
-
-			var lastBrace = baseJson.LastIndexOf('}');
-			return baseJson.Substring(0, lastBrace).TrimEnd() + $$""", "analysis": {{analysisJson}} }""";
+			return analysisSettings?.MergeIntoSettings(baseJson ?? "{}") ?? baseJson ?? "{}";
 		};
-	}
-
-	private static bool IsEmptyJsonObject(string json)
-	{
-		foreach (var c in json)
-		{
-			if (c != '{' && c != '}' && !char.IsWhiteSpace(c))
-				return false;
-		}
-		return true;
 	}
 }
