@@ -46,7 +46,7 @@ public sealed class IngestTarget<TDocument>
 }
 
 /// <summary>Says where documents go: creates the <see cref="IngestTarget{TDocument}"/> of an index, a data stream or a wired stream.</summary>
-public static class IngestTo
+public static class IngestTarget
 {
 	private static readonly BulkAction FixedCreate = BulkAction.Create();
 

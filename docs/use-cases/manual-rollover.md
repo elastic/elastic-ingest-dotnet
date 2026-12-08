@@ -53,7 +53,7 @@ var tc = AppEventContext.AppEvent.Context;
 var strategy = new IngestStrategy<AppEvent>(
     tc,
     BootstrapPlans.DataStream(),
-    IngestTo.DataStream<AppEvent>(
+    IngestTarget.DataStream<AppEvent>(
         tc.IndexStrategy?.DataStreamName
             ?? throw new InvalidOperationException("DataStreamName required"),
         "_bulk"),
