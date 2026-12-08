@@ -28,6 +28,7 @@ public class ClusterParityTests
 		["a=x", "b=y"], // first run
 		["a=x", "c=z"], // b is gone from an incremental sync, and stays in a delta
 		["a=w", "c=z"], // a changed
+		["a=w", "c=z"], // nothing changed: the hash matches, and the scripted upsert leaves the documents alone
 	];
 
 	private static ITransport? RealTransport()
@@ -40,10 +41,10 @@ public class ClusterParityTests
 	}
 
 	[Test]
-	[Arguments(SyncKind.Incremental, new[] { 0, 0, 0 })]
-	[Arguments(SyncKind.Incremental, new[] { 0, 1, 1 })]
-	[Arguments(SyncKind.Delta, new[] { 0, 0, 0 })]
-	[Arguments(SyncKind.Delta, new[] { 0, 1, 1 })]
+	[Arguments(SyncKind.Incremental, new[] { 0, 0, 0, 0 })]
+	[Arguments(SyncKind.Incremental, new[] { 0, 1, 1, 1 })]
+	[Arguments(SyncKind.Delta, new[] { 0, 0, 0, 0 })]
+	[Arguments(SyncKind.Delta, new[] { 0, 1, 1, 1 })]
 	public async Task TheModelAndARealClusterAgreeOnWhatARunLeaves(SyncKind kind, int[] primaryVariants)
 	{
 		var real = RealTransport();
@@ -86,6 +87,17 @@ public class ClusterParityTests
 				var where2 = $"after run {i + 1} of {kind}";
 				(await ContentAsync(real, prefix + "-primary-search")).Should().Equal(driver.Content(PrimaryRead), "primary " + where2);
 				(await ContentAsync(real, prefix + "-secondary-search")).Should().Equal(driver.Content(SecondaryRead), "secondary " + where2);
+				// the scripted hash upsert: a document that did not change keeps its last_updated, one that did gets the batch of the run
+				(await UpdatedAsync(real, prefix + "-primary-search")).Should().Equal(
+					model.DocsOf(PrimaryRead).ToDictionary(d => d.Key, d => d.Value["last_updated"]!.GetValue<DateTimeOffset>()).OrderBy(d => d.Key, StringComparer.Ordinal).ToDictionary(d => d.Key, d => d.Value),
+					"last_updated of the primary " + where2);
+				if (i == 3 && primaryVariants[3] == primaryVariants[2])
+				{
+					// the run before it was the third, one day before: that is what an unchanged document keeps
+					var updated = await UpdatedAsync(real, prefix + "-primary-search");
+					updated["a"].Should().Be(new DateTimeOffset(2026, 1, 3, 0, 0, 0, TimeSpan.Zero), "a document whose hash matches keeps its last_updated on a real cluster " + where2);
+					updated["c"].Should().Be(new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero), "c was last written by the second run " + where2);
+				}
 				(await IndicesAsync(real, prefix + "-primary-search")).Should().HaveCount(1, where2);
 				(await IndicesAsync(real, prefix + "-secondary-search")).Should().HaveCount(1, where2);
 			}
@@ -103,6 +115,15 @@ public class ClusterParityTests
 		r.ApiCallDetails.HasSuccessfulStatusCode.Should().BeTrue(r.Body);
 		var hits = JsonDocument.Parse(r.Body).RootElement.GetProperty("hits").GetProperty("hits").EnumerateArray();
 		return new SortedDictionary<string, string>(hits.ToDictionary(h => h.GetProperty("_id").GetString()!, h => h.GetProperty("_source").GetProperty("content").GetString()!), StringComparer.Ordinal);
+	}
+
+	private static async Task<Dictionary<string, DateTimeOffset>> UpdatedAsync(ITransport t, string expression)
+	{
+		var r = await t.RequestAsync<StringResponse>(HttpMethod.POST, $"/{expression}/_search", PostData.String("""{"size":100}"""));
+		r.ApiCallDetails.HasSuccessfulStatusCode.Should().BeTrue(r.Body);
+		return JsonDocument.Parse(r.Body).RootElement.GetProperty("hits").GetProperty("hits").EnumerateArray()
+			.OrderBy(h => h.GetProperty("_id").GetString(), StringComparer.Ordinal)
+			.ToDictionary(h => h.GetProperty("_id").GetString()!, h => h.GetProperty("_source").GetProperty("last_updated").GetDateTimeOffset());
 	}
 
 	private static async Task<string[]> IndicesAsync(ITransport t, string alias)
