@@ -253,6 +253,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				return;
 			// a dropped item was counted when it was written, and it will never be read
 			Interlocked.Decrement(ref _inflightEvents);
+			SignalRoom();
 			_metrics?.Dropped();
 			ReleasePending(1);
 			options.BufferItemDropped?.Invoke(e);
@@ -323,10 +324,65 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		if (BufferOptions.BoundedChannelFullMode == BoundedChannelFullMode.Wait && _inflightEvents >= BufferOptions.InboundBufferMaxSize - DrainSize)
 		{
 			_metrics?.WriteBlocked();
-			for (var i = 0; i < 10 && _inflightEvents >= BufferOptions.InboundBufferMaxSize - DrainSize; i++)
-				await TimeProvider.DelayAsync(TimeSpan.FromMilliseconds(100), cancellationToken).ConfigureAwait(false);
+			// Waits up to a second in all for room. A wait ends when the reader made room, or after 100ms in any case, as the poll it replaces did.
+			var started = TimeProvider.GetTimestamp();
+			while (_inflightEvents >= BufferOptions.InboundBufferMaxSize - DrainSize && TimeProvider.GetElapsedTime(started) < MaxWaitForRoom)
+				await WaitForRoomAsync(cancellationToken).ConfigureAwait(false);
 		}
 		return await InChannel.Writer.WaitToWriteAsync(cancellationToken).ConfigureAwait(false);
+	}
+
+	private static readonly TimeSpan MaxWaitForRoom = TimeSpan.FromSeconds(1);
+	private static readonly TimeSpan RoomPoll = TimeSpan.FromMilliseconds(100);
+
+	// Writers that wait for room, and the signal the reader gives when it made some. A signal is only created while a writer waits.
+	private readonly object _roomLock = new();
+	private TaskCompletionSource<bool>? _roomSignal;
+	private int _writersWaiting;
+
+	private bool HasRoom => _inflightEvents < BufferOptions.InboundBufferMaxSize - DrainSize;
+
+	private async Task WaitForRoomAsync(CancellationToken cancellationToken)
+	{
+		Task<bool> signal;
+		lock (_roomLock)
+		{
+			// counted before the check, under the lock the signal takes: room made after the check finds the signal to complete
+			_writersWaiting++;
+			if (HasRoom)
+			{
+				_writersWaiting--;
+				return;
+			}
+			signal = (_roomSignal ??= new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+		}
+		try
+		{
+			_ = await TimeProvider.WaitAsync(signal, RoomPoll, cancellationToken).ConfigureAwait(false);
+		}
+		catch (TimeoutException)
+		{
+			// no room made yet: the caller looks again
+		}
+		finally
+		{
+			lock (_roomLock)
+				_writersWaiting--;
+		}
+	}
+
+	/// <summary>Wakes the writers that wait for room. Nothing to do, and no lock, when none waits.</summary>
+	private void SignalRoom()
+	{
+		if (Volatile.Read(ref _writersWaiting) == 0)
+			return;
+		TaskCompletionSource<bool>? signal;
+		lock (_roomLock)
+		{
+			signal = _roomSignal;
+			_roomSignal = null;
+		}
+		_ = signal?.TrySetResult(true);
 	}
 
 	/// <summary>
@@ -710,6 +766,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 					if (InboundBuffer.DurationSinceFirstWaitToRead >= maxInterval)
 						break;
 				}
+				SignalRoom();
 
 				if (InboundBuffer.ThresholdsHit)
 				{
