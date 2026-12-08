@@ -15,11 +15,17 @@ namespace Elastic.Ingest.Elasticsearch;
 /// <summary>What the two sync workflows have in common. Set it in the callback of <see cref="IngestWorkflows"/>.</summary>
 public interface ISyncOptions<TEvent> where TEvent : class
 {
-	/// <summary>The field name used for last-updated range queries in the reindex-updates step.</summary>
-	string LastUpdatedField { get; set; }
+	/// <summary>
+	/// The field name used for last-updated range queries in the reindex-updates step. When it is not set the name comes from the primary
+	/// context (<c>[LastUpdated]</c>), and without one it is <c>last_updated</c>.
+	/// </summary>
+	string? LastUpdatedField { get; set; }
 
-	/// <summary>The field name stamped on each document for observability and the reindex-updates cutoff.</summary>
-	string BatchIndexDateField { get; set; }
+	/// <summary>
+	/// The field name stamped on each document for observability and the reindex-updates cutoff. When it is not set the name comes from the
+	/// primary context (<c>[BatchIndexDate]</c>), and without one it is <c>batch_index_date</c>.
+	/// </summary>
+	string? BatchIndexDateField { get; set; }
 
 	/// <summary>
 	/// The mechanism that writes the documents, such as a workflow or a job. For every document that derives from
@@ -72,8 +78,8 @@ public interface IDeltaSyncOptions<TEvent> : ISyncOptions<TEvent> where TEvent :
 
 internal sealed class IncrementalSyncOptions<TEvent> : IIncrementalSyncOptions<TEvent> where TEvent : class
 {
-	public string LastUpdatedField { get; set; } = "last_updated";
-	public string BatchIndexDateField { get; set; } = "batch_index_date";
+	public string? LastUpdatedField { get; set; }
+	public string? BatchIndexDateField { get; set; }
 	public AiIndexActor? Provenance { get; set; }
 	public Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
 	public Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
@@ -86,8 +92,8 @@ internal sealed class IncrementalSyncOptions<TEvent> : IIncrementalSyncOptions<T
 
 internal sealed class DeltaSyncOptions<TEvent> : IDeltaSyncOptions<TEvent> where TEvent : class
 {
-	public string LastUpdatedField { get; set; } = "last_updated";
-	public string BatchIndexDateField { get; set; } = "batch_index_date";
+	public string? LastUpdatedField { get; set; }
+	public string? BatchIndexDateField { get; set; }
 	public AiIndexActor? Provenance { get; set; }
 	public Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
 	public Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }

@@ -34,8 +34,8 @@ public static class IngestWorkflows
 			ForceReindex = o.ForceReindex,
 			OnDeleteByQueryProgress = o.OnDeleteByQueryProgress,
 			OnPostComplete = o.OnPostComplete,
-			LastUpdatedField = o.LastUpdatedField,
-			BatchIndexDateField = o.BatchIndexDateField,
+			LastUpdatedField = o.LastUpdatedField ?? primary.LastUpdatedFieldName ?? "last_updated",
+			BatchIndexDateField = o.BatchIndexDateField ?? primary.BatchIndexDateFieldName ?? "batch_index_date",
 			Provenance = o.Provenance,
 			ConfigurePrimary = o.ConfigurePrimary,
 			ConfigureSecondary = o.ConfigureSecondary,
@@ -63,8 +63,8 @@ public static class IngestWorkflows
 		return new DeltaSyncOrchestrator<TEvent>(transport, primary, secondary)
 		{
 			OnPostComplete = o.OnPostComplete,
-			LastUpdatedField = o.LastUpdatedField,
-			BatchIndexDateField = o.BatchIndexDateField,
+			LastUpdatedField = o.LastUpdatedField ?? primary.LastUpdatedFieldName ?? "last_updated",
+			BatchIndexDateField = o.BatchIndexDateField ?? primary.BatchIndexDateFieldName ?? "batch_index_date",
 			Provenance = o.Provenance,
 			ConfigurePrimary = o.ConfigurePrimary,
 			ConfigureSecondary = o.ConfigureSecondary,
@@ -87,8 +87,8 @@ public static class IngestWorkflows
 			ForceReindex = o.ForceReindex,
 			OnDeleteByQueryProgress = o.OnDeleteByQueryProgress,
 			OnPostComplete = o.OnPostComplete,
-			LastUpdatedField = o.LastUpdatedField,
-			BatchIndexDateField = o.BatchIndexDateField,
+			LastUpdatedField = o.LastUpdatedField ?? primary.LastUpdatedFieldName ?? "last_updated",
+			BatchIndexDateField = o.BatchIndexDateField ?? primary.BatchIndexDateFieldName ?? "batch_index_date",
 			Provenance = o.Provenance,
 			ConfigurePrimary = o.ConfigurePrimary,
 			ConfigureSecondary = o.ConfigureSecondary,
@@ -109,8 +109,8 @@ public static class IngestWorkflows
 		return new DeltaSyncOrchestrator<TEvent>(transport, primary, secondary)
 		{
 			OnPostComplete = o.OnPostComplete,
-			LastUpdatedField = o.LastUpdatedField,
-			BatchIndexDateField = o.BatchIndexDateField,
+			LastUpdatedField = o.LastUpdatedField ?? primary.LastUpdatedFieldName ?? "last_updated",
+			BatchIndexDateField = o.BatchIndexDateField ?? primary.BatchIndexDateFieldName ?? "batch_index_date",
 			Provenance = o.Provenance,
 			ConfigurePrimary = o.ConfigurePrimary,
 			ConfigureSecondary = o.ConfigureSecondary,

@@ -71,4 +71,27 @@ public class IngestWorkflowsTests
 		using var run = IngestWorkflows.DeltaSync<ModelDocument>(c.Transport, Primary(), Secondary(), o => o.ConfigurePrimary = _ => { });
 		run.Should().BeAssignableTo<IDeltaSyncOrchestrator<ModelDocument>>();
 	}
+
+	[Test]
+	public void TheFieldNamesOfTheContextSurviveTheOptionsUnlessTheyAreSet()
+	{
+		var c = new ModelCluster();
+		var primary = Primary() with { BatchIndexDateFieldName = "my_batch", LastUpdatedFieldName = "my_updated" };
+
+		using var incremental = (IncrementalSyncOrchestrator<ModelDocument>)IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, primary, Secondary());
+		incremental.BatchIndexDateField.Should().Be("my_batch");
+		incremental.LastUpdatedField.Should().Be("my_updated");
+
+		using var delta = (DeltaSyncOrchestrator<ModelDocument>)IngestWorkflows.DeltaSync<ModelDocument>(c.Transport, primary, Secondary());
+		delta.BatchIndexDateField.Should().Be("my_batch");
+		delta.LastUpdatedField.Should().Be("my_updated");
+
+		using var set = (IncrementalSyncOrchestrator<ModelDocument>)IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, primary, Secondary(), o => o.BatchIndexDateField = "explicit");
+		set.BatchIndexDateField.Should().Be("explicit");
+		set.LastUpdatedField.Should().Be("my_updated");
+
+		using var plain = (IncrementalSyncOrchestrator<ModelDocument>)IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, Primary() with { BatchIndexDateFieldName = null, LastUpdatedFieldName = null }, Secondary());
+		plain.BatchIndexDateField.Should().Be("batch_index_date");
+		plain.LastUpdatedField.Should().Be("last_updated");
+	}
 }

@@ -61,10 +61,10 @@ namespace Elastic.Ingest.Elasticsearch
     Func<OrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; set; }
 
   interface ISyncOptions<TEvent> where TEvent : class
-    string BatchIndexDateField { get; set; }
+    string? BatchIndexDateField { get; set; }
     Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
     Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
-    string LastUpdatedField { get; set; }
+    string? LastUpdatedField { get; set; }
     Action<string, ReindexProgress>? OnReindexProgress { get; set; }
     Action<IndexRolloverInfo>? OnRolloverDecision { get; set; }
     AiIndexActor? Provenance { get; set; }
