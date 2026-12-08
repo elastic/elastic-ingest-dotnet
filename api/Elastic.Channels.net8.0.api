@@ -149,9 +149,6 @@ namespace Elastic.Channels
     Action<List<(TEvent, TBulkResponseItem)>>? ServerRejectionCallback { get; set; }
 
 namespace Elastic.Channels.Buffers
-  interface IOutboundBuffer<TEvent> : IWriteTrackingBuffer, IDisposable
-    ArraySegment<TEvent> GetArraySegment()
-
   interface IWriteTrackingBuffer
     int Count { get; }
     TimeSpan? DurationSinceFirstWrite { get; }

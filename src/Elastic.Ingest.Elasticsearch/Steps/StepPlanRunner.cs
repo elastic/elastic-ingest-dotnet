@@ -12,12 +12,12 @@ namespace Elastic.Ingest.Elasticsearch.Steps;
 /// <summary>How a step ended in a run, and what it said.</summary>
 /// <param name="Step">The name of the step.</param>
 /// <param name="Outcome">What the step reported, or what the runner made of what it did.</param>
-public readonly record struct StepRun(string Step, StepOutcome Outcome);
+internal readonly record struct StepRun(string Step, StepOutcome Outcome);
 
 /// <summary>What a run of a <see cref="StepPlan"/> did.</summary>
 /// <param name="Completed">Whether every step ran and none failed.</param>
 /// <param name="Steps">The steps that ran, in order. The last one is the one that failed when the run did not complete.</param>
-public sealed record PlanResult(bool Completed, IReadOnlyList<StepRun> Steps)
+internal sealed record PlanResult(bool Completed, IReadOnlyList<StepRun> Steps)
 {
 	/// <summary>The step that failed, when one did.</summary>
 	public StepRun? Failure => Completed ? null : Steps.Count > 0 ? Steps[Steps.Count - 1] : null;
@@ -29,7 +29,7 @@ public sealed record PlanResult(bool Completed, IReadOnlyList<StepRun> Steps)
 /// with its own contract: one that succeeds without providing a key it declared, provides one while skipping, or needs a key that is not set
 /// has failed.
 /// </summary>
-public static class StepPlanRunner
+internal static class StepPlanRunner
 {
 	/// <summary>Runs the plan.</summary>
 	/// <param name="plan">The plan.</param>

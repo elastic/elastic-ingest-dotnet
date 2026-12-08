@@ -54,7 +54,7 @@ var plan = StepPlan.Create(BootstrapKeys.Available,
 ]);
 ```
 
-`StepPlanRunner` runs the steps in order and stops at the first failure. The channel runs the plan for you when it bootstraps; bootstrap is async only (`BootstrapElasticsearchAsync`).
+The plan runner runs the steps in order and stops at the first failure. The channel runs the plan for you when it bootstraps; bootstrap is async only (`BootstrapElasticsearchAsync`).
 
 ## Bootstrap steps
 

@@ -11,7 +11,7 @@ namespace Elastic.Channels.Buffers;
 /// The buffer to be exported over <see cref="BufferedChannelBase{TChannelOptions,TEvent,TResponse}.ExportAsync"/>
 /// </summary>
 /// <remarks>Due to change as we move this over to use ArrayPool</remarks>
-public interface IOutboundBuffer<TEvent> : IWriteTrackingBuffer, IDisposable
+internal interface IOutboundBuffer<TEvent> : IWriteTrackingBuffer, IDisposable
 {
 	/// <summary>
 	///
