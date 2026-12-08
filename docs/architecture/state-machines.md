@@ -126,7 +126,7 @@ flowchart LR
 
 ## Bootstrap gate
 
-With `BootstrapMode.BeforeFirstExport` the channel bootstraps before its first export. The gate lets exactly one export run the bootstrap while the others wait.
+With `BootstrapTiming.BeforeFirstExport` the channel bootstraps before its first export. The gate lets exactly one export run the bootstrap while the others wait.
 
 <!-- spec:bootstrap-gate -->
 ```mermaid

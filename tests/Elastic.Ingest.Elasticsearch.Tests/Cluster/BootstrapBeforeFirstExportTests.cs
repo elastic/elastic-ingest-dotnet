@@ -21,7 +21,7 @@ public class BootstrapBeforeFirstExportTests
 	{
 		var options = new IngestChannelOptions<ModelDocument>(c.Transport, ModelScenario.Context("docs", "docs-search"), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero))
 		{
-			BootstrapMode = BootstrapMode.BeforeFirstExport,
+			BootstrapTiming = BootstrapTiming.BeforeFirstExport,
 			BootstrapMethod = method,
 			SerializerContext = ModelContext.Default,
 			BufferOptions = new BufferOptions { OutboundBufferMaxSize = batch, ExportMaxRetries = 0, OutboundBufferMaxLifetime = TimeSpan.FromMilliseconds(100) },
