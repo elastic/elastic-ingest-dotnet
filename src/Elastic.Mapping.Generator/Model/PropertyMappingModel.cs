@@ -96,6 +96,9 @@ internal static class FieldTypes
 	public const string Integer = "integer";
 	public const string Short = "short";
 	public const string Byte = "byte";
+	public const string UnsignedLong = "unsigned_long";
+	public const string Binary = "binary";
+	public const string DateNanos = "date_nanos";
 	public const string Double = "double";
 	public const string Float = "float";
 	public const string HalfFloat = "half_float";

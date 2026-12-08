@@ -60,6 +60,26 @@ The generator:
 - Parses any `ConfigureAnalysis` / `ConfigureMappings` methods
 - Emits a partial context class with everything the ingest channel needs
 
+## Requirements and diagnostics
+
+The generated code uses raw string literals and file-scoped namespaces, so the project needs **C# 11 or later** (`<LangVersion>11.0</LangVersion>`). A context can sit in the global namespace or nested in other `partial` types; the context and every type that contains it must be `partial`.
+
+A context the generator cannot write is reported where it is declared, and nothing is generated for it:
+
+| ID | Reported when |
+|---|---|
+| `EMAP001` | `AddField` is used on an object/nested field (use `AddProperty`) |
+| `EMAP002` | `AddProperty` is used on a leaf field (use `AddField`) |
+| `EMAP003` | the context, or a type that contains it, is not `partial` |
+| `EMAP004` | the context is not a class (a struct, record or interface) |
+| `EMAP005` | an index name, alias, data stream name, `Variant` or field name contains a quote, a backslash or a control character |
+| `EMAP006` | a document type is registered twice in one context without a different `Variant` |
+| `EMAP007` | a `[BatchIndexDate]` or `[LastUpdated]` property is not a `DateTimeOffset` or `DateTime` |
+| `EMAP008` | the project's language version is older than C# 11 |
+| `ELASTIC001` | `[AiEnrichment<T>]` is applied twice for one document type |
+
+A document type that is not public gets `internal` extension methods and resolver, and an `[Id]` or `[ContentHash]` property can be of any type (an `int` or a `Guid` is written as text).
+
 :::{dropdown} What exactly gets generated?
 For each type registration, the generator emits:
 
