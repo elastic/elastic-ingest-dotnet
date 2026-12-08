@@ -3,10 +3,12 @@
 // See the LICENSE file in the project root for more information
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Ingest.Elasticsearch.Helpers;
 using Elastic.Ingest.Elasticsearch.Indices;
+using Elastic.Ingest.Elasticsearch.Steps;
 using Elastic.Mapping;
 using Elastic.Transport;
 
@@ -39,6 +41,18 @@ public interface ISyncOptions<TEvent> where TEvent : class
 	/// time the workflow was created. Pin it to make a run deterministic in a test, or to keep two runs that start in the same second apart.
 	/// </summary>
 	DateTimeOffset? BatchTimestamp { get; set; }
+
+	/// <summary>Steps that run before the channels are bootstrapped, with nothing resolved yet (see <see cref="IngestSteps"/>).</summary>
+	IList<IIngestStep> PreBootstrapSteps { get; }
+
+	/// <summary>Steps that run when the start finished, before it returns: they can read <see cref="WorkflowKeys"/>.</summary>
+	IList<IIngestStep> PrepareSteps { get; }
+
+	/// <summary>
+	/// Steps that run after the built-in completion, in order, and that can read <see cref="WorkflowKeys"/>. A step that changes the cluster
+	/// and finished is not run again when the completion is resumed.
+	/// </summary>
+	IList<IIngestStep> CompleteSteps { get; }
 
 	/// <summary>Optional configuration callback for the primary channel options.</summary>
 	Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
@@ -88,6 +102,9 @@ internal sealed class IncrementalSyncOptions<TEvent> : IIncrementalSyncOptions<T
 	public string? BatchIndexDateField { get; set; }
 	public AiIndexActor? Provenance { get; set; }
 	public DateTimeOffset? BatchTimestamp { get; set; }
+	public IList<IIngestStep> PreBootstrapSteps { get; } = [];
+	public IList<IIngestStep> PrepareSteps { get; } = [];
+	public IList<IIngestStep> CompleteSteps { get; } = [];
 	public Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
 	public Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
 	public Action<string, ReindexProgress>? OnReindexProgress { get; set; }
@@ -103,6 +120,9 @@ internal sealed class DeltaSyncOptions<TEvent> : IDeltaSyncOptions<TEvent> where
 	public string? BatchIndexDateField { get; set; }
 	public AiIndexActor? Provenance { get; set; }
 	public DateTimeOffset? BatchTimestamp { get; set; }
+	public IList<IIngestStep> PreBootstrapSteps { get; } = [];
+	public IList<IIngestStep> PrepareSteps { get; } = [];
+	public IList<IIngestStep> CompleteSteps { get; } = [];
 	public Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
 	public Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
 	public Action<string, ReindexProgress>? OnReindexProgress { get; set; }
@@ -111,14 +131,7 @@ internal sealed class DeltaSyncOptions<TEvent> : IDeltaSyncOptions<TEvent> where
 }
 
 /// <summary>
-/// The delta sync workflow. Next to what every workflow does it backfills an index that rolled over, which has to finish before the first
-/// document is written.
+/// The delta sync workflow. Next to what every run does it backfills an index that rolled over, which has to finish before the first
+/// document is written (<see cref="IRolloverBackfills"/>, or <see cref="IngestSteps.BackfillRolledOver"/> as a prepare step).
 /// </summary>
-public interface IDeltaIngestRun<TEvent> : IIngestRun<TEvent> where TEvent : class
-{
-	/// <summary>
-	/// Fills the indices that rolled over during <see cref="IIngestRun{TEvent}.StartAsync"/> from the ones they replace, one step at a
-	/// time. Cancellable and resumable: the next start finds the same pending backfills until the alias has swapped.
-	/// </summary>
-	System.Collections.Generic.IAsyncEnumerable<RolloverBackfillProgress> BackfillRolledOverIndicesAsync(CancellationToken ct = default);
-}
+public interface IDeltaIngestRun<TEvent> : IIngestRun<TEvent>, IRolloverBackfills where TEvent : class;

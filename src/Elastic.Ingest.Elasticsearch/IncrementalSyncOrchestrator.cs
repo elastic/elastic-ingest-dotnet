@@ -204,6 +204,12 @@ internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TE
 	/// </summary>
 	internal DateTimeOffset FixedBatchTimestamp { init => _batchTimestamp = value; }
 
+	/// <summary>Steps that run when the start finished.</summary>
+	internal IReadOnlyList<IIngestStep> PrepareSteps { get; init; } = [];
+
+	/// <summary>Steps that run after the built-in completion.</summary>
+	internal IReadOnlyList<IIngestStep> CompleteSteps { get; init; } = [];
+
 	/// <summary>
 	/// Adds a task that runs before channel bootstrap (e.g., creating synonym sets or query rules).
 	/// </summary>
@@ -264,6 +270,7 @@ internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TE
 		_primaryRolledOver = primaryRolledOver;
 
 		_context = BuildContext(primaryRolloverInfo, secondaryRolloverInfo);
+		await RunStepsAsync(PrepareSteps, null, ctx).ConfigureAwait(false);
 		return _context;
 	}
 
@@ -339,6 +346,7 @@ internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TE
 
 		var completion = CreateCompletion();
 		await completion.RunAsync(completion.IncrementalPlan(_strategy), ctx).ConfigureAwait(false);
+		await RunStepsAsync(CompleteSteps, _journal, ctx).ConfigureAwait(false);
 
 		// Post-complete hook
 		if (OnPostComplete != null && _context != null)
@@ -473,6 +481,22 @@ internal class IncrementalSyncOrchestrator<TEvent> : IIngestRun<TEvent> where TE
 
 	private Task<DateTimeOffset> QueryMaxBatchDateAsync(string index, CancellationToken ctx) =>
 		SyncOps.QueryMaxBatchDateAsync(_transport, index, BatchIndexDateField, ctx);
+
+
+	private Task RunStepsAsync(IReadOnlyList<IIngestStep> steps, CompletionJournal? journal, CancellationToken ctx) =>
+		WorkflowSteps.RunAsync(steps, false, _transport, _primaryChannel!.Options.BufferOptions.TimeProvider, Provide, journal, ctx);
+
+	/// <summary>What the steps of the workflow can read.</summary>
+	private void Provide(IngestContext context)
+	{
+		context.Set(WorkflowKeys.Strategy, _strategy);
+		context.Set(WorkflowKeys.BatchTimestamp, _batchTimestamp);
+		context.Set(WorkflowKeys.PrimaryWriteAlias, _primaryWriteAlias!);
+		context.Set(WorkflowKeys.SecondaryWriteAlias, _secondaryWriteAlias!);
+		context.Set(WorkflowKeys.PrimaryReadAlias, _primaryTypeContext.ResolveReadTarget());
+		context.Set(WorkflowKeys.SecondaryReadAlias, _secondaryTypeContext.ResolveReadTarget());
+
+	}
 
 	private void EnsureStarted() => _lifecycle.EnsureStarted();
 }

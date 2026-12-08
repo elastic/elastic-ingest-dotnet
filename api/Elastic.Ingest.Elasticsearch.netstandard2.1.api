@@ -11,7 +11,7 @@ using System: Action<,>, Action<>, Exception, FlagsAttribute, Func<,,,>, Func<,,
 using struct System: ArraySegment<>, DateTimeOffset, ReadOnlyMemory<>, ReadOnlySpan<>, TimeSpan
 using interface System: IAsyncDisposable, IDisposable, IEquatable<>
 using System.Buffers: ArrayBufferWriter<>
-using System.Collections.Generic: Dictionary<,>, IAsyncEnumerable<>, ICollection<>, IDictionary<,>, IEnumerable<>, IReadOnlyCollection<>, IReadOnlyDictionary<,>, IReadOnlyList<>, List<>
+using System.Collections.Generic: Dictionary<,>, IAsyncEnumerable<>, ICollection<>, IDictionary<,>, IEnumerable<>, IList<>, IReadOnlyCollection<>, IReadOnlyDictionary<,>, IReadOnlyList<>, List<>
 using System.IO: Stream
 using System.Runtime.CompilerServices: EnumeratorCancellationAttribute
 using System.Text: StringBuilder
@@ -44,8 +44,7 @@ namespace Elastic.Ingest.Elasticsearch
     string SecondaryWriteAlias { get; init; }
     IngestSyncStrategy Strategy { get; init; }
 
-  interface IDeltaIngestRun<TEvent> : IIngestRun<TEvent>, IDisposable where TEvent : class
-    IAsyncEnumerable<RolloverBackfillProgress> BackfillRolledOverIndicesAsync(CancellationToken ct = default)
+  interface IDeltaIngestRun<TEvent> : IIngestRun<TEvent>, IDisposable, IRolloverBackfills where TEvent : class
 
   interface IDeltaSyncOptions<TEvent> : ISyncOptions<TEvent> where TEvent : class
     Func<DeltaOrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; set; }
@@ -83,11 +82,14 @@ namespace Elastic.Ingest.Elasticsearch
   interface ISyncOptions<TEvent> where TEvent : class
     string? BatchIndexDateField { get; set; }
     DateTimeOffset? BatchTimestamp { get; set; }
+    IList<IIngestStep> CompleteSteps { get; }
     Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
     Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
     string? LastUpdatedField { get; set; }
     Action<string, ReindexProgress>? OnReindexProgress { get; set; }
     Action<IndexRolloverInfo>? OnRolloverDecision { get; set; }
+    IList<IIngestStep> PreBootstrapSteps { get; }
+    IList<IIngestStep> PrepareSteps { get; }
     AiIndexActor? Provenance { get; set; }
 
   record IndexRolloverInfo : IEquatable<IndexRolloverInfo>
@@ -827,6 +829,9 @@ namespace Elastic.Ingest.Elasticsearch.Steps
     IReadOnlyCollection<ContextKey> Requires { get; }
     Task<StepOutcome> RunAsync(IngestContext context, CancellationToken ctx = default)
 
+  interface IRolloverBackfills
+    IAsyncEnumerable<RolloverBackfillProgress> BackfillRolledOverIndicesAsync(CancellationToken ct = default)
+
   class IlmPolicyStep : BootstrapStep
     IlmPolicyStep(string policyName, string? hotMaxAge, string? deleteMinAge)
     IlmPolicyStep(string policyName, string policyJson)
@@ -863,6 +868,9 @@ namespace Elastic.Ingest.Elasticsearch.Steps
     bool Has(ContextKey key)
     void Set<T>(ContextKey<T> key, T value)
     bool TryGet<T>(ContextKey<T> key, out T value)
+
+  static class IngestSteps
+    static IIngestStep BackfillRolledOver(Action<RolloverBackfillProgress>? onProgress = null)
 
   sealed record PlanResult : IEquatable<PlanResult>
     PlanResult(bool Completed, IReadOnlyList<StepRun> Steps)
@@ -910,6 +918,15 @@ namespace Elastic.Ingest.Elasticsearch.Steps
     override string ToString()
     static bool operator ==(StepRun left, StepRun right)
     static bool operator !=(StepRun left, StepRun right)
+
+  static class WorkflowKeys
+    static readonly ContextKey<DateTimeOffset> BatchTimestamp
+    static readonly ContextKey<string> PrimaryReadAlias
+    static readonly ContextKey<string> PrimaryWriteAlias
+    static readonly ContextKey<IRolloverBackfills> RolloverBackfills
+    static readonly ContextKey<string> SecondaryReadAlias
+    static readonly ContextKey<string> SecondaryWriteAlias
+    static readonly ContextKey<IngestSyncStrategy> Strategy
 
 namespace Elastic.Ingest.Elasticsearch.Strategies
   class AliasContext
