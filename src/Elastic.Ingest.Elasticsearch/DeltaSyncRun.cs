@@ -23,7 +23,7 @@ namespace Elastic.Ingest.Elasticsearch;
 /// Orchestrates two Elasticsearch channels (primary + secondary) for delta-only sources that emit
 /// additions and updates but never a full snapshot.
 /// <para>
-/// Unlike <see cref="IncrementalSyncOrchestrator{TEvent}"/>, this orchestrator does NOT use
+/// Unlike <see cref="IncrementalSyncRun{TEvent}"/>, this orchestrator does NOT use
 /// <c>batch_index_date</c> to reap stale documents — not re-sending a document in a run means it
 /// stays in the index, not that it was deleted.
 /// </para>
@@ -35,7 +35,7 @@ namespace Elastic.Ingest.Elasticsearch;
 /// noop when no rollover occurred.
 /// </para>
 /// </summary>
-internal class DeltaSyncOrchestrator<TEvent> : SyncRun<TEvent>, IDeltaIngestRun<TEvent> where TEvent : class
+internal class DeltaSyncRun<TEvent> : SyncRun<TEvent>, IDeltaIngestRun<TEvent> where TEvent : class
 {
 	private readonly RolloverBackfills _backfills = new();
 
@@ -50,7 +50,7 @@ internal class DeltaSyncOrchestrator<TEvent> : SyncRun<TEvent>, IDeltaIngestRun<
 	/// Throws <see cref="ArgumentException"/> if the primary resolver lacks <c>[BatchIndexDate]</c>
 	/// or <c>[LastUpdated]</c> setters (required for the <c>reindex-updates</c> cutoff).
 	/// </summary>
-	public DeltaSyncOrchestrator(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary) : base(
+	public DeltaSyncRun(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary) : base(
 			transport,
 			primary.Context,
 			secondary.Context,
@@ -68,7 +68,7 @@ internal class DeltaSyncOrchestrator<TEvent> : SyncRun<TEvent>, IDeltaIngestRun<
 	/// Throws <see cref="ArgumentException"/> if the primary context lacks <c>[BatchIndexDate]</c>
 	/// or <c>[LastUpdated]</c> setters (required for the <c>reindex-updates</c> cutoff).
 	/// </summary>
-	public DeltaSyncOrchestrator(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary) : base(
+	public DeltaSyncRun(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary) : base(
 			transport,
 			primary,
 			secondary,
@@ -174,7 +174,7 @@ internal class DeltaSyncOrchestrator<TEvent> : SyncRun<TEvent>, IDeltaIngestRun<
 		// ── Detect rollover backfill needs and write-alias swaps ─────────
 		// When bootstrap creates a new backing index, Elasticsearch adds the write alias
 		// to the new index while the old index still carries it too (aliases can span
-		// multiple indices). DeltaSyncOrchestrator has no delete-by-date sweep to
+		// multiple indices). DeltaSyncRun has no delete-by-date sweep to
 		// compensate, so we record a deferred atomic alias swap for CompleteAsync.
 		var detected = new List<RolloverBackfillTask>();
 		_writeAliasSwaps.Clear();
@@ -305,12 +305,12 @@ internal class DeltaSyncOrchestrator<TEvent> : SyncRun<TEvent>, IDeltaIngestRun<
 	{
 		if (setBatchIndexDate is null)
 			throw new ArgumentException(
-				"Document type lacks a [BatchIndexDate] property; " + "DeltaSyncOrchestrator requires it for the reindex-updates cutoff.",
+				"Document type lacks a [BatchIndexDate] property; " + "DeltaSyncRun requires it for the reindex-updates cutoff.",
 				paramName
 			);
 		if (setLastUpdated is null)
 			throw new ArgumentException(
-				"Document type lacks a [LastUpdated] property; " + "DeltaSyncOrchestrator requires it for the reindex-updates cutoff.",
+				"Document type lacks a [LastUpdated] property; " + "DeltaSyncRun requires it for the reindex-updates cutoff.",
 				paramName
 			);
 	}

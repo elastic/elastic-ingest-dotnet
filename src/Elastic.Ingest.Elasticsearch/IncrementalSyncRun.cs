@@ -29,7 +29,7 @@ public record IndexRolloverInfo(string Label, string LocalHash, string RemoteHas
 
 /// <summary>
 /// Context returned by <see cref="IIngestRun{TEvent}.StartAsync"/> and passed
-/// to <see cref="IncrementalSyncOrchestrator{TEvent}.OnPostComplete"/> hooks.
+/// to <see cref="IncrementalSyncRun{TEvent}.OnPostComplete"/> hooks.
 /// </summary>
 public class OrchestratorContext<TEvent> : IIngestRunContext where TEvent : class
 {
@@ -66,7 +66,7 @@ public class OrchestratorContext<TEvent> : IIngestRunContext where TEvent : clas
 /// has changed, a new backing index is created and all data is reindexed from primary.
 /// Multiplex (write to both) is only used when creating entirely new backing indices.
 /// </summary>
-internal class IncrementalSyncOrchestrator<TEvent> : SyncRun<TEvent> where TEvent : class
+internal class IncrementalSyncRun<TEvent> : SyncRun<TEvent> where TEvent : class
 {
 
 	private bool _primaryRolledOver;
@@ -78,7 +78,7 @@ internal class IncrementalSyncOrchestrator<TEvent> : SyncRun<TEvent> where TEven
 	/// with fully configured <see cref="IndexStrategy"/> and <see cref="SearchStrategy"/>.
 	/// Batch tracking field names and setter delegates are resolved from the primary resolver.
 	/// </summary>
-	public IncrementalSyncOrchestrator(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary) : base(
+	public IncrementalSyncRun(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary) : base(
 			transport,
 			primary.Context,
 			secondary.Context,
@@ -94,7 +94,7 @@ internal class IncrementalSyncOrchestrator<TEvent> : SyncRun<TEvent> where TEven
 	/// Creates the orchestrator from two raw <see cref="ElasticsearchTypeContext"/> instances.
 	/// Batch tracking delegates and field names are read from the primary context.
 	/// </summary>
-	public IncrementalSyncOrchestrator(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary) : base(
+	public IncrementalSyncRun(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary) : base(
 			transport,
 			primary,
 			secondary,

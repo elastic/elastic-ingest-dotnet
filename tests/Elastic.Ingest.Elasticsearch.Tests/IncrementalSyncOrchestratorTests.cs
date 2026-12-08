@@ -65,18 +65,18 @@ public class IncrementalSyncOrchestratorTests
 			MappedType: typeof(TestDocument)
 		);
 
-	private static IncrementalSyncOrchestrator<TestDocument> CreateOrchestrator(ITransport transport)
+	private static IncrementalSyncRun<TestDocument> CreateOrchestrator(ITransport transport)
 	{
 		var primary = CreateTypeContext("primary-docs", "primary-search", "primary-docs-*");
 		var secondary = CreateTypeContext("secondary-docs", "secondary-search", "secondary-docs-*");
-		return new IncrementalSyncOrchestrator<TestDocument>(transport, primary, secondary);
+		return new IncrementalSyncRun<TestDocument>(transport, primary, secondary);
 	}
 
-	private static IncrementalSyncOrchestrator<TestDocument> CreateSimpleOrchestrator(ITransport transport)
+	private static IncrementalSyncRun<TestDocument> CreateSimpleOrchestrator(ITransport transport)
 	{
 		var primary = CreateSimpleTypeContext("primary-docs");
 		var secondary = CreateSimpleTypeContext("secondary-docs");
-		return new IncrementalSyncOrchestrator<TestDocument>(transport, primary, secondary);
+		return new IncrementalSyncRun<TestDocument>(transport, primary, secondary);
 	}
 
 	[Test]
@@ -136,7 +136,7 @@ public class IncrementalSyncOrchestratorTests
 		var secondary = CreateTypeContext("secondary-docs", "secondary-search", "secondary-docs-*");
 
 		var decisions = new List<IndexRolloverInfo>();
-		using var orchestrator = new IncrementalSyncOrchestrator<TestDocument>(Transport, primary, secondary)
+		using var orchestrator = new IncrementalSyncRun<TestDocument>(Transport, primary, secondary)
 		{
 			OnRolloverDecision = info => decisions.Add(info)
 		};
@@ -245,7 +245,7 @@ public class IncrementalSyncOrchestratorTests
 
 		OrchestratorContext<TestDocument>? capturedContext = null;
 		ITransport? capturedTransport = null;
-		using var orchestrator = new IncrementalSyncOrchestrator<TestDocument>(Transport, primary, secondary)
+		using var orchestrator = new IncrementalSyncRun<TestDocument>(Transport, primary, secondary)
 		{
 			OnPostComplete = (ctx, t, ct) =>
 			{
@@ -289,7 +289,7 @@ public class IncrementalSyncOrchestratorTests
 		var secondary = CreateTypeContext("secondary-docs", "secondary-search", "secondary-docs-*");
 
 		var invoked = false;
-		using var orchestrator = new IncrementalSyncOrchestrator<TestDocument>(Transport, primary, secondary)
+		using var orchestrator = new IncrementalSyncRun<TestDocument>(Transport, primary, secondary)
 		{
 			ConfigurePrimary = _ => invoked = true
 		};
@@ -305,7 +305,7 @@ public class IncrementalSyncOrchestratorTests
 		var secondary = CreateTypeContext("secondary-docs", "secondary-search", "secondary-docs-*");
 
 		var invoked = false;
-		using var orchestrator = new IncrementalSyncOrchestrator<TestDocument>(Transport, primary, secondary)
+		using var orchestrator = new IncrementalSyncRun<TestDocument>(Transport, primary, secondary)
 		{
 			ConfigureSecondary = _ => invoked = true
 		};
@@ -411,7 +411,7 @@ public class IncrementalSyncOrchestratorTests
 			EntityTarget.Index
 		);
 		var secondary = CreateTypeContext("secondary", "sr", "s-*");
-		using var orchestrator = new IncrementalSyncOrchestrator<TestDocument>(Transport, primary, secondary);
+		using var orchestrator = new IncrementalSyncRun<TestDocument>(Transport, primary, secondary);
 
 		var act = async () => await orchestrator.StartAsync(BootstrapMethod.Silent);
 		act.Should().ThrowAsync<InvalidOperationException>()
@@ -424,7 +424,7 @@ public class IncrementalSyncOrchestratorTests
 		var primary = CreateTypeContext("primary-docs", "primary-search", "primary-docs-*");
 		var secondary = CreateTypeContext("secondary-docs", "secondary-search", "secondary-docs-*");
 
-		using var orchestrator = new IncrementalSyncOrchestrator<TestDocument>(
+		using var orchestrator = new IncrementalSyncRun<TestDocument>(
 			Transport, primary, secondary);
 
 		var context = await orchestrator.StartAsync(BootstrapMethod.Silent);

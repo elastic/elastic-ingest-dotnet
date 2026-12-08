@@ -5,7 +5,7 @@
 namespace Elastic.Ingest.Elasticsearch;
 
 /// <summary>
-/// Determines how the <see cref="IncrementalSyncOrchestrator{TEvent}"/> synchronizes
+/// Determines how the <see cref="IncrementalSyncRun{TEvent}"/> synchronizes
 /// the secondary index with the primary.
 /// </summary>
 public enum IngestSyncStrategy

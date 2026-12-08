@@ -15,7 +15,7 @@ using static Elastic.Ingest.Elasticsearch.Tests.Cluster.SyncDriver;
 namespace Elastic.Ingest.Elasticsearch.Tests.Cluster;
 
 /// <summary>
-/// What <see cref="DeltaSyncOrchestrator{TEvent}"/> does to a cluster, run after run: it only ever adds and updates, so nothing is reaped,
+/// What <see cref="DeltaSyncRun{TEvent}"/> does to a cluster, run after run: it only ever adds and updates, so nothing is reaped,
 /// and a primary that changed schema is first filled from the index it replaces. Written before the orchestrators are rebuilt from steps,
 /// see <see cref="IncrementalSyncCharacterizationTests"/>.
 /// </summary>
@@ -103,7 +103,7 @@ public class DeltaSyncCharacterizationTests
 		await d.RunAsync(Docs("a", "b"));
 		var oldPrimary = c.IndicesOf(PrimaryRead).Single();
 
-		using var orchestrator = new DeltaSyncOrchestrator<ModelDocument>(c.Transport, Primary(extraFields: ["added"]), Secondary())
+		using var orchestrator = new DeltaSyncRun<ModelDocument>(c.Transport, Primary(extraFields: ["added"]), Secondary())
 		{
 			FixedBatchTimestamp = d.NextBatch,
 			ConfigurePrimary = o => o.SerializerContext = ModelContext.Default,
@@ -131,7 +131,7 @@ public class DeltaSyncCharacterizationTests
 		var oldPrimary = c.IndicesOf(PrimaryRead).Single();
 		var changed = Primary(extraFields: ["added"]);
 
-		using (var first = new DeltaSyncOrchestrator<ModelDocument>(c.Transport, changed, Secondary())
+		using (var first = new DeltaSyncRun<ModelDocument>(c.Transport, changed, Secondary())
 		{
 			FixedBatchTimestamp = d.NextBatch,
 			ConfigurePrimary = o => o.SerializerContext = ModelContext.Default,

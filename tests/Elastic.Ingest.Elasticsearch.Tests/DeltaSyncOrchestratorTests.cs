@@ -64,7 +64,7 @@ public class DeltaSyncOrchestratorTests
 			LastUpdatedFieldName: "last_updated"
 		);
 
-	private static DeltaSyncOrchestrator<TestDocument> CreateOrchestrator(ITransport transport) =>
+	private static DeltaSyncRun<TestDocument> CreateOrchestrator(ITransport transport) =>
 		new(transport, CreateBatchContext("delta-primary"), CreateBatchContext("delta-secondary"));
 
 	// Returns a transport where _cat/aliases echoes back a fixed "previous" index name,
@@ -86,7 +86,7 @@ public class DeltaSyncOrchestratorTests
 		var primary = CreateTypeContext("delta-primary", "delta-primary-search", "delta-primary-*");
 		var secondary = CreateTypeContext("delta-secondary", "delta-secondary-search", "delta-secondary-*");
 
-		var act = () => new DeltaSyncOrchestrator<TestDocument>(Transport, primary, secondary);
+		var act = () => new DeltaSyncRun<TestDocument>(Transport, primary, secondary);
 		act.Should().Throw<ArgumentException>()
 			.WithMessage("*[BatchIndexDate]*")
 			.And.ParamName.Should().Be("primary");
@@ -101,7 +101,7 @@ public class DeltaSyncOrchestratorTests
 		};
 		var secondary = CreateTypeContext("delta-secondary", "delta-secondary-search", "delta-secondary-*");
 
-		var act = () => new DeltaSyncOrchestrator<TestDocument>(Transport, primary, secondary);
+		var act = () => new DeltaSyncRun<TestDocument>(Transport, primary, secondary);
 		act.Should().Throw<ArgumentException>()
 			.WithMessage("*[LastUpdated]*")
 			.And.ParamName.Should().Be("primary");
@@ -132,7 +132,7 @@ public class DeltaSyncOrchestratorTests
 	[Test]
 	public async Task TryWriteThrowsWhenPendingRolloverBackfillsNonempty()
 	{
-		using var orchestrator = new DeltaSyncOrchestrator<TestDocument>(
+		using var orchestrator = new DeltaSyncRun<TestDocument>(
 			CreateRolloverTransport(),
 			CreateBatchContext("delta-primary"),
 			CreateBatchContext("delta-secondary"));
@@ -149,7 +149,7 @@ public class DeltaSyncOrchestratorTests
 	[Test]
 	public async Task WaitToWriteAsyncThrowsWhenPendingRolloverBackfillsNonempty()
 	{
-		using var orchestrator = new DeltaSyncOrchestrator<TestDocument>(
+		using var orchestrator = new DeltaSyncRun<TestDocument>(
 			CreateRolloverTransport(),
 			CreateBatchContext("delta-primary"),
 			CreateBatchContext("delta-secondary"));
@@ -203,7 +203,7 @@ public class DeltaSyncOrchestratorTests
 	public async Task OnRolloverDecisionInvokedForBothIndices()
 	{
 		var decisions = new List<IndexRolloverInfo>();
-		using var orchestrator = new DeltaSyncOrchestrator<TestDocument>(
+		using var orchestrator = new DeltaSyncRun<TestDocument>(
 			Transport,
 			CreateBatchContext("delta-primary"),
 			CreateBatchContext("delta-secondary"))
@@ -267,7 +267,7 @@ public class DeltaSyncOrchestratorTests
 	public async Task OnPostCompleteIsInvokedDuringComplete()
 	{
 		DeltaOrchestratorContext<TestDocument>? captured = null;
-		using var orchestrator = new DeltaSyncOrchestrator<TestDocument>(
+		using var orchestrator = new DeltaSyncRun<TestDocument>(
 			Transport,
 			CreateBatchContext("delta-primary"),
 			CreateBatchContext("delta-secondary"))
@@ -310,7 +310,7 @@ public class DeltaSyncOrchestratorTests
 	{
 		var primaryInvoked = false;
 		var secondaryInvoked = false;
-		using var orchestrator = new DeltaSyncOrchestrator<TestDocument>(
+		using var orchestrator = new DeltaSyncRun<TestDocument>(
 			Transport,
 			CreateBatchContext("delta-primary"),
 			CreateBatchContext("delta-secondary"))
