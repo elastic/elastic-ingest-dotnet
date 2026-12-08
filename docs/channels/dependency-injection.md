@@ -16,14 +16,11 @@ It follows the shape of [`Elastic.Transport.Extensions.DependencyInjection`](htt
 
 ```csharp
 builder.Services.AddElasticTransport(builder.Configuration.GetSection("Elastic")); // <1>
-builder.Services.AddIngestChannel<Product>(MyContext.Product.Context, (_, options) =>
-{
-    options.BootstrapTiming = BootstrapTiming.BeforeFirstExport; // <2>
-});
+builder.Services.AddIngestChannel<Product>(MyContext.Product.Context); // <2>
 ```
 
 1. The transport comes from `Elastic.Transport.Extensions.DependencyInjection`. Any registration of `ITransport` works.
-2. The channel creates its templates and index itself, once, before its first export. Without it, bootstrap before you write: see [channel configuration](composable-channel.md).
+2. Nothing else is needed. The channel creates its templates and index itself, once, before its first export: see [bootstrap](#bootstrap).
 
 Take the channel where you need it:
 
@@ -55,6 +52,28 @@ builder.Services.AddKeyedIngestChannel<LogLine>("logs", MyContext.LogLine.Contex
 builder.Services.AddKeyedIngestChannel<Product>("products", MyContext.Product.Context);
 
 public class ProductWriter([FromKeyedServices("products")] IngestChannel<Product> channel) { /* ... */ }
+```
+
+## Bootstrap
+
+A registered channel keeps the default of every channel: `BootstrapMethod.Failure`. Resolving it does not touch the cluster and does not block; the first export bootstraps the templates and index once, and the documents written meanwhile buffer. `AddIngestChannel` adds nothing to this and changes none of it. See [bootstrap](composable-channel.md#bootstrap) for the three methods.
+
+To fail fast, so that a wrong credential or an unreachable cluster stops the application at startup, bootstrap yourself once the host has built:
+
+```csharp
+var app = builder.Build();
+var channel = app.Services.GetRequiredService<IngestChannel<Product>>();
+await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure); // throws when a step fails
+await app.RunAsync();
+```
+
+When the templates are managed elsewhere (Terraform, a deployment job, a key without manage rights), turn the bootstrap off in `configure`:
+
+```csharp
+builder.Services.AddIngestChannel<Product>(MyContext.Product.Context, (_, options) =>
+{
+    options.BootstrapMethod = BootstrapMethod.None;
+});
 ```
 
 ## Logging

@@ -51,6 +51,24 @@ public class DependencyInjectionTests
 	}
 
 	[Test]
+	public void ARegisteredChannelBootstrapsLikeAnyOtherAndConfigureCanTurnItOff()
+	{
+		IngestChannelOptions<TestDocument>? byDefault = null;
+		IngestChannelOptions<TestDocument>? managed = null;
+		var services = Services(BulkTransport(201));
+		_ = services.AddKeyedSingleton("managed", BulkTransport(201));
+		_ = services.AddIngestChannel<TestDocument>(Cluster.IndexContext<TestDocument>(), (_, o) => byDefault = o, drainTimeout: TimeSpan.Zero);
+		_ = services.AddKeyedIngestChannel<TestDocument>("managed", Cluster.IndexContext<TestDocument>(),
+			(_, o) => { o.BootstrapMethod = BootstrapMethod.None; managed = o; }, drainTimeout: TimeSpan.Zero);
+		using var provider = services.BuildServiceProvider();
+		_ = provider.GetRequiredService<IngestChannel<TestDocument>>();
+		_ = provider.GetRequiredKeyedService<IngestChannel<TestDocument>>("managed");
+
+		byDefault!.BootstrapMethod.Should().Be(BootstrapMethod.Failure, "registration adds nothing to the default of a channel");
+		managed!.BootstrapMethod.Should().Be(BootstrapMethod.None);
+	}
+
+	[Test]
 	public async Task TheChannelLogsToTheLoggerFactoryOfTheContainerUnlessItIsDisabled()
 	{
 		var factory = new RecordingFactory();
