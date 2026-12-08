@@ -121,14 +121,30 @@ public class TypeFieldMetadataResolver(IElasticsearchMappingContext? context = n
 		return new TypeFieldMetadata(map, ignored, null, MetadataSource.Attributes, textFields);
 	}
 
+	/// <summary>The rules of <c>JsonNamingPolicy.CamelCase</c>, so the name matches what the serializer writes (<c>HTTPStatus</c> is <c>httpStatus</c>).</summary>
 	internal static string ToCamelCase(string name)
 	{
-		if (string.IsNullOrEmpty(name))
+		if (string.IsNullOrEmpty(name) || !char.IsUpper(name[0]))
 			return name;
 
-		if (name.Length == 1)
-			return name.ToLowerInvariant();
+		var chars = name.ToCharArray();
+		for (var i = 0; i < chars.Length; i++)
+		{
+			if (i == 1 && !char.IsUpper(chars[i]))
+				break;
 
-		return char.ToLowerInvariant(name[0]) + name[1..];
+			var hasNext = i + 1 < chars.Length;
+			if (i > 0 && hasNext && !char.IsUpper(chars[i + 1]))
+			{
+				if (chars[i + 1] == ' ')
+					chars[i] = char.ToLowerInvariant(chars[i]);
+
+				break;
+			}
+
+			chars[i] = char.ToLowerInvariant(chars[i]);
+		}
+
+		return new string(chars);
 	}
 }

@@ -526,68 +526,15 @@ internal static class TypeAnalyzer
 		_ => ToCamelCase(name) // Default/Unspecified → camelCase (preserve existing behavior)
 	};
 
-	internal static string ToCamelCase(string name)
-	{
-		if (string.IsNullOrEmpty(name))
-			return name;
+	internal static string ToCamelCase(string name) => NamingPolicies.CamelCase(name);
 
-		if (name.Length == 1)
-			return name.ToLowerInvariant();
+	internal static string ToSnakeCaseLower(string name) => NamingPolicies.Separated(name, '_', upper: false);
 
-		return char.ToLowerInvariant(name[0]) + name.Substring(1);
-	}
+	internal static string ToSnakeCaseUpper(string name) => NamingPolicies.Separated(name, '_', upper: true);
 
-	internal static string ToSnakeCaseLower(string name)
-	{
-		if (string.IsNullOrEmpty(name))
-			return name;
+	internal static string ToKebabCaseLower(string name) => NamingPolicies.Separated(name, '-', upper: false);
 
-		var sb = new StringBuilder();
-		for (var i = 0; i < name.Length; i++)
-		{
-			var c = name[i];
-			if (char.IsUpper(c))
-			{
-				if (i > 0)
-					sb.Append('_');
-				sb.Append(char.ToLowerInvariant(c));
-			}
-			else
-			{
-				sb.Append(c);
-			}
-		}
-
-		return sb.ToString();
-	}
-
-	internal static string ToSnakeCaseUpper(string name) => ToSnakeCaseLower(name).ToUpperInvariant();
-
-	internal static string ToKebabCaseLower(string name)
-	{
-		if (string.IsNullOrEmpty(name))
-			return name;
-
-		var sb = new StringBuilder();
-		for (var i = 0; i < name.Length; i++)
-		{
-			var c = name[i];
-			if (char.IsUpper(c))
-			{
-				if (i > 0)
-					sb.Append('-');
-				sb.Append(char.ToLowerInvariant(c));
-			}
-			else
-			{
-				sb.Append(c);
-			}
-		}
-
-		return sb.ToString();
-	}
-
-	internal static string ToKebabCaseUpper(string name) => ToKebabCaseLower(name).ToUpperInvariant();
+	internal static string ToKebabCaseUpper(string name) => NamingPolicies.Separated(name, '-', upper: true);
 
 	private const string ConfigureElasticsearchInterfacePrefix = "Elastic.Mapping.IConfigureElasticsearch<";
 
