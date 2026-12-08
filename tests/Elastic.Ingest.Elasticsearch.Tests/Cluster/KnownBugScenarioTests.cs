@@ -99,7 +99,7 @@ public class KnownBugScenarioTests
 	{
 		var c = new ModelCluster { Serverless = true };
 		var tc = ModelScenario.Context("docs", "docs-search");
-		var strategy = IngestStrategies.Index<ModelDocument>(tc, BootstrapPlans.IndexWithIlm("policy"));
+		var strategy = IngestStrategy.Index<ModelDocument>(tc, BootstrapPlans.IndexWithIlm("policy"));
 		using var channel = new IngestChannel<ModelDocument>(new IngestChannelOptions<ModelDocument>(c.Transport, strategy, tc));
 
 		await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);

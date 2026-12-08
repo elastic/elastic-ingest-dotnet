@@ -34,10 +34,10 @@ BootstrapPlans.IndexWithIlm("my-policy", hotMaxAge: "30d", deleteMinAge: "180d")
 BootstrapPlans.None()
 ```
 
-Pass the result to an `IngestStrategies` factory method:
+Pass the result to an `IngestStrategy` factory method:
 
 ```csharp
-var strategy = IngestStrategies.DataStream<LogEntry>(context,
+var strategy = IngestStrategy.DataStream<LogEntry>(context,
     BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, context);
 ```

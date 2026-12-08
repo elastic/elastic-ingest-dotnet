@@ -4,7 +4,7 @@ navigation_title: Configuration
 
 # Channel configuration
 
-`IngestChannel<T>` supports two configuration modes: auto-configuration from `ElasticsearchTypeContext`, and manual configuration with explicit strategies via the `IngestStrategies` and `BootstrapPlans` factory methods.
+`IngestChannel<T>` supports two configuration modes: auto-configuration from `ElasticsearchTypeContext`, and manual configuration with explicit strategies via the `IngestStrategy` and `BootstrapPlans` factory methods.
 
 ## Why
 
@@ -29,24 +29,24 @@ Auto-resolution rules:
 
 ## Manual configuration
 
-Use the `IngestStrategies` and `BootstrapPlans` factory methods for full control:
+Use the `IngestStrategy` and `BootstrapPlans` factory methods for full control:
 
 ```csharp
 // Data stream with 30-day retention
-var strategy = IngestStrategies.DataStream<LogEntry>(
+var strategy = IngestStrategy.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context, "30d");
 var options = new IngestChannelOptions<LogEntry>(transport, strategy,
     LoggingContext.LogEntry.Context);
 
 // Data stream with ILM
-var strategy = IngestStrategies.DataStream<LogEntry>(
+var strategy = IngestStrategy.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context,
     BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy,
     LoggingContext.LogEntry.Context);
 
 // Index with ILM
-var strategy = IngestStrategies.Index<Product>(
+var strategy = IngestStrategy.Index<Product>(
     CatalogContext.Product.Context,
     BootstrapPlans.IndexWithIlm("my-policy"));
 var options = new IngestChannelOptions<Product>(transport, strategy,
@@ -131,7 +131,7 @@ To use manual rollover, compose a strategy that includes `ManualRolloverStrategy
 var strategy = new IngestStrategy<LogEntry>(
     LoggingContext.LogEntry.Context,
     BootstrapPlans.DataStream(),
-    IngestTarget.ForDataStream<LogEntry>("logs-myapp-production", "_bulk"),
+    IngestTo.DataStream<LogEntry>("logs-myapp-production", "_bulk"),
     new NoAliasStrategy(),
     new ManualRolloverStrategy()
 );

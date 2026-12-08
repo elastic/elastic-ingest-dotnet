@@ -54,7 +54,7 @@ public static partial class MetricsContext;
 ## Channel setup
 
 ```csharp
-var strategy = IngestStrategies.DataStream<MetricEvent>(MetricsContext.MetricEvent.Context, "90d");
+var strategy = IngestStrategy.DataStream<MetricEvent>(MetricsContext.MetricEvent.Context, "90d");
 var options = new IngestChannelOptions<MetricEvent>(transport, strategy, MetricsContext.MetricEvent.Context);
 using var channel = new IngestChannel<MetricEvent>(options);
 

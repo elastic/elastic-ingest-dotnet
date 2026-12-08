@@ -12,14 +12,14 @@ namespace Elastic.Ingest.Elasticsearch.Strategies;
 /// <summary>
 /// Factory methods for creating common <see cref="IIngestStrategy{TEvent}"/> configurations.
 /// </summary>
-public static class IngestStrategies
+public static class IngestStrategy
 {
 	/// <summary>
 	/// Auto-detect the appropriate strategy from the <see cref="ElasticsearchTypeContext.EntityTarget"/>.
 	/// When <paramref name="indexNameOverride"/> is set and the entity target is an index,
 	/// that name is used verbatim instead of computing a date-stamped name.
 	/// </summary>
-	public static IIngestStrategy<TEvent> ForContext<TEvent>(
+	public static IIngestStrategy<TEvent> Context<TEvent>(
 		ElasticsearchTypeContext tc,
 		DateTimeOffset? batchTimestamp = null,
 		string? indexNameOverride = null
@@ -37,7 +37,7 @@ public static class IngestStrategies
 		new IngestStrategy<TEvent>(
 			tc,
 			bootstrap ?? BootstrapPlans.DataStream(),
-			IngestTarget.ForDataStream<TEvent>(tc.ResolveDataStreamName(), DefaultBulkPathAndQuery),
+			IngestTo.DataStream<TEvent>(tc.ResolveDataStreamName(), DefaultBulkPathAndQuery),
 			new NoAliasStrategy()
 		);
 
@@ -75,7 +75,7 @@ public static class IngestStrategies
 			indexFormat = tc.ResolveIndexFormat(batchDate);
 		}
 
-		var target = IngestTarget.ForIndex<TEvent>(tc, indexFormat, DefaultBulkPathAndQuery);
+		var target = IngestTo.Index<TEvent>(tc, indexFormat, DefaultBulkPathAndQuery);
 		var resolveAliasStrategy = ResolveAliasStrategy(tc);
 
 		return new IngestStrategy<TEvent>(tc, bootstrap, target, resolveAliasStrategy);
@@ -89,7 +89,7 @@ public static class IngestStrategies
 		new IngestStrategy<TEvent>(
 			tc,
 			BootstrapPlans.None(),
-			IngestTarget.ForWiredStream<TEvent>(DefaultBulkPathAndQuery, tc.WiredStreamIngestEndpoint),
+			IngestTo.WiredStream<TEvent>(DefaultBulkPathAndQuery, tc.WiredStreamIngestEndpoint),
 			new NoAliasStrategy()
 		);
 

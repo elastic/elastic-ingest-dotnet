@@ -29,7 +29,7 @@ public class IngestChannelOptions<TEvent> : IngestChannelOptionsBase<TEvent> whe
 		ElasticsearchTypeContext typeContext,
 		DateTimeOffset? batchTimestamp = null,
 		string? indexNameOverride = null
-	) : this(transport, IngestStrategies.ForContext<TEvent>(typeContext, batchTimestamp, indexNameOverride), typeContext)
+	) : this(transport, IngestStrategy.Context<TEvent>(typeContext, batchTimestamp, indexNameOverride), typeContext)
 	{ }
 
 	/// <summary>

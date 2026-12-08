@@ -11,7 +11,7 @@ namespace Elastic.Ingest.Elasticsearch.Strategies;
 
 /// <summary>
 /// Default implementation of <see cref="IIngestStrategy{TEvent}"/> that bundles all sub-strategies.
-/// Use <see cref="IngestStrategies"/> factory methods to create common configurations.
+/// Use <see cref="IngestStrategy"/> factory methods to create common configurations.
 /// </summary>
 public class IngestStrategy<TEvent> : IIngestStrategy<TEvent> where TEvent : class
 {

@@ -15,7 +15,7 @@ ILM is the traditional approach for managing index lifecycle on self-managed and
 The simplest way to add ILM is through the `BootstrapPlans.DataStreamWithIlm` factory:
 
 ```csharp
-var strategy = IngestStrategies.DataStream<LogEntry>(
+var strategy = IngestStrategy.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context,
     BootstrapPlans.DataStreamWithIlm("my-policy", hotMaxAge: "30d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
@@ -24,7 +24,7 @@ var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingCon
 For indices, use `BootstrapPlans.IndexWithIlm`:
 
 ```csharp
-var strategy = IngestStrategies.Index<Product>(
+var strategy = IngestStrategy.Index<Product>(
     CatalogContext.Product.Context,
     BootstrapPlans.IndexWithIlm("my-policy", hotMaxAge: "30d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<Product>(transport, strategy, CatalogContext.Product.Context);
@@ -56,7 +56,7 @@ var bootstrap = StepPlan.Create(BootstrapKeys.Available,
     new ComponentTemplateStep("my-policy"),
     new DataStreamTemplateStep()
 ]);
-var strategy = IngestStrategies.DataStream<LogEntry>(
+var strategy = IngestStrategy.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context, bootstrap);
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
 ```
@@ -69,12 +69,12 @@ The `ComponentTemplateStep` automatically adds `"index.lifecycle.name"` to the s
 
 DSL is the serverless-compatible alternative to ILM. It specifies a data retention period embedded directly in the index template.
 
-### Using IngestStrategies factory
+### Using IngestStrategy factory
 
-The simplest approach -- pass a retention period to `IngestStrategies.DataStream`:
+The simplest approach -- pass a retention period to `IngestStrategy.DataStream`:
 
 ```csharp
-var strategy = IngestStrategies.DataStream<LogEntry>(LoggingContext.LogEntry.Context, "30d");
+var strategy = IngestStrategy.DataStream<LogEntry>(LoggingContext.LogEntry.Context, "30d");
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
 using var channel = new IngestChannel<LogEntry>(options);
 ```
@@ -92,7 +92,7 @@ This produces a template with:
 For explicit bootstrap plan composition:
 
 ```csharp
-var strategy = IngestStrategies.DataStream<LogEntry>(
+var strategy = IngestStrategy.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context,
     BootstrapPlans.DataStream("30d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
@@ -108,4 +108,4 @@ var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingCon
 | Complexity | Higher | Lower |
 | Recommended for | Self-managed, complex lifecycle | Serverless, simple retention |
 
-**Recommendation**: Use DSL (`IngestStrategies.DataStream` with a retention period) for new projects unless you need multi-phase ILM policies. DSL works on both serverless and self-managed clusters.
+**Recommendation**: Use DSL (`IngestStrategy.DataStream` with a retention period) for new projects unless you need multi-phase ILM policies. DSL works on both serverless and self-managed clusters.

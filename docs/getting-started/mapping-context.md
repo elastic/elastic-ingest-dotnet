@@ -190,15 +190,15 @@ Use variants with `IngestWorkflows.IncrementalSync` to coordinate multiple indic
 
 ## Overriding inferred strategies
 
-When the auto-resolved strategy isn't enough, use the `IngestStrategies` and `BootstrapPlans` factory methods:
+When the auto-resolved strategy isn't enough, use the `IngestStrategy` and `BootstrapPlans` factory methods:
 
 ```csharp
 // Add 30-day retention to a data stream
-var strategy = IngestStrategies.DataStream<LogEntry>(context, "30d");
+var strategy = IngestStrategy.DataStream<LogEntry>(context, "30d");
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, context);
 
 // Add ILM to an index
-var strategy = IngestStrategies.Index<Product>(context,
+var strategy = IngestStrategy.Index<Product>(context,
     BootstrapPlans.IndexWithIlm("products-policy"));
 var options = new IngestChannelOptions<Product>(transport, strategy, context);
 ```

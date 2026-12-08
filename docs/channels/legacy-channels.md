@@ -88,7 +88,7 @@ var bootstrap = StepPlan.Create(BootstrapKeys.Available,
     new ComponentTemplateStep(),
     new IndexTemplateStep()
 ]);
-var strategy = IngestStrategies.Index<Article>(MyContext.Article.Context, bootstrap);
+var strategy = IngestStrategy.Index<Article>(MyContext.Article.Context, bootstrap);
 var options = new IngestChannelOptions<Article>(transport, strategy, MyContext.Article.Context);
 using var channel = new IngestChannel<Article>(options);
 ```

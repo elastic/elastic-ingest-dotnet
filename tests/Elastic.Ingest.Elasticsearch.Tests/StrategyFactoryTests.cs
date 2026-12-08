@@ -90,13 +90,13 @@ public class StrategyFactoryTests
 			MappingVersion: version
 		);
 
-	// --- IngestStrategies.ForContext ---
+	// --- IngestStrategy.Context ---
 
 	[Test]
 	public void ForContextSelectsIndexForIndexTarget()
 	{
 		var tc = CreateIndexContext();
-		var strategy = IngestStrategies.ForContext<TestDocument>(tc);
+		var strategy = IngestStrategy.Context<TestDocument>(tc);
 
 		strategy.Target.BulkUrl.Should().Contain("_bulk");
 		strategy.Bootstrap.Steps.Select(x => x.GetType()).Should().Equal(typeof(ComponentTemplateStep), typeof(IndexTemplateStep), typeof(IndexMappingPatchStep));
@@ -107,7 +107,7 @@ public class StrategyFactoryTests
 	public void ForContextSelectsDataStreamForDataStreamTarget()
 	{
 		var tc = CreateDataStreamContext();
-		var strategy = IngestStrategies.ForContext<TestDocument>(tc);
+		var strategy = IngestStrategy.Context<TestDocument>(tc);
 
 		strategy.Target.RefreshTargets.Should().Be(tc.ResolveDataStreamName());
 		strategy.Target.BulkUrl.Should().StartWith($"{tc.ResolveDataStreamName()}/_bulk");
@@ -118,19 +118,19 @@ public class StrategyFactoryTests
 	public void ForContextSelectsWiredStreamForWiredStreamTarget()
 	{
 		var tc = CreateWiredStreamContext();
-		var strategy = IngestStrategies.ForContext<TestDocument>(tc);
+		var strategy = IngestStrategy.Context<TestDocument>(tc);
 
 		strategy.Target.BulkUrl.Should().StartWith("logs/_bulk");
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
 	}
 
-	// --- IngestStrategies.Index ---
+	// --- IngestStrategy.Index ---
 
 	[Test]
 	public void IndexStrategyResolvesTemplateNameFromWriteTarget()
 	{
 		var tc = CreateIndexContext("products");
-		var strategy = IngestStrategies.Index<TestDocument>(tc);
+		var strategy = IngestStrategy.Index<TestDocument>(tc);
 
 		strategy.TemplateName.Should().Be("products-template");
 		strategy.TemplateWildcard.Should().Be("products*",
@@ -141,7 +141,7 @@ public class StrategyFactoryTests
 	public void IndexStrategyResolvesAliasWhenReadAliasIsSet()
 	{
 		var tc = CreateIndexContextWithAlias("catalog", "catalog-search");
-		var strategy = IngestStrategies.Index<TestDocument>(tc);
+		var strategy = IngestStrategy.Index<TestDocument>(tc);
 
 		strategy.AliasStrategy.Should().BeOfType<LatestAndSearchAliasStrategy>();
 	}
@@ -150,7 +150,7 @@ public class StrategyFactoryTests
 	public void IndexStrategyUsesNoAliasWhenReadAliasIsNull()
 	{
 		var tc = CreateIndexContext();
-		var strategy = IngestStrategies.Index<TestDocument>(tc);
+		var strategy = IngestStrategy.Index<TestDocument>(tc);
 
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
 	}
@@ -160,18 +160,18 @@ public class StrategyFactoryTests
 	{
 		var tc = CreateIndexContext();
 		var customBootstrap = BootstrapPlans.IndexWithIlm("my-policy");
-		var strategy = IngestStrategies.Index<TestDocument>(tc, customBootstrap);
+		var strategy = IngestStrategy.Index<TestDocument>(tc, customBootstrap);
 
 		strategy.Bootstrap.Should().BeSameAs(customBootstrap);
 	}
 
-	// --- IngestStrategies.DataStream ---
+	// --- IngestStrategy.DataStream ---
 
 	[Test]
 	public void DataStreamStrategyResolvesTemplateName()
 	{
 		var tc = CreateDataStreamContext();
-		var strategy = IngestStrategies.DataStream<TestDocument>(tc);
+		var strategy = IngestStrategy.DataStream<TestDocument>(tc);
 
 		strategy.TemplateName.Should().Be("logs-myapp");
 		strategy.TemplateWildcard.Should().Be("logs-myapp-*");
@@ -181,7 +181,7 @@ public class StrategyFactoryTests
 	public void DataStreamStrategyWithRetentionBootstrapsTheDataStreamTemplate()
 	{
 		var tc = CreateDataStreamContext();
-		var strategy = IngestStrategies.DataStream<TestDocument>(tc, "30d");
+		var strategy = IngestStrategy.DataStream<TestDocument>(tc, "30d");
 
 		strategy.Bootstrap.Steps.Select(x => x.GetType()).Should().Equal(typeof(ComponentTemplateStep), typeof(DataStreamTemplateStep));
 	}
@@ -190,19 +190,19 @@ public class StrategyFactoryTests
 	public void DataStreamStrategyThrowsWithoutDataStreamName()
 	{
 		var tc = CreateIndexContext(); // Index context, no DataStreamName
-		var act = () => IngestStrategies.DataStream<TestDocument>(tc);
+		var act = () => IngestStrategy.DataStream<TestDocument>(tc);
 
 		act.Should().Throw<InvalidOperationException>()
 			.WithMessage("*DataStreamName*");
 	}
 
-	// --- IngestStrategies.WiredStream ---
+	// --- IngestStrategy.WiredStream ---
 
 	[Test]
 	public void WiredStreamBootstrapsNothing()
 	{
 		var tc = CreateWiredStreamContext();
-		var strategy = IngestStrategies.WiredStream<TestDocument>(tc);
+		var strategy = IngestStrategy.WiredStream<TestDocument>(tc);
 
 		strategy.Bootstrap.Steps.Should().BeEmpty();
 	}
@@ -214,7 +214,7 @@ public class StrategyFactoryTests
 	public void WiredStreamUsesEndpointBulkPathPrefix(WiredStreamIngestEndpoint endpoint, string prefix)
 	{
 		var tc = CreateWiredStreamContext(endpoint);
-		var strategy = IngestStrategies.WiredStream<TestDocument>(tc);
+		var strategy = IngestStrategy.WiredStream<TestDocument>(tc);
 
 		strategy.Target.RefreshTargets.Should().Be(prefix);
 		strategy.Target.BulkUrl.Should().StartWith($"{prefix}/_bulk");

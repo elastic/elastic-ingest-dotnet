@@ -58,7 +58,7 @@ The data stream `IngestTarget` is automatically selected for `EntityTarget.DataS
 
 Data streams support two lifecycle approaches:
 
-- **Data stream lifecycle** (recommended): use `IngestStrategies.DataStream(context, "30d")` for automatic retention. See [data stream lifecycle](rollover/data-stream-lifecycle.md).
+- **Data stream lifecycle** (recommended): use `IngestStrategy.DataStream(context, "30d")` for automatic retention. See [data stream lifecycle](rollover/data-stream-lifecycle.md).
 - **ILM** (self-managed only): use `BootstrapPlans.DataStreamWithIlm(...)` for multi-phase lifecycle. See [ILM managed](rollover/ilm-managed.md).
 
 ## Related

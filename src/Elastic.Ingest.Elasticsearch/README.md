@@ -76,19 +76,19 @@ BulkResponse response = await sender.SendAsync(batch, ct);
 
 ## Targets and steps
 
-A channel writes to a target and bootstraps through a plan of steps; the zero-config path picks both from your mapping context. When you need more control, use the `IngestStrategies` and `BootstrapPlans` factory methods:
+A channel writes to a target and bootstraps through a plan of steps; the zero-config path picks both from your mapping context. When you need more control, use the `IngestStrategy` and `BootstrapPlans` factory methods:
 
 ```csharp
 // Data stream with 30-day retention
-var strategy = IngestStrategies.DataStream<LogEntry>(context, "30d");
+var strategy = IngestStrategy.DataStream<LogEntry>(context, "30d");
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, context);
 
 // Data stream with ILM policy
-var strategy = IngestStrategies.DataStream<LogEntry>(context,
+var strategy = IngestStrategy.DataStream<LogEntry>(context,
     BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 
 // Index with ILM policy
-var strategy = IngestStrategies.Index<Product>(context,
+var strategy = IngestStrategy.Index<Product>(context,
     BootstrapPlans.IndexWithIlm("products-policy"));
 ```
 

@@ -74,19 +74,19 @@ See [mapping context](getting-started/mapping-context.md) for the full reference
 
 ## Common setups
 
-When you need more control than zero-config provides, use the `IngestStrategies` and `BootstrapPlans` factory methods:
+When you need more control than zero-config provides, use the `IngestStrategy` and `BootstrapPlans` factory methods:
 
 ```csharp
 // Data stream with 30-day retention
-var strategy = IngestStrategies.DataStream<LogEntry>(context, "30d");
+var strategy = IngestStrategy.DataStream<LogEntry>(context, "30d");
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, context);
 
 // Data stream with ILM policy
-var strategy = IngestStrategies.DataStream<LogEntry>(context,
+var strategy = IngestStrategy.DataStream<LogEntry>(context,
     BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 
 // Index with ILM policy
-var strategy = IngestStrategies.Index<Product>(context,
+var strategy = IngestStrategy.Index<Product>(context,
     BootstrapPlans.IndexWithIlm("products-policy"));
 ```
 

@@ -96,7 +96,7 @@ public class BootstrapTests(IngestionCluster cluster) : IntegrationTestBase(clus
 			return; // ILM not available on this cluster (e.g. serverless)
 
 		var ctx = TestMappingContext.ProductCatalog.Context;
-		var strategy = IngestStrategies.Index<ProductCatalog>(ctx,
+		var strategy = IngestStrategy.Index<ProductCatalog>(ctx,
 			BootstrapPlans.IndexWithIlm("idx-products-policy"));
 		var options = new IngestChannelOptions<ProductCatalog>(Transport, strategy, ctx)
 		{

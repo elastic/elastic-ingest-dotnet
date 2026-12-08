@@ -52,7 +52,7 @@ public static partial class AuditContext;
 ## Channel setup
 
 ```csharp
-var strategy = IngestStrategies.DataStream<AuditEvent>(
+var strategy = IngestStrategy.DataStream<AuditEvent>(
     AuditContext.AuditEvent.Context,
     BootstrapPlans.DataStreamWithIlm("audit-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<AuditEvent>(transport, strategy, AuditContext.AuditEvent.Context);
@@ -96,7 +96,7 @@ var bootstrap = StepPlan.Create(BootstrapKeys.Available,
     new ComponentTemplateStep("audit-policy"),
     new DataStreamTemplateStep()
 ]);
-var strategy = IngestStrategies.DataStream<AuditEvent>(
+var strategy = IngestStrategy.DataStream<AuditEvent>(
     AuditContext.AuditEvent.Context, bootstrap);
 var options = new IngestChannelOptions<AuditEvent>(transport, strategy, AuditContext.AuditEvent.Context);
 ```

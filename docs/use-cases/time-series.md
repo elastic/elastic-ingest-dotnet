@@ -60,14 +60,14 @@ var transport = new DistributedTransport(
     new TransportConfiguration(new Uri("http://localhost:9200"))
 );
 
-var strategy = IngestStrategies.DataStream<LogEntry>(LoggingContext.LogEntry.Context, "30d");
+var strategy = IngestStrategy.DataStream<LogEntry>(LoggingContext.LogEntry.Context, "30d");
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
 using var channel = new IngestChannel<LogEntry>(options);
 
 await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 ```
 
-The `IngestStrategies.DataStream` factory creates a strategy that:
+The `IngestStrategy.DataStream` factory creates a strategy that:
 - Uses the data stream `IngestTarget`: `create` operations (append-only)
 - Bootstraps with `ComponentTemplateStep` + `DataStreamTemplateStep("30d")`
 - Sets 30-day data stream lifecycle retention
@@ -92,7 +92,7 @@ await channel.WaitForDrainAsync(TimeSpan.FromSeconds(10), ctx);
 For high-throughput scenarios, tune the buffer:
 
 ```csharp
-var strategy = IngestStrategies.DataStream<LogEntry>(LoggingContext.LogEntry.Context, "30d");
+var strategy = IngestStrategy.DataStream<LogEntry>(LoggingContext.LogEntry.Context, "30d");
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context)
 {
     BufferOptions = new BufferOptions
@@ -122,10 +122,10 @@ await channel.WaitForDrainAsync(TimeSpan.FromSeconds(60), ctx);
 
 ### Data stream lifecycle (recommended)
 
-Use the `IngestStrategies.DataStream` factory with a retention period. This embeds the retention in the index template and works on both serverless and self-managed Elasticsearch.
+Use the `IngestStrategy.DataStream` factory with a retention period. This embeds the retention in the index template and works on both serverless and self-managed Elasticsearch.
 
 ```csharp
-var strategy = IngestStrategies.DataStream<LogEntry>(LoggingContext.LogEntry.Context, "90d");
+var strategy = IngestStrategy.DataStream<LogEntry>(LoggingContext.LogEntry.Context, "90d");
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
 ```
 
@@ -134,7 +134,7 @@ var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingCon
 For multi-phase lifecycle policies (hot/warm/cold/delete), use the `BootstrapPlans.DataStreamWithIlm` factory:
 
 ```csharp
-var strategy = IngestStrategies.DataStream<LogEntry>(
+var strategy = IngestStrategy.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context,
     BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);

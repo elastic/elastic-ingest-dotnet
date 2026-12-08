@@ -22,24 +22,24 @@ The zero-config path (`new IngestChannelOptions<T>(transport, typeContext)`) pic
 
 ## Factory methods
 
-`IngestStrategies` composes a target, a bootstrap plan and the alias and rollover services for a type context. `BootstrapPlans` creates the plans:
+`IngestStrategy` composes a target, a bootstrap plan and the alias and rollover services for a type context. `BootstrapPlans` creates the plans:
 
 ```csharp
 // Auto-detect from type context (zero-config)
-var composed = IngestStrategies.ForContext<MyDoc>(context);
+var composed = IngestStrategy.Context<MyDoc>(context);
 
 // Data stream with retention
-var composed = IngestStrategies.DataStream<LogEntry>(context, "30d");
+var composed = IngestStrategy.DataStream<LogEntry>(context, "30d");
 
 // Data stream with an ILM policy
-var composed = IngestStrategies.DataStream<LogEntry>(context,
+var composed = IngestStrategy.DataStream<LogEntry>(context,
     BootstrapPlans.DataStreamWithIlm("my-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 
 // Index with an ILM policy
-var composed = IngestStrategies.Index<Product>(context, BootstrapPlans.IndexWithIlm("my-policy"));
+var composed = IngestStrategy.Index<Product>(context, BootstrapPlans.IndexWithIlm("my-policy"));
 
 // Wired stream (no steps)
-var composed = IngestStrategies.WiredStream<LogEntry>(context);
+var composed = IngestStrategy.WiredStream<LogEntry>(context);
 ```
 
 The plans are `DataStream()`, `DataStream("30d")`, `DataStreamWithIlm(...)`, `Index()`, `IndexWithIlm(...)` and `None()`.
