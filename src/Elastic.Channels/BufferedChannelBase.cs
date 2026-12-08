@@ -910,14 +910,14 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// <param name="source">The finite sequence to export.</param>
 	/// <param name="maxConcurrency">Maximum batches in flight, defaults to <see cref="MaxConcurrency"/>.</param>
 	/// <param name="ctx">Cancels the run.</param>
-	public IAsyncEnumerable<IngestProgress> IngestAllStreamAsync(IEnumerable<TEvent> source, int? maxConcurrency = null, CancellationToken ctx = default) =>
+	public IAsyncEnumerable<IngestProgress> IngestAllProgressAsync(IEnumerable<TEvent> source, int? maxConcurrency = null, CancellationToken ctx = default) =>
 		UpdateStream.RunAsync<IngestProgress>(
 			async (report, ct) => Final(await IngestAllAsync(source, maxConcurrency, p => report(p), ct).ConfigureAwait(false)),
 			ctx
 		);
 
-	/// <inheritdoc cref="IngestAllStreamAsync(IEnumerable{TEvent},int?,CancellationToken)"/>
-	public IAsyncEnumerable<IngestProgress> IngestAllStreamAsync(
+	/// <inheritdoc cref="IngestAllProgressAsync(IEnumerable{TEvent},int?,CancellationToken)"/>
+	public IAsyncEnumerable<IngestProgress> IngestAllProgressAsync(
 		IAsyncEnumerable<TEvent> source,
 		int? maxConcurrency = null,
 		CancellationToken ctx = default

@@ -97,7 +97,7 @@ Time goes through `BufferOptions.TimeProvider`; tests use the fake clock.
 
 ## Streaming updates
 
-`IngestAllAsync` returns when the run is over. `IngestAllStreamAsync` is the same run as an `IAsyncEnumerable`: it yields while the run goes, so a caller can `await foreach` and show progress, or stop early. There is no wrapper that turns the stream back into a result, the other method is that.
+`IngestAllAsync` returns when the run is over. `IngestAllProgressAsync` is the same run as an `IAsyncEnumerable`: it yields while the run goes, so a caller can `await foreach` and show progress, or stop early. There is no wrapper that turns the stream back into a result, the other method is that.
 
 - A channel yields `IngestProgress`. A sender yields `BulkIngestUpdate`: the progress and the failures of the batch that settled.
 - One update per settled batch, and one last update that is the end state: its counts equal the `IngestAllResult` the other method returns (invariant 9). In the sender's last update `Failures` is empty, every failure came with its batch.

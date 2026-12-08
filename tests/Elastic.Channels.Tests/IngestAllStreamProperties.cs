@@ -39,7 +39,7 @@ public class IngestAllStreamProperties
 			var result = await channel.IngestAllAsync(Events(n), concurrency);
 
 			var updates = new List<IngestProgress>();
-			var stream = async ? channel.IngestAllStreamAsync(AsyncEvents(n), concurrency) : channel.IngestAllStreamAsync(Events(n), concurrency);
+			var stream = async ? channel.IngestAllProgressAsync(AsyncEvents(n), concurrency) : channel.IngestAllProgressAsync(Events(n), concurrency);
 			await foreach (var u in stream)
 				updates.Add(u);
 
@@ -60,7 +60,7 @@ public class IngestAllStreamProperties
 	public async Task StoppingEarlyCancelsTheRun()
 	{
 		using var channel = new NoopBufferedChannel(new BufferOptions { OutboundBufferMaxSize = 10, ExportMaxConcurrency = 2 });
-		await foreach (var _ in channel.IngestAllStreamAsync(Events(10_000_000), 2))
+		await foreach (var _ in channel.IngestAllProgressAsync(Events(10_000_000), 2))
 			break;
 
 		// the enumeration returned, so the run is over: nothing is exporting

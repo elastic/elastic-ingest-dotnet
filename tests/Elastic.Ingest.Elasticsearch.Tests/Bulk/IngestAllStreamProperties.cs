@@ -37,8 +37,8 @@ public class IngestAllStreamProperties
 
 			var updates = new List<BulkIngestUpdate>();
 			var stream = x.async
-				? Sender(NewTransport()).IngestAllStreamAsync(Async(docs), options)
-				: Sender(NewTransport()).IngestAllStreamAsync(docs, options);
+				? Sender(NewTransport()).IngestAllProgressAsync(Async(docs), options)
+				: Sender(NewTransport()).IngestAllProgressAsync(docs, options);
 			await foreach (var u in stream)
 				updates.Add(u);
 
@@ -72,7 +72,7 @@ public class IngestAllStreamProperties
 		});
 		var docs = Enumerable.Range(0, 1_000_000).Select(i => new Doc($"id{i}", "n", i));
 
-		await foreach (var _ in Sender(t).IngestAllStreamAsync(docs, new IngestAllOptions { BatchSize = 10, MaxConcurrency = 2 }))
+		await foreach (var _ in Sender(t).IngestAllProgressAsync(docs, new IngestAllOptions { BatchSize = 10, MaxConcurrency = 2 }))
 			break;
 
 		// the enumeration only returns once the run is over: the count does not move any more
@@ -94,7 +94,7 @@ public class IngestAllStreamProperties
 
 		var act = async () =>
 		{
-			await foreach (var _ in Sender(ScriptedTransport.AlwaysSucceeds()).IngestAllStreamAsync(Faulting(), new IngestAllOptions { BatchSize = 10, MaxConcurrency = 1 }))
+			await foreach (var _ in Sender(ScriptedTransport.AlwaysSucceeds()).IngestAllProgressAsync(Faulting(), new IngestAllOptions { BatchSize = 10, MaxConcurrency = 1 }))
 			{ }
 		};
 
