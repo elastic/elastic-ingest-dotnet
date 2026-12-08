@@ -79,7 +79,7 @@ public sealed class SyncDriver(ModelCluster cluster, SyncKind kind)
 		var progress = new List<(string, string)>();
 		var requestsBefore = Cluster.Requests.Count;
 
-		ISyncOrchestrator<ModelDocument> orchestrator = Kind == SyncKind.Incremental
+		IIngestRun<ModelDocument> orchestrator = Kind == SyncKind.Incremental
 			? IngestWorkflows.IncrementalSync<ModelDocument>(Cluster.Transport, primary, secondary, o =>
 			{
 				o.BatchTimestamp = batch;
@@ -99,7 +99,7 @@ public sealed class SyncDriver(ModelCluster cluster, SyncKind kind)
 		using var _ = orchestrator;
 
 		var context = await orchestrator.StartAsync(method);
-		if (orchestrator is IDeltaSyncOrchestrator<ModelDocument> delta)
+		if (orchestrator is IDeltaIngestRun<ModelDocument> delta)
 			await foreach (var step in delta.BackfillRolledOverIndicesAsync())
 				progress.Add((step.Label, "backfill"));
 

@@ -12,11 +12,11 @@ using Elastic.Transport;
 namespace Elastic.Ingest.Elasticsearch;
 
 /// <summary>
-/// Common context returned by <see cref="ISyncOrchestrator{TEvent}.StartAsync"/>.
+/// Common context returned by <see cref="IIngestRun{TEvent}.StartAsync"/>.
 /// Concrete orchestrators return a richer subtype; callers using the interface
 /// receive this view.
 /// </summary>
-public interface ISyncOrchestratorContext
+public interface IIngestRunContext
 {
 	/// <summary> The resolved ingest strategy (Reindex or Multiplex). </summary>
 	IngestSyncStrategy Strategy { get; }
@@ -54,7 +54,7 @@ public interface ISyncOrchestratorContext
 /// the concrete type before handing off to code that targets this interface.
 /// </para>
 /// </summary>
-public interface ISyncOrchestrator<TEvent> : IDisposable where TEvent : class
+public interface IIngestRun<TEvent> : IDisposable where TEvent : class
 {
 	/// <summary> Writes a document to the run, without waiting. Returns <c>false</c> when it was not accepted. </summary>
 	bool TryWrite(TEvent item);
@@ -73,7 +73,7 @@ public interface ISyncOrchestrator<TEvent> : IDisposable where TEvent : class
 	/// Must be called before <see cref="IBufferedChannel{TEvent}.TryWrite"/> or
 	/// <see cref="CompleteAsync"/>.
 	/// </summary>
-	Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default);
+	Task<IIngestRunContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default);
 
 	/// <summary>
 	/// Drains buffered writes, propagates changes to the secondary index, and applies
@@ -94,7 +94,7 @@ public interface ISyncOrchestrator<TEvent> : IDisposable where TEvent : class
 	/// Registers a task that runs before channel bootstrap (e.g. creating synonym sets).
 	/// Returns <c>this</c> for chaining.
 	/// </summary>
-	ISyncOrchestrator<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task);
+	IIngestRun<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task);
 
 	/// <summary> The batch timestamp assigned when the orchestrator was created. </summary>
 	DateTimeOffset BatchTimestamp { get; }

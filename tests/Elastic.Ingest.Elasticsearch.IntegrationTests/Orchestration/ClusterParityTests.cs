@@ -57,14 +57,14 @@ public class ClusterParityTests(IngestionCluster cluster) : IntegrationTestBase(
 				var primary = ModelScenario.Context(prefix + "-primary", prefix + "-primary-search", fields, contentHash: true);
 				var secondary = ModelScenario.Context(prefix + "-secondary", prefix + "-secondary-search");
 				var pinned = batch;
-				ISyncOrchestrator<ModelDocument> run = kind == SyncKind.Incremental
+				IIngestRun<ModelDocument> run = kind == SyncKind.Incremental
 					? IngestWorkflows.IncrementalSync<ModelDocument>(real, primary, secondary, o => Configure(o, pinned))
 					: IngestWorkflows.DeltaSync<ModelDocument>(real, primary, secondary, o => Configure(o, pinned));
 				batch = batch.AddDays(1);
 				using (run)
 				{
 					var context = await run.StartAsync(BootstrapMethod.Failure);
-					if (run is IDeltaSyncOrchestrator<ModelDocument> delta)
+					if (run is IDeltaIngestRun<ModelDocument> delta)
 						await foreach (var _ in delta.BackfillRolledOverIndicesAsync()) { }
 					foreach (var (id, content) in docs)
 						run.TryWrite(new ModelDocument { Id = id, Content = content }).Should().BeTrue();

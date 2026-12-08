@@ -21,7 +21,7 @@ public static class IngestWorkflows
 	/// <param name="primary">The context of the primary index, where the documents are written to</param>
 	/// <param name="secondary">The context of the secondary index, which follows the primary</param>
 	/// <param name="configure">Sets the options of the workflow</param>
-	public static ISyncOrchestrator<TEvent> IncrementalSync<TEvent>(
+	public static IIngestRun<TEvent> IncrementalSync<TEvent>(
 		ITransport transport,
 		ElasticsearchTypeContext primary,
 		ElasticsearchTypeContext secondary,
@@ -47,13 +47,13 @@ public static class IngestWorkflows
 
 	/// <summary>
 	/// Every run sends the documents that changed: nothing is removed when it completes. A run that rolled an index over backfills it first,
-	/// through <see cref="IDeltaSyncOrchestrator{TEvent}.BackfillRolledOverIndicesAsync"/>.
+	/// through <see cref="IDeltaIngestRun{TEvent}.BackfillRolledOverIndicesAsync"/>.
 	/// </summary>
 	/// <param name="transport">The transport to Elasticsearch</param>
 	/// <param name="primary">The context of the primary index, where the documents are written to</param>
 	/// <param name="secondary">The context of the secondary index, which follows the primary</param>
 	/// <param name="configure">Sets the options of the workflow</param>
-	public static IDeltaSyncOrchestrator<TEvent> DeltaSync<TEvent>(
+	public static IDeltaIngestRun<TEvent> DeltaSync<TEvent>(
 		ITransport transport,
 		ElasticsearchTypeContext primary,
 		ElasticsearchTypeContext secondary,
@@ -76,7 +76,7 @@ public static class IngestWorkflows
 	}
 
 	/// <inheritdoc cref="IncrementalSync{TEvent}(ITransport, ElasticsearchTypeContext, ElasticsearchTypeContext, Action{IIncrementalSyncOptions{TEvent}})"/>
-	public static ISyncOrchestrator<TEvent> IncrementalSync<TEvent>(
+	public static IIngestRun<TEvent> IncrementalSync<TEvent>(
 		ITransport transport,
 		IStaticMappingResolver<TEvent> primary,
 		IStaticMappingResolver<TEvent> secondary,
@@ -101,7 +101,7 @@ public static class IngestWorkflows
 	}
 
 	/// <inheritdoc cref="DeltaSync{TEvent}(ITransport, ElasticsearchTypeContext, ElasticsearchTypeContext, Action{IDeltaSyncOptions{TEvent}})"/>
-	public static IDeltaSyncOrchestrator<TEvent> DeltaSync<TEvent>(
+	public static IDeltaIngestRun<TEvent> DeltaSync<TEvent>(
 		ITransport transport,
 		IStaticMappingResolver<TEvent> primary,
 		IStaticMappingResolver<TEvent> secondary,

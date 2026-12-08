@@ -53,7 +53,7 @@ public interface ISyncOptions<TEvent> where TEvent : class
 	Action<string, ReindexProgress>? OnReindexProgress { get; set; }
 
 	/// <summary>
-	/// Callback invoked when a rollover decision is made for an index during <see cref="ISyncOrchestrator{TEvent}.StartAsync"/>: once for the
+	/// Callback invoked when a rollover decision is made for an index during <see cref="IIngestRun{TEvent}.StartAsync"/>: once for the
 	/// primary and once for the secondary index.
 	/// </summary>
 	Action<IndexRolloverInfo>? OnRolloverDecision { get; set; }
@@ -114,10 +114,10 @@ internal sealed class DeltaSyncOptions<TEvent> : IDeltaSyncOptions<TEvent> where
 /// The delta sync workflow. Next to what every workflow does it backfills an index that rolled over, which has to finish before the first
 /// document is written.
 /// </summary>
-public interface IDeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent> where TEvent : class
+public interface IDeltaIngestRun<TEvent> : IIngestRun<TEvent> where TEvent : class
 {
 	/// <summary>
-	/// Fills the indices that rolled over during <see cref="ISyncOrchestrator{TEvent}.StartAsync"/> from the ones they replace, one step at a
+	/// Fills the indices that rolled over during <see cref="IIngestRun{TEvent}.StartAsync"/> from the ones they replace, one step at a
 	/// time. Cancellable and resumable: the next start finds the same pending backfills until the alias has swapped.
 	/// </summary>
 	System.Collections.Generic.IAsyncEnumerable<RolloverBackfillProgress> BackfillRolledOverIndicesAsync(CancellationToken ct = default);

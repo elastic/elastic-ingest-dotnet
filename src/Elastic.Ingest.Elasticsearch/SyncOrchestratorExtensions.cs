@@ -10,10 +10,10 @@ using Elastic.Channels;
 
 namespace Elastic.Ingest.Elasticsearch;
 
-/// <summary>The outcome of <see cref="SyncOrchestratorExtensions.IngestAllAsync{TEvent}(ISyncOrchestrator{TEvent},IEnumerable{TEvent},BootstrapMethod,TimeSpan?,CancellationToken)"/>.</summary>
+/// <summary>The outcome of <see cref="SyncOrchestratorExtensions.IngestAllAsync{TEvent}(IIngestRun{TEvent},IEnumerable{TEvent},BootstrapMethod,TimeSpan?,CancellationToken)"/>.</summary>
 public sealed class OrchestratedIngestResult
 {
-	internal OrchestratedIngestResult(long read, bool completed, ISyncOrchestratorContext context)
+	internal OrchestratedIngestResult(long read, bool completed, IIngestRunContext context)
 	{
 		Read = read;
 		Completed = completed;
@@ -24,13 +24,13 @@ public sealed class OrchestratedIngestResult
 	public long Read { get; }
 
 	/// <summary>
-	/// The result of <see cref="ISyncOrchestrator{TEvent}.CompleteAsync"/>: <c>true</c> when every channel drained and the aliases moved,
+	/// The result of <see cref="IIngestRun{TEvent}.CompleteAsync"/>: <c>true</c> when every channel drained and the aliases moved,
 	/// <c>false</c> when a channel did not drain in time and nothing was changed.
 	/// </summary>
 	public bool Completed { get; }
 
-	/// <summary>What <see cref="ISyncOrchestrator{TEvent}.StartAsync"/> resolved.</summary>
-	public ISyncOrchestratorContext Context { get; }
+	/// <summary>What <see cref="IIngestRun{TEvent}.StartAsync"/> resolved.</summary>
+	public IIngestRunContext Context { get; }
 }
 
 /// <summary>Loading a finite source through a sync orchestrator.</summary>
@@ -45,11 +45,11 @@ public static class SyncOrchestratorExtensions
 	/// <param name="orchestrator">A new orchestrator.</param>
 	/// <param name="source">The documents.</param>
 	/// <param name="method">How the target is bootstrapped.</param>
-	/// <param name="drainMaxWait">How long each channel gets to drain, see <see cref="ISyncOrchestrator{TEvent}.CompleteAsync"/>.</param>
+	/// <param name="drainMaxWait">How long each channel gets to drain, see <see cref="IIngestRun{TEvent}.CompleteAsync"/>.</param>
 	/// <param name="ctx">Cancels the reading, the writes and the completion.</param>
 	/// <exception cref="InvalidOperationException">The orchestrator stopped accepting documents while the source was read.</exception>
 	public static async Task<OrchestratedIngestResult> IngestAllAsync<TEvent>(
-		this ISyncOrchestrator<TEvent> orchestrator,
+		this IIngestRun<TEvent> orchestrator,
 		IEnumerable<TEvent> source,
 		BootstrapMethod method,
 		TimeSpan? drainMaxWait = null,
@@ -67,9 +67,9 @@ public static class SyncOrchestratorExtensions
 		return new OrchestratedIngestResult(read, completed, context);
 	}
 
-	/// <inheritdoc cref="IngestAllAsync{TEvent}(ISyncOrchestrator{TEvent},IEnumerable{TEvent},BootstrapMethod,TimeSpan?,CancellationToken)"/>
+	/// <inheritdoc cref="IngestAllAsync{TEvent}(IIngestRun{TEvent},IEnumerable{TEvent},BootstrapMethod,TimeSpan?,CancellationToken)"/>
 	public static async Task<OrchestratedIngestResult> IngestAllAsync<TEvent>(
-		this ISyncOrchestrator<TEvent> orchestrator,
+		this IIngestRun<TEvent> orchestrator,
 		IAsyncEnumerable<TEvent> source,
 		BootstrapMethod method,
 		TimeSpan? drainMaxWait = null,
@@ -87,7 +87,7 @@ public static class SyncOrchestratorExtensions
 		return new OrchestratedIngestResult(read, completed, context);
 	}
 
-	private static async Task WriteAsync<TEvent>(ISyncOrchestrator<TEvent> orchestrator, TEvent document, CancellationToken ctx) where TEvent : class
+	private static async Task WriteAsync<TEvent>(IIngestRun<TEvent> orchestrator, TEvent document, CancellationToken ctx) where TEvent : class
 	{
 		if (!await orchestrator.WaitToWriteAsync(document, ctx).ConfigureAwait(false))
 			throw new InvalidOperationException("The orchestrator stopped accepting documents while the source was read, nothing was completed.");

@@ -33,7 +33,7 @@ namespace Elastic.Ingest.Elasticsearch
     Manual = 0
     BeforeFirstExport = 1
 
-  class DeltaOrchestratorContext<TEvent> : ISyncOrchestratorContext where TEvent : class
+  class DeltaOrchestratorContext<TEvent> : IIngestRunContext where TEvent : class
     DeltaOrchestratorContext()
     DateTimeOffset BatchTimestamp { get; init; }
     IReadOnlyList<RolloverBackfillTask> PendingRolloverBackfills { get; init; }
@@ -45,11 +45,11 @@ namespace Elastic.Ingest.Elasticsearch
     string SecondaryWriteAlias { get; init; }
     IngestSyncStrategy Strategy { get; init; }
 
+  interface IDeltaIngestRun<TEvent> : IIngestRun<TEvent>, IDisposable where TEvent : class
+    IAsyncEnumerable<RolloverBackfillProgress> BackfillRolledOverIndicesAsync(CancellationToken ct = default)
+
   interface IDeltaSyncOptions<TEvent> : ISyncOptions<TEvent> where TEvent : class
     Func<DeltaOrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; set; }
-
-  interface IDeltaSyncOrchestrator<TEvent> : ISyncOrchestrator<TEvent>, IDisposable where TEvent : class
-    IAsyncEnumerable<RolloverBackfillProgress> BackfillRolledOverIndicesAsync(CancellationToken ct = default)
 
   interface IElasticsearchEventWriter<TEvent>
     Action<ArrayBufferWriter<byte>, TEvent>? WriteToArrayBuffer { get; set; }
@@ -60,17 +60,7 @@ namespace Elastic.Ingest.Elasticsearch
     Action<string, DeleteByQueryProgress>? OnDeleteByQueryProgress { get; set; }
     Func<OrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; set; }
 
-  interface ISyncOptions<TEvent> where TEvent : class
-    string? BatchIndexDateField { get; set; }
-    DateTimeOffset? BatchTimestamp { get; set; }
-    Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
-    Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
-    string? LastUpdatedField { get; set; }
-    Action<string, ReindexProgress>? OnReindexProgress { get; set; }
-    Action<IndexRolloverInfo>? OnRolloverDecision { get; set; }
-    AiIndexActor? Provenance { get; set; }
-
-  interface ISyncOrchestratorContext
+  interface IIngestRunContext
     DateTimeOffset BatchTimestamp { get; }
     string PrimaryReadAlias { get; }
     IndexRolloverInfo? PrimaryRollover { get; }
@@ -80,16 +70,26 @@ namespace Elastic.Ingest.Elasticsearch
     string SecondaryWriteAlias { get; }
     IngestSyncStrategy Strategy { get; }
 
-  interface ISyncOrchestrator<TEvent> : IDisposable where TEvent : class
+  interface IIngestRun<TEvent> : IDisposable where TEvent : class
     DateTimeOffset BatchTimestamp { get; }
     IngestSyncStrategy Strategy { get; }
-    ISyncOrchestrator<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
+    IIngestRun<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
     Task<bool> CompleteAsync(TimeSpan? drainMaxWait = default, CancellationToken ctx = default)
-    Task<ISyncOrchestratorContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
+    Task<IIngestRunContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default)
     bool TryWrite(TEvent item)
     bool TryWriteMany(IEnumerable<TEvent> events)
     Task<bool> WaitToWriteAsync(TEvent item, CancellationToken ctx = default)
     Task<bool> WaitToWriteManyAsync(IEnumerable<TEvent> events, CancellationToken ctx = default)
+
+  interface ISyncOptions<TEvent> where TEvent : class
+    string? BatchIndexDateField { get; set; }
+    DateTimeOffset? BatchTimestamp { get; set; }
+    Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
+    Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
+    string? LastUpdatedField { get; set; }
+    Action<string, ReindexProgress>? OnReindexProgress { get; set; }
+    Action<IndexRolloverInfo>? OnRolloverDecision { get; set; }
+    AiIndexActor? Provenance { get; set; }
 
   record IndexRolloverInfo : IEquatable<IndexRolloverInfo>
     protected IndexRolloverInfo(IndexRolloverInfo original)
@@ -188,17 +188,17 @@ namespace Elastic.Ingest.Elasticsearch
     Multiplex = 1
 
   static class IngestWorkflows
-    static IDeltaSyncOrchestrator<TEvent> DeltaSync<TEvent>(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary, Action<IDeltaSyncOptions<TEvent>>? configure = null) where TEvent : class
-    static IDeltaSyncOrchestrator<TEvent> DeltaSync<TEvent>(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary, Action<IDeltaSyncOptions<TEvent>>? configure = null) where TEvent : class
-    static ISyncOrchestrator<TEvent> IncrementalSync<TEvent>(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary, Action<IIncrementalSyncOptions<TEvent>>? configure = null) where TEvent : class
-    static ISyncOrchestrator<TEvent> IncrementalSync<TEvent>(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary, Action<IIncrementalSyncOptions<TEvent>>? configure = null) where TEvent : class
+    static IDeltaIngestRun<TEvent> DeltaSync<TEvent>(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary, Action<IDeltaSyncOptions<TEvent>>? configure = null) where TEvent : class
+    static IDeltaIngestRun<TEvent> DeltaSync<TEvent>(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary, Action<IDeltaSyncOptions<TEvent>>? configure = null) where TEvent : class
+    static IIngestRun<TEvent> IncrementalSync<TEvent>(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary, Action<IIncrementalSyncOptions<TEvent>>? configure = null) where TEvent : class
+    static IIngestRun<TEvent> IncrementalSync<TEvent>(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary, Action<IIncrementalSyncOptions<TEvent>>? configure = null) where TEvent : class
 
   sealed class OrchestratedIngestResult
     bool Completed { get; }
-    ISyncOrchestratorContext Context { get; }
+    IIngestRunContext Context { get; }
     long Read { get; }
 
-  class OrchestratorContext<TEvent> : ISyncOrchestratorContext where TEvent : class
+  class OrchestratorContext<TEvent> : IIngestRunContext where TEvent : class
     OrchestratorContext()
     DateTimeOffset BatchTimestamp { get; init; }
     string PrimaryReadAlias { get; init; }
@@ -237,8 +237,8 @@ namespace Elastic.Ingest.Elasticsearch
     static bool operator !=(RolloverBackfillTask? left, RolloverBackfillTask? right)
 
   static class SyncOrchestratorExtensions
-    static Task<OrchestratedIngestResult> IngestAllAsync<TEvent>(this ISyncOrchestrator<TEvent> orchestrator, IAsyncEnumerable<TEvent> source, BootstrapMethod method, TimeSpan? drainMaxWait = default, CancellationToken ctx = default) where TEvent : class
-    static Task<OrchestratedIngestResult> IngestAllAsync<TEvent>(this ISyncOrchestrator<TEvent> orchestrator, IEnumerable<TEvent> source, BootstrapMethod method, TimeSpan? drainMaxWait = default, CancellationToken ctx = default) where TEvent : class
+    static Task<OrchestratedIngestResult> IngestAllAsync<TEvent>(this IIngestRun<TEvent> orchestrator, IAsyncEnumerable<TEvent> source, BootstrapMethod method, TimeSpan? drainMaxWait = default, CancellationToken ctx = default) where TEvent : class
+    static Task<OrchestratedIngestResult> IngestAllAsync<TEvent>(this IIngestRun<TEvent> orchestrator, IEnumerable<TEvent> source, BootstrapMethod method, TimeSpan? drainMaxWait = default, CancellationToken ctx = default) where TEvent : class
 
 namespace Elastic.Ingest.Elasticsearch.Bulk
   readonly struct BulkAction

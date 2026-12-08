@@ -22,7 +22,7 @@ namespace Elastic.Ingest.Elasticsearch.Tests.Bulk;
 /// </summary>
 public class OrchestratorSequenceTests
 {
-	private static ISyncOrchestrator<TestDocument> Create(bool delta, ScriptedTransport t, FakeTimeProvider time)
+	private static IIngestRun<TestDocument> Create(bool delta, ScriptedTransport t, FakeTimeProvider time)
 	{
 		var primary = OrchestratorDrainTests.Context("primary-docs", "primary-search", "primary-docs-*");
 		var secondary = OrchestratorDrainTests.Context("secondary-docs", "secondary-search", "secondary-docs-*");
