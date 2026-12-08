@@ -76,6 +76,7 @@ A context the generator cannot write is reported where it is declared, and nothi
 | `EMAP006` | a document type is registered twice in one context without a different `Variant` |
 | `EMAP007` | a `[BatchIndexDate]` or `[LastUpdated]` property is not a `DateTimeOffset` or `DateTime` |
 | `EMAP008` | the project's language version is older than C# 11 |
+| `EMAP009` | `Shards` is 0 or below -1, or `Replicas` is below -1 (-1 omits the setting) |
 | `ELASTIC001` | `[AiEnrichment<T>]` is applied twice for one document type |
 
 A document type that is not public gets `internal` extension methods and resolver, and an `[Id]` or `[ContentHash]` property can be of any type (an `int` or a `Guid` is written as text).

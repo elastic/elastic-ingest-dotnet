@@ -180,15 +180,13 @@ Set `MappingVersion` to a version string parseable by `System.Version` (e.g. `"1
 
 **Application assembly version (via attribute):**
 
-Use `MappingVersionFromAssembly` to automatically resolve the version from your application's assembly at runtime. The source generator emits code that reads `typeof(YourMappingContext).Assembly.GetName().Version` — so the version tracks your project's `<Version>` or `<AssemblyVersion>` MSBuild property:
+Use `MappingVersion = MappingVersions.FromAssembly` to automatically resolve the version from your application's assembly at runtime. The source generator emits code that reads `typeof(YourMappingContext).Assembly.GetName().Version` — so the version tracks your project's `<Version>` or `<AssemblyVersion>` MSBuild property:
 
 ```csharp
-[Index<Product>(Name = "products", MappingVersionFromAssembly = true)]
+[Index<Product>(Name = "products", MappingVersion = MappingVersions.FromAssembly)]
 
-[DataStream<LogEntry>(Type = "logs", Dataset = "myapp", MappingVersionFromAssembly = true)]
+[DataStream<LogEntry>(Type = "logs", Dataset = "myapp", MappingVersion = MappingVersions.FromAssembly)]
 ```
-
-When both `MappingVersionFromAssembly` and `MappingVersion` are set, `MappingVersionFromAssembly` takes precedence.
 
 **Programmatic usage:**
 

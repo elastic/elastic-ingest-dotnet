@@ -295,11 +295,9 @@ internal static class ContextEmitter
 		else
 			sb.AppendLine($"{indent}\t\tAiEnrichmentProvider: null,");
 
-		// MappingVersion from [Index] or [DataStream] attribute
-		// MappingVersionFromAssembly takes precedence over MappingVersion
-		var useAssemblyVersion = (reg.IndexConfig?.MappingVersionFromAssembly ?? false) || (reg.DataStreamConfig?.MappingVersionFromAssembly ?? false);
+		// MappingVersion from [Index] or [DataStream] attribute; MappingVersions.FromAssembly asks for the assembly version
 		var mappingVersion = reg.IndexConfig?.MappingVersion ?? reg.DataStreamConfig?.MappingVersion;
-		if (useAssemblyVersion)
+		if (mappingVersion == "{assembly}")
 			sb.AppendLine($"{indent}\t\tMappingVersion: typeof({model.ContextTypeName}).Assembly.GetName().Version?.ToString(),");
 		else if (mappingVersion != null)
 			sb.AppendLine($"{indent}\t\tMappingVersion: \"{mappingVersion}\",");
