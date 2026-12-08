@@ -7,9 +7,7 @@ navigation_title: Mapping merge
 When multiple document types share analysis components or field structures, you can merge one type's generated mapping and analysis into another. This avoids duplicating configuration and enables superset indices (one index holding multiple document shapes).
 
 :::{important}
-:::{note}
-**Conflict rule:** The local definition always wins. A name or path already present on the builder is never overwritten by a merge source. No exception is thrown for conflicts.
-:::
+**Conflict rule:** the local definition always wins. A name or path already present on the builder is never overwritten by a merge source, and a clash with a merge source does not throw. When two merge sources define the same name, the first one you merge wins.
 :::
 
 ## MappingsBuilder.Merge
@@ -23,7 +21,13 @@ public MappingsBuilder<Product> ConfigureMappings(MappingsBuilder<Product> mappi
     mappings.Merge<OtherDocument>(MyContext.OtherDocument);
 ```
 
-Every field path present on `OtherDocument` that is **not** already present on `Product` is added.
+Merging adds three things from `OtherDocument` that `Product` does not already have:
+
+- every field path, including the sub-fields of an object that `Product` also has
+- every runtime field
+- every dynamic template, by name
+
+`dynamic`, `_source` and `_meta` of the source are not copied. They describe the document type that owns the mapping, not its fields.
 
 ### Merge with overrides
 
@@ -57,7 +61,47 @@ public AnalysisBuilder ConfigureAnalysis(AnalysisBuilder analysis) =>
         .Merge<OtherDocument>(MyContext.OtherDocument);
 ```
 
-Same conflict rule: names already defined locally are never overwritten.
+Same conflict rule: names already defined locally are never overwritten, and a name defined by two merge sources keeps the first.
+
+:::{note}
+`Merge` does not throw for a name clash, but a name defined twice directly on the same builder does: `Build()` throws an `ArgumentException` such as `The analyzer 'x' is defined more than once`. See [analysis validation](analysis.md#validation).
+:::
+
+## What an override does to a field
+
+A field that `ConfigureMappings` or a `Merge` override configures is not always a new field: the generated mapping may already have it. What happens depends on the type the override gives it:
+
+| The override gives the field | Result |
+|---|---|
+| The **same type** as the generated field | It adds to the field. Keys of the generated definition stay unless the override sets them, and a sub-field or sub-property the override declares wins over the generated one with the same name. |
+| **Another type** | It replaces the definition. Keys the new type does not have are dropped, and only the `properties` (object, nested) or `fields` (a leaf) the new type can have are kept. |
+
+```csharp
+public class Article
+{
+    [Text(Analyzer = "english", Norms = false)]
+    public string Title { get; set; }
+}
+
+public MappingsBuilder<Article> ConfigureMappings(MappingsBuilder<Article> mappings) => mappings
+    .AddField("title.raw", f => f.Keyword());
+```
+
+The generated `title` keeps its `analyzer` and `norms` and gains the `raw` multi-field next to the `keyword` one the generator already added:
+
+```json
+"title": {
+  "type": "text", "analyzer": "english", "norms": false,
+  "fields": {
+    "keyword": { "type": "keyword", "ignore_above": 256 },
+    "raw": { "type": "keyword", "ignore_above": 256 }
+  }
+}
+```
+
+Had the override given `title` another type, for example `AddField("title", f => f.Keyword())`, the result would be `{ "type": "keyword", "fields": { "keyword": { ... } } }`. The `analyzer` and `norms` are gone, because Elasticsearch rejects them on a `keyword` field. Only the multi-fields survive.
+
+A merge source never changes the type of a field the target has. When the source maps the same name as another kind of field, only what the target's field can hold is added: sub-properties for an object or nested field, multi-fields for a leaf.
 
 ## Use case: superset index
 
@@ -96,7 +140,7 @@ Adds a sub-field under an existing leaf field's `fields` container:
 
 ```csharp
 mappings.AddField("title.raw", f => f.Keyword().IgnoreAbove(256));
-// Result: "title": { "type": "text", "fields": { "raw": { "type": "keyword" } } }
+// Result: "title": { "type": "text", "fields": { "keyword": { ... }, "raw": { "type": "keyword", "ignore_above": 256 } } }
 ```
 
 ### AddProperty: add a sub-property
@@ -117,7 +161,18 @@ The generator reports diagnostics (`EMAP001`, `EMAP002`) if you use the wrong me
 When the channel bootstraps, mappings are composed in this order:
 
 1. Generated base mapping from field attributes on the CLR type
-2. `ConfigureMappings` overrides (`AddField`, `AddProperty`, generated extension methods)
-3. Merge sources (additive, local always wins)
+2. `ConfigureMappings` field overrides (`AddField`, `AddProperty`, generated extension methods), shallow paths before deep ones, so a parent is always there before its children
+3. Runtime fields (added to the `runtime` section)
 4. Dynamic templates (appended in declaration order)
-5. Runtime fields (appended to the `runtime` section)
+5. Merge sources, last and additively: whatever the mapping already has, from steps 1 to 4, wins
+
+```mermaid
+flowchart LR
+    A["1 Generated base mapping"] --> B["2 Field overrides<br/>AddField, AddProperty, extensions"]
+    B --> C["3 Runtime fields"]
+    C --> D["4 Dynamic templates"]
+    D --> E["5 Merge sources<br/>additive, the target wins"]
+    E --> F["Mappings JSON"]
+```
+
+Because merge sources come last, a field or dynamic template you declare on the target always beats one a source brings. `Merge<TOther>(resolver, overrides)` applies its `overrides` to the source's mapping first and then merges the result as a source.

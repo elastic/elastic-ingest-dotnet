@@ -56,7 +56,7 @@ Any placeholder that is not a well-known name becomes a **required** `string` pa
 The names `{env}`, `{environment}`, and `{namespace}` are treated specially:
 
 - They become **optional** `string?` parameters with a default of `null`
-- When `null`, they resolve from environment variables: `DOTNET_ENVIRONMENT` > `ASPNETCORE_ENVIRONMENT` > `ENVIRONMENT` > `"development"`
+- When `null`, they resolve from environment variables: `DOTNET_ENVIRONMENT` > `ASPNETCORE_ENVIRONMENT` > `ENVIRONMENT` > `"dev"`
 - They are always placed **last** in the method signature, after all custom placeholders
 
 ```csharp
