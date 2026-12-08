@@ -107,11 +107,11 @@ public sealed class AnalysisBuilder
 	/// </summary>
 	public AnalysisSettings Build()
 	{
-		var analyzers = _analyzers.ToDictionary(x => x.Name, x => x.Definition);
-		var tokenizers = _tokenizers.ToDictionary(x => x.Name, x => x.Definition);
-		var tokenFilters = _tokenFilters.ToDictionary(x => x.Name, x => x.Definition);
-		var normalizers = _normalizers.ToDictionary(x => x.Name, x => x.Definition);
-		var charFilters = _charFilters.ToDictionary(x => x.Name, x => x.Definition);
+		var analyzers = ToDictionary(_analyzers, "analyzer");
+		var tokenizers = ToDictionary(_tokenizers, "tokenizer");
+		var tokenFilters = ToDictionary(_tokenFilters, "token filter");
+		var normalizers = ToDictionary(_normalizers, "normalizer");
+		var charFilters = ToDictionary(_charFilters, "char filter");
 
 		foreach (var source in _mergeSources)
 		{
@@ -123,6 +123,22 @@ public sealed class AnalysisBuilder
 		}
 
 		return new(analyzers, tokenizers, tokenFilters, normalizers, charFilters);
+
+		static Dictionary<string, TDefinition> ToDictionary<TDefinition>(List<(string Name, TDefinition Definition)> components, string kind)
+		{
+			var result = new Dictionary<string, TDefinition>(components.Count);
+			foreach (var (name, definition) in components)
+			{
+				if (result.ContainsKey(name))
+					throw new ArgumentException(
+						$"The {kind} '{name}' is defined more than once; names must be unique within an analysis configuration.",
+						nameof(name)
+					);
+
+				result[name] = definition;
+			}
+			return result;
+		}
 
 		static void AddMissing<TDefinition>(Dictionary<string, TDefinition> target, IReadOnlyDictionary<string, TDefinition> source)
 		{
