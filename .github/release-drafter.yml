@@ -8,6 +8,9 @@ name-template: '$RESOLVED_VERSION'
 tag-template: '$RESOLVED_VERSION'
 change-template: '- $TITLE by @$AUTHOR in #$NUMBER'
 template: |
+  Migrating from an earlier release: see the [migration guide](https://github.com/$OWNER/$REPOSITORY/blob/main/docs/migration.md).
+  A pull request with both the `breaking` and a `feature` label (the assembly-differ check sets both) is listed under each: trim the duplicates by hand before publishing.
+
   $CHANGES
 
   **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_VERSION
