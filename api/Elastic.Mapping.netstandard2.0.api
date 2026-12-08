@@ -334,6 +334,11 @@ namespace Elastic.Mapping
     AiInfrastructure CreateInfrastructure(string lookupIndexName)
     string? ParseResponse(string llmResponse, IReadOnlyCollection<string> enrichedFields)
 
+  interface IConfigureElasticsearch<TDocument> where TDocument : class
+    IReadOnlyDictionary<string, string>? IndexSettings { get; }
+    AnalysisBuilder ConfigureAnalysis(AnalysisBuilder analysis)
+    MappingsBuilder<TDocument> ConfigureMappings(MappingsBuilder<TDocument> mappings)
+
   interface IElasticsearchMappingContext
     IReadOnlyDictionary<Type, TypeFieldMetadata> All { get; }
 
