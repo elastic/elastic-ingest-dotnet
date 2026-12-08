@@ -63,7 +63,7 @@ Two modes control behavior when the inbound buffer is full:
 | `BoundedChannelFullMode.Wait` (default) | `WaitToWriteAsync` blocks the producer until space is available |
 | `BoundedChannelFullMode.DropWrite` | Drops the item and invokes the `BufferItemDropped` callback |
 
-When the number of inflight events approaches `InboundBufferMaxSize - DrainSize`, `WaitToWriteAsync` applies incremental 100ms delays (up to 1 second) to slow producers before the channel fills completely.
+When the number of inflight events approaches `InboundBufferMaxSize - DrainSize`, `WaitToWriteAsync` waits for room, up to one second in all, to slow producers before the channel fills completely.
 
 `TryWrite` is non-blocking and returns `false` if the buffer is full.
 
@@ -86,9 +86,12 @@ When an export fails or returns retryable items:
 3. Each retry waits according to `ExportBackoffPeriod` (default: `2 * (attempt + 1)` seconds)
 
 For Elasticsearch specifically:
-- HTTP 429 (Too Many Requests) and 503 (Service Unavailable) retry the entire batch
-- HTTP 500-599 retries individual failed items
-- Items with non-2xx status codes that aren't retryable are rejected
+- HTTP 429 (Too Many Requests) and 503 (Service Unavailable) for the whole request retry the entire batch
+- Items that failed with 429, 502, 503 or 504 are retried individually
+- A 502 or 504 for the whole request is reported, not sent again: a gateway may have passed the request on
+- Items with other non-2xx status codes are rejected
+
+[Failure handling](../channels/failure-handling.md) lists every outcome and the callback that reports it.
 
 ## Drain
 
@@ -104,7 +107,7 @@ The drain:
 3. Waits for all export operations to complete
 4. Respects the timeout -- returns when complete or when time expires
 
-If `maxWait` is `null`, the drain waits indefinitely, scaling the timeout based on the number of pending export batches.
+If `maxWait` is `null`, the drain waits for an estimate: the request timeout times the exports still to run, plus the backoff of their retries. It returns `true` when the channel drained and `false` when the wait ran out.
 
 ## BufferOptions reference
 

@@ -1,12 +1,12 @@
 # Elastic.Ingest.Elasticsearch
 
+Write documents to Elasticsearch from .NET. You declare what a document looks like and where it goes. The library batches the documents into `_bulk` requests, sends them concurrently, retries what the cluster rejects, applies backpressure when it is overloaded, and creates the templates and indices the documents need.
+
 ## Why this library?
 
-The Elasticsearch `_bulk` API is the fast path for writing documents, but using it well is hard. You need to batch documents efficiently, handle backpressure when the cluster is overloaded, retry transient failures with exponential backoff, manage index templates and component templates, and coordinate lifecycle policies -- all while keeping your application responsive.
+The `_bulk` API is the fast path for writing documents, but using it well takes work. You need to batch documents, handle backpressure, retry transient failures with a backoff, manage component and index templates, and coordinate lifecycle policies, all while keeping your application responsive. `Elastic.Ingest.Elasticsearch` does that for you.
 
-`Elastic.Ingest.Elasticsearch` handles all of that. You define your document type, declare how it maps to Elasticsearch, and the library gives you a production-ready ingestion channel that auto-configures itself from your declaration.
-
-## Simplest example
+## A 30-second example
 
 **1. Define a document and its Elasticsearch mapping:**
 
@@ -50,7 +50,7 @@ foreach (var product in products)
 await channel.WaitForDrainAsync(TimeSpan.FromSeconds(10), ctx);
 ```
 
-That's it. No configuration, no template JSON, no bulk request assembly. From `[Index<Product>]`, the channel inferred: target an index named `products`, create component and index templates, use `index` operations for the bulk API, and create a new index on each bootstrap.
+No template JSON, no bulk request assembly. From `[Index<Product>]` the channel works out that it writes to an index named `products`, which templates to create, and which bulk operation to use.
 
 ## How the pieces connect
 
@@ -61,60 +61,36 @@ That's it. No configuration, no template JSON, no bulk request assembly. From `[
   [Index<>] declaration          ↓                                    Index templates
   [DataStream<>]               IngestChannel                       →  _bulk API
   [WiredStream<>]                ↓
-                               Auto-resolved target and steps:
-                                 • EntityTarget    → Index / DataStream / WiredStream
-                                 • Bootstrap       → Templates, ILM, lifecycle
-                                 • Ingest          → Bulk operation headers
-                                 • Alias           → Read/write aliases
+                               Resolved from the mapping context:
+                                 • Target     → index / data stream / wired stream
+                                 • Bootstrap  → templates, ILM, lifecycle (a step plan)
+                                 • Alias      → read and write aliases
 ```
 
-`Elastic.Mapping` attributes on your document class describe the Elasticsearch field mapping. The target-specific attributes (`[Index<T>]`, `[DataStream<T>]`, `[WiredStream<T>]`) on your mapping context declare the target, naming, and optional aliases. The channel reads this context and auto-resolves the target, steps and aliases.
+The attributes on your document class describe the fields. The `[Index<T>]`, `[DataStream<T>]` or `[WiredStream<T>]` attribute on the mapping context says where the documents go. The channel reads that context and resolves the rest.
 
-See [mapping context](getting-started/mapping-context.md) for the full reference on how attribute parameters drive that selection.
+## The packages
 
-## Common setups
+| Package | What it is for |
+|---------|----------------|
+| `Elastic.Ingest.Elasticsearch` | Channels, targets, steps and workflows for Elasticsearch. Start here. |
+| `Elastic.Mapping` | Attributes and the source generator for mappings, settings and analysis (comes with the package above) |
+| `Elastic.Channels` | The buffered channel for any destination, with no Elasticsearch in it |
+| `Elastic.Ingest.Transport` | Channels on `Elastic.Transport` (comes with the package above) |
 
-When you need more control than zero-config provides, use the `IngestStrategy` and `BootstrapPlans` factory methods:
+[Install and packages](getting-started/install-and-packages.md) says which package you need and which frameworks it supports.
 
-```csharp
-// Data stream with 30-day retention
-var strategy = IngestStrategy.DataStream<LogEntry>(context, "30d");
-var options = new IngestChannelOptions<LogEntry>(transport, strategy, context);
+## Where to go next
 
-// Data stream with ILM policy
-var strategy = IngestStrategy.DataStream<LogEntry>(context,
-    BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
+The documentation is a path. Read it top to bottom, or jump to the part you need.
 
-// Index with ILM policy
-var strategy = IngestStrategy.Index<Product>(context,
-    BootstrapPlans.IndexWithIlm("products-policy"));
-```
-
-See [concepts](concepts/index.md) for the factory methods and customization options.
-
-## Install
-
-```shell
-dotnet add package Elastic.Ingest.Elasticsearch
-```
-
-`Elastic.Mapping` is included as a transitive dependency.
-
-| Package | Description |
-|---------|-------------|
-| `Elastic.Ingest.Elasticsearch` | Channels, targets, steps and workflows |
-| `Elastic.Mapping` | Source-generated mapping contexts (transitive) |
-| `Elastic.Channels` | Buffered channel infrastructure (transitive) |
-| `Elastic.Ingest.Transport` | Transport extensions (transitive) |
-
-## Documentation
-
-- [Getting started](getting-started/index.md): install, define documents, create your first channel
-- [Channels](channels/index.md): buffer tuning, callbacks, serialization
-- [Architecture](architecture/index.md): how the two-stage buffered pipeline works
-- [Index management](index-management/index.md): indices, data streams, Streams (classic/wired), rollover, and lifecycle
-- [Concepts](concepts/index.md): targets, steps and workflows, and the factory methods
-- [Orchestration](orchestration/index.md): coordinating multiple channels
-- [Helpers](helpers/index.md): PIT search, server-side reindex, delete-by-query, client-side reindex
-- [Use cases](use-cases/index.md): end-to-end guides for every ingestion pattern
-- [Advanced topics](advanced/index.md): ILM, custom strategies, serialization
+1. **[Get started](getting-started/index.md)**: install, define a document, create your first channel.
+2. **[Write documents](channels/index.md)**: buffering, configuration, failure handling, and sending without a channel.
+3. **[Describe your data](mapping/index.md)**: field attributes, analysis, dynamic templates and how the mapping deploys.
+4. **[Choose where documents go](index-management/index.md)**: indices, rollover, data streams, Streams, TSDB and LogsDB.
+5. **[Keep an index in sync](concepts/index.md)**: targets, steps, workflows, and the helpers behind them.
+6. **[Enrich with AI](ai-enrichment.md)**: add LLM-generated fields after indexing.
+7. **[Recipes](use-cases/index.md)**: end-to-end guides for common ingestion patterns.
+8. **[Operate and tune](operate/index.md)**: performance, troubleshooting and testing.
+9. **[How it works](architecture/index.md)**: the design of the channel, its state machines and its trade-offs.
+10. **[Reference](reference/index.md)**: migration to 1.0, glossary, custom steps and serialization.

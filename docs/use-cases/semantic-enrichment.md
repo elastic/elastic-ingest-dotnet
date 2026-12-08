@@ -63,14 +63,14 @@ This generates:
 - `ArticleContext.Article.Context` -- lexical index
 - `ArticleContext.ArticleSemantic.Context` -- semantic index
 
-## Orchestrator setup
+## Workflow setup
 
 ```csharp
 var transport = new DistributedTransport(
     new TransportConfiguration(new Uri("http://localhost:9200"))
 );
 
-using var orchestrator = IngestWorkflows.IncrementalSync<Article>(
+using var run = IngestWorkflows.IncrementalSync<Article>(
     transport,
     primary: ArticleContext.Article.Context,
     secondary: ArticleContext.ArticleSemantic.Context);
@@ -81,7 +81,7 @@ using var orchestrator = IngestWorkflows.IncrementalSync<Article>(
 Use a pre-bootstrap task to create the ELSER inference endpoint before the semantic index template is created:
 
 ```csharp
-orchestrator.AddPreBootstrapTask(async (transport, ctx) =>
+run.AddPreBootstrapTask(async (transport, ctx) =>
 {
     // Create ELSER inference endpoint for semantic embeddings
     var body = """
@@ -99,52 +99,54 @@ orchestrator.AddPreBootstrapTask(async (transport, ctx) =>
 });
 ```
 
-Alternatively, add the inference endpoint as a bootstrap step on the secondary channel:
+Or give the workflow a pre-bootstrap step: an `InferenceEndpointStep` creates the endpoint, and with `usePreexisting: true` it uses one that exists already:
 
 ```csharp
-orchestrator.ConfigureSecondary = opts =>
-{
-    // The secondary channel needs a custom bootstrap that includes the inference endpoint
-};
+using var run = IngestWorkflows.IncrementalSync<Article>(
+    transport,
+    primary: ArticleContext.Article.Context,
+    secondary: ArticleContext.ArticleSemantic.Context,
+    o => o.PreBootstrapSteps.Add(new InferenceEndpointStep("article-elser")));
 ```
 
 ## Running the sync
 
 ```csharp
-var strategy = await orchestrator.StartAsync(BootstrapMethod.Failure);
-Console.WriteLine($"Strategy: {strategy}"); // Reindex or Multiplex
+var context = await run.StartAsync(BootstrapMethod.Failure);
+Console.WriteLine($"Mode: {context.Strategy}"); // Reindex or Multiplex
 
-// Write documents -- the orchestrator routes to the right channels
+// Write documents -- the run routes to the right channels
 foreach (var article in await GetArticlesFromSource())
-    orchestrator.TryWrite(article);
+    run.TryWrite(article);
 
 // Drain, reindex/multiplex, alias swap, cleanup
-var success = await orchestrator.CompleteAsync(drainMaxWait: TimeSpan.FromSeconds(60));
+var success = await run.CompleteAsync(drainMaxWait: TimeSpan.FromSeconds(60));
 ```
 
-## Strategy selection
+## Mode selection
 
-The orchestrator automatically chooses between:
+The workflow chooses between two modes:
 
-- **Reindex mode**: both index schemas are unchanged (template hashes match). Only the primary channel receives writes; after drain, documents are reindexed to the secondary. This is faster because documents are only serialized and sent once.
-- **Multiplex mode**: a schema has changed or the secondary index doesn't exist. Both channels receive every document simultaneously. This handles schema differences by writing directly to both indices.
+- **Reindex mode**: the secondary exists and its schema is unchanged (its template hash matches). Only the primary channel receives writes; after drain, documents are reindexed to the secondary. This is faster because documents are only serialized and sent once.
+- **Multiplex mode**: the secondary's schema has changed or the secondary index doesn't exist. Both channels receive every document simultaneously. This handles schema differences by writing directly to both indices.
 
 ## Post-completion hook
 
 Track sync results or trigger downstream processes:
 
 ```csharp
-orchestrator.OnPostComplete = async (context, ctx) =>
-{
-    Console.WriteLine($"Strategy used: {context.Strategy}");
-    Console.WriteLine($"Batch timestamp: {context.BatchTimestamp}");
-    // Notify search service to refresh caches, update metrics, etc.
-};
+using var run = IngestWorkflows.IncrementalSync<Article>(transport, primary, secondary, o =>
+    o.OnPostComplete = async (context, transport, ct) =>
+    {
+        Console.WriteLine($"Mode used: {context.Strategy}");
+        Console.WriteLine($"Batch timestamp: {context.BatchTimestamp}");
+        // Notify search service to refresh caches, update metrics, etc.
+    });
 ```
 
 ## Related
 
 - [Incremental sync](../orchestration/incremental-sync.md): detailed orchestration workflow with mermaid diagrams
 - [Catalog data](catalog-data.md): dual-index orchestration without inference
-- [Custom strategies](../advanced/custom-strategies.md): adding custom bootstrap steps
+- [Custom steps](../reference/custom-steps.md): adding custom bootstrap steps
 - [Mapping context](../getting-started/mapping-context.md): variant configuration

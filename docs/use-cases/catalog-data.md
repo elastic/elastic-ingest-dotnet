@@ -103,62 +103,63 @@ This generates two type contexts:
 
 ### IngestWorkflows.IncrementalSync
 
-The orchestrator coordinates both indices, handling schema change detection and the decision between reindex and multiplex modes automatically:
+The workflow coordinates both indices, handling schema change detection and the decision between reindex and multiplex modes automatically:
 
 ```csharp
 var transport = new DistributedTransport(
     new TransportConfiguration(new Uri("http://localhost:9200"))
 );
 
-using var orchestrator = IngestWorkflows.IncrementalSync<KnowledgeArticle>(
+using var run = IngestWorkflows.IncrementalSync<KnowledgeArticle>(
     transport,
     primary: ExampleMappingContext.KnowledgeArticle.Context,
     secondary: ExampleMappingContext.KnowledgeArticleSemantic.Context);
 
 // Optional: add tasks that run before channel bootstrap
-orchestrator.AddPreBootstrapTask(async (transport, ctx) =>
+run.AddPreBootstrapTask(async (transport, ctx) =>
 {
     // Create synonym sets, query rules, or other prerequisites
 });
 
-var strategy = await orchestrator.StartAsync(BootstrapMethod.Failure);
-Console.WriteLine($"Strategy: {strategy}"); // Reindex or Multiplex
+var context = await run.StartAsync(BootstrapMethod.Failure);
+Console.WriteLine($"Mode: {context.Strategy}"); // Reindex or Multiplex
 
-// Write documents -- the orchestrator routes to the right channels
+// Write documents -- the run routes to the right channels
 foreach (var article in await GetArticlesFromSource())
-    orchestrator.TryWrite(article);
+    run.TryWrite(article);
 
 // Drain, reindex/multiplex, alias swap, cleanup
-var success = await orchestrator.CompleteAsync(drainMaxWait: TimeSpan.FromSeconds(30));
+var success = await run.CompleteAsync(drainMaxWait: TimeSpan.FromSeconds(30));
 ```
 
-### Strategy selection
+### Mode selection
 
-The orchestrator automatically selects the strategy:
+The workflow selects the mode:
 
-- **Reindex**: when both index schemas are unchanged (template hashes match and secondary alias exists). Only the primary channel receives writes; the secondary is updated via `_reindex` after drain.
-- **Multiplex**: when any schema has changed or the secondary index doesn't exist yet. Both channels receive every document simultaneously.
+- **Reindex**: when the secondary alias exists and the secondary schema is unchanged (its template hash matches). Only the primary channel receives writes; the secondary is updated via `_reindex` after drain.
+- **Multiplex**: when the secondary schema has changed or the secondary index doesn't exist yet. Both channels receive every document simultaneously.
 
 See [incremental sync](../orchestration/incremental-sync.md) for detailed diagrams of both modes.
 
 ### Post-completion hook
 
-Run custom logic after orchestration completes:
+Run custom logic after the completion finished:
 
 ```csharp
-orchestrator.OnPostComplete = async (context, ctx) =>
-{
-    Console.WriteLine($"Strategy used: {context.Strategy}");
-    Console.WriteLine($"Batch timestamp: {context.BatchTimestamp}");
-    // Trigger downstream processes, send notifications, etc.
-};
+using var run = IngestWorkflows.IncrementalSync<KnowledgeArticle>(transport, primary, secondary, o =>
+    o.OnPostComplete = async (context, transport, ct) =>
+    {
+        Console.WriteLine($"Mode used: {context.Strategy}");
+        Console.WriteLine($"Batch timestamp: {context.BatchTimestamp}");
+        // Trigger downstream processes, send notifications, etc.
+    });
 ```
 
 ## What auto-configures
 
 Because the index declarations include `WriteAlias`, `ReadAlias`, `DatePattern`, and `[ContentHash]`, the channels automatically use:
 
-| Behavior | Strategy |
+| Behavior | Resolved to |
 |----------|----------|
 | Ingest | index `IngestTarget` -- uses `[Id]` for upserts |
 | Bootstrap | `BootstrapPlans.Index()`: component + index templates |

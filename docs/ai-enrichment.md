@@ -2,6 +2,15 @@
 
 Enrich indexed documents with LLM-generated metadata — summaries, questions, tags — without changing your indexing pipeline. The enrichment runs **post-indexing** as a separate pass, stores results in a persistent lookup index, and backfills via an Elasticsearch enrich policy and ingest pipeline. Changing a prompt only re-generates the affected field.
 
+## Where this fits
+
+AI enrichment is the last step of the path. It builds on parts you have met before, so read them first if the terms are new:
+
+- Documents are indexed by a [channel](channels/index.md) or by a [workflow](concepts/workflows.md) such as [incremental sync](orchestration/incremental-sync.md), which gives the enrichment a stable secondary index to read from.
+- The enriched fields live in an [AI index](index-management/ai-index.md), an index layout with the base schema for AI agent context.
+- [Semantic enrichment](use-cases/semantic-enrichment.md) is an end-to-end recipe with a lexical and a semantic index.
+- Inside a workflow you can add the enrichment as steps instead of calling the orchestrator yourself: `IngestSteps.AiEnrichmentInitialize` in `PreBootstrapSteps` and `IngestSteps.AiEnrich` in `CompleteSteps`. See [steps in a workflow](orchestration/steps.md).
+
 ## How it works
 
 ```
@@ -327,4 +336,4 @@ The policy and pipeline names are **stable** — they don't change when you add 
 
 ### One AI enrichment per entity
 
-Only one `[AiEnrichment<T>]` is allowed per document type `T` across all mapping contexts. The source generator emits a compile-time error (`ELASTIC001`) if duplicates are detected.
+Only one `[AiEnrichment<T>]` is allowed per document type `T` across all mapping contexts. The source generator emits a compile-time error (`ELASTIC001`, see [generator diagnostics](mapping/generator-diagnostics.md#elastic001)) if duplicates are detected.
