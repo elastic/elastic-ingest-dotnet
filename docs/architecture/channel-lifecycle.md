@@ -8,19 +8,96 @@ A buffered channel accepts items until it is completed, finishes the items it ac
 
 ## The channel
 
+<!-- spec:channel-phase -->
 ```mermaid
-stateDiagram-v2
-    [*] --> NotStarted
-    NotStarted --> Running: the first write starts the loops
-    NotStarted --> Completing: TryComplete / WaitForDrainAsync
-    NotStarted --> Disposed: Dispose
-    Running --> Completing: TryComplete / WaitForDrainAsync
-    Completing --> Drained: the last accepted item reached an end
-    Running --> Disposed: Dispose
-    Completing --> Disposed: Dispose
-    Drained --> Disposed: Dispose
-    Disposed --> [*]
+flowchart LR
+  classDef initial stroke:#495057,stroke-width:2px,stroke-dasharray: 3 3;
+  classDef terminal stroke:#0b7285,stroke-width:4px;
+  classDef deadlock stroke:#c92a2a,stroke-width:4px;
+  classDef truncated stroke:#f08c00,stroke-width:4px,stroke-dasharray: 5 5;
+  classDef note stroke:#868e96,stroke-dasharray: 3 3;
+  start((start));
+  start --> n0;
+  class start initial;
+  n0 -->|"Write"| n1;
+  n0 -->|"Complete, Drain"| n2;
+  n0 -->|"Dispose"| n3;
+  n0["Running/None"];
+  n1 -->|"Write"| n1;
+  n1 -->|"Complete"| n4;
+  n1 -->|"Drain"| n5;
+  n1 -->|"Dispose"| n6;
+  n1["Running+items/True"];
+  n2 -->|"Write, Complete"| n7;
+  n2 -->|"Drain"| n2;
+  n2 -->|"Dispose"| n8;
+  n2["Drained/True"];
+  n3 -->|"Write, Complete, Drain"| n9;
+  n3 -->|"Dispose"| n3;
+  n3["Disposed/None"];
+  n4 -->|"Write, Complete"| n10;
+  n4 -->|"Drain"| n5;
+  n4["Completing+items/True"];
+  n5 -->|"Write, Complete"| n11;
+  n5 -->|"Drain"| n5;
+  n5 -->|"Dispose"| n12;
+  n5["Drained+items/True"];
+  n6 -->|"Write, Complete, Drain"| n13;
+  n6 -->|"Dispose"| n6;
+  n6["Disposed+items/None"];
+  n7 -->|"Write, Complete"| n7;
+  n7 -->|"Drain"| n2;
+  n7 -->|"Dispose"| n8;
+  n7["Drained/False"];
+  n8 -->|"Write, Complete"| n14;
+  n8 -->|"Drain"| n15;
+  n8 -->|"Dispose"| n8;
+  n8["Disposed/was-drained/None"];
+  n9 -->|"Write, Complete, Drain"| n9;
+  n9 -->|"Dispose"| n3;
+  n9["Disposed/False"];
+  n10 -->|"Write, Complete"| n10;
+  n10 -->|"Drain"| n5;
+  n10["Completing+items/False"];
+  n11 -->|"Write, Complete"| n11;
+  n11 -->|"Drain"| n5;
+  n11 -->|"Dispose"| n12;
+  n11["Drained+items/False"];
+  n12 -->|"Write, Complete"| n16;
+  n12 -->|"Drain"| n17;
+  n12 -->|"Dispose"| n12;
+  n12["Disposed+items/was-drained/None"];
+  n13 -->|"Write, Complete, Drain"| n13;
+  n13 -->|"Dispose"| n6;
+  n13["Disposed+items/False"];
+  n14 -->|"Write, Complete"| n14;
+  n14 -->|"Drain"| n15;
+  n14 -->|"Dispose"| n8;
+  n14["Disposed/was-drained/False"];
+  n15 -->|"Write, Complete"| n14;
+  n15 -->|"Drain"| n15;
+  n15 -->|"Dispose"| n8;
+  n15["Disposed/was-drained/True"];
+  n16 -->|"Write, Complete"| n16;
+  n16 -->|"Drain"| n17;
+  n16 -->|"Dispose"| n12;
+  n16["Disposed+items/was-drained/False"];
+  n17 -->|"Write, Complete"| n16;
+  n17 -->|"Drain"| n17;
+  n17 -->|"Dispose"| n12;
+  n17["Disposed+items/was-drained/True"];
+  info["states: 18<br/>transitions: 70<br/>depth: 4<br/>terminal: 0<br/>deadlock: 0"];
+  class info note;
+  subgraph legend["Legend"]
+    legendTerminal["terminal"];
+    legendDeadlock["deadlock"];
+    legendTruncated["truncated"];
+  end
+  class legendTerminal terminal;
+  class legendDeadlock deadlock;
+  class legendTruncated truncated;
 ```
+<!-- /spec:channel-phase -->
 
 - **NotStarted.** The channel was built and nothing was written. No thread runs and no timer is armed, so a channel that is only pulled from (`IngestAllAsync`) or never used costs nothing. `WaitForDrainAsync` returns `true` at once; `Dispose` does not wait for loops that never ran; a write after completion or disposal does not start them.
 - **Running.** The first `TryWrite` or `WaitToWriteAsync` started the two loops (once, however many writers race: a compare-and-swap out of `NotStarted`, taken under the lock `Dispose` also takes, so a channel is never started while it is disposed). `TryWrite` and `WaitToWriteAsync` accept items.
