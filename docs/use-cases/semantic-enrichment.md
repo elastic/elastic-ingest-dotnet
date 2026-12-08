@@ -60,8 +60,11 @@ public static partial class ArticleContext;
 ```
 
 This generates:
-- `ArticleContext.Article.Context` -- lexical index
-- `ArticleContext.ArticleSemantic.Context` -- semantic index
+
+| Generated context | Index |
+|-------------------|-------|
+| `ArticleContext.Article.Context` | Lexical index |
+| `ArticleContext.ArticleSemantic.Context` | Semantic index |
 
 ## Workflow setup
 

@@ -12,16 +12,14 @@ Elastic.Ingest.Elasticsearch is built from three layered packages, each with a d
 |---------|---------------|
 | `Elastic.Channels` | Thread-safe buffered channel with backpressure, batching, concurrent export, and retry |
 | `Elastic.Ingest.Transport` | Integrates `Elastic.Transport` (`ITransport`) into the channel pipeline |
-| `Elastic.Ingest.Elasticsearch` | Elasticsearch bulk API, composable strategies, orchestrators |
+| `Elastic.Ingest.Elasticsearch` | Elasticsearch bulk API, targets, steps and workflows |
 
-```
-┌───────────────────────────────────┐
-│  Elastic.Ingest.Elasticsearch     │  strategies, channels, orchestrators
-├───────────────────────────────────┤
-│  Elastic.Ingest.Transport         │  ITransport integration
-├───────────────────────────────────┤
-│  Elastic.Channels                 │  buffered channel infrastructure
-└───────────────────────────────────┘
+```mermaid
+flowchart TD
+  es["Elastic.Ingest.Elasticsearch<br/>targets, steps, workflows, channels"]
+  tr["Elastic.Ingest.Transport<br/>ITransport integration"]
+  ch["Elastic.Channels<br/>buffered channel infrastructure"]
+  es -->|builds on| tr -->|builds on| ch
 ```
 
 You only need to install `Elastic.Ingest.Elasticsearch`. The other packages are pulled in as transitive dependencies.
