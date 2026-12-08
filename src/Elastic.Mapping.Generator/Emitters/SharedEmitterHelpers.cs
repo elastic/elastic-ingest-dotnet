@@ -265,16 +265,7 @@ internal static class SharedEmitterHelpers
 		}
 	}
 
-	public static string ToCamelCase(string name)
-	{
-		if (string.IsNullOrEmpty(name))
-			return name;
-
-		if (name.Length == 1)
-			return name.ToLowerInvariant();
-
-		return char.ToLowerInvariant(name[0]) + name.Substring(1);
-	}
+	public static string ToCamelCase(string name) => Analysis.NamingPolicies.CamelCase(name);
 
 	public static string ToSnakeCase(string name)
 	{
