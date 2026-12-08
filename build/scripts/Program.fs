@@ -42,9 +42,8 @@ let private testProjects =
     [ "tests/Elastic.Channels.Tests"
       "tests/Elastic.Ingest.Elasticsearch.Tests"
       "tests/Elastic.Ingest.PublicApi.Tests"
-      // unit tests that did not run in CI: the mapping source generator and the Agent Builder client
-      "tests/Elastic.Mapping.Tests"
-      "tests/Elastic.Clients.AgentBuilder.Tests" ]
+      // unit tests that did not run in CI: the mapping source generator
+      "tests/Elastic.Mapping.Tests" ]
 
 [<EntryPoint>]
 let main argv =

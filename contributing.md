@@ -49,16 +49,14 @@ The `tests` folder contains unit tests and integration tests.
 mise run test
 ```
 
-builds the solution and runs the unit tests: `Elastic.Channels.Tests`, `Elastic.Ingest.Elasticsearch.Tests`, `Elastic.Mapping.Tests` and
-`Elastic.Clients.AgentBuilder.Tests`. To run one project:
+builds the solution and runs the unit tests: `Elastic.Channels.Tests`, `Elastic.Ingest.Elasticsearch.Tests` and `Elastic.Mapping.Tests`. To run one project:
 
 ```
 dotnet test --project tests/Elastic.Channels.Tests/Elastic.Channels.Tests.csproj -c Release
 ```
 
-The integration tests (`Elastic.Ingest.Elasticsearch.IntegrationTests`, and the AgentBuilder and Extensions.AI ones) are not part of `./build.sh test`.
-The Elasticsearch ones start an Elasticsearch themselves (`Elastic.Elasticsearch.Ephemeral`), or use a cluster you set in user secrets. The AgentBuilder ones need a Kibana URL or
-Cloud ID and an API key in user secrets. `tests/README.md` has the secrets.
+The integration tests (`Elastic.Ingest.Elasticsearch.IntegrationTests`) are not part of `./build.sh test`.
+They start an Elasticsearch themselves (`Elastic.Elasticsearch.Ephemeral`), or use a cluster you set in user secrets. `tests/README.md` has the secrets.
 
 Timing in the channel runs on a `TimeProvider`, so tests of delays and timeouts use a fake clock and do not wait.
 
