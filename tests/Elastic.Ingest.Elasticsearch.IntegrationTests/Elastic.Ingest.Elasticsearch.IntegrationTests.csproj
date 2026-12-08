@@ -14,6 +14,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- the model cluster the parity tests hold a real cluster to: the unit tests own it, and it uses nothing internal -->
+    <Compile Include="..\Elastic.Ingest.Elasticsearch.Tests\Cluster\ModelCluster.cs" Link="Model\ModelCluster.cs" />
+    <Compile Include="..\Elastic.Ingest.Elasticsearch.Tests\Cluster\ModelScenario.cs" Link="Model\ModelScenario.cs" />
+    <Compile Include="..\Elastic.Ingest.Elasticsearch.Tests\Cluster\SyncDriver.cs" Link="Model\SyncDriver.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Elastic.Ingest.Elasticsearch\Elastic.Ingest.Elasticsearch.csproj" />
     <ProjectReference Include="..\..\src\Elastic.Mapping.Generator\Elastic.Mapping.Generator.csproj"
                       OutputItemType="Analyzer"

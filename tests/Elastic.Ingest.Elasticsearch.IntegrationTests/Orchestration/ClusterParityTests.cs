@@ -12,16 +12,18 @@ using System.Threading.Tasks;
 using AwesomeAssertions;
 using Elastic.Transport;
 using TUnit.Core;
+using Elastic.Ingest.Elasticsearch.Tests.Cluster;
 using static Elastic.Ingest.Elasticsearch.Tests.Cluster.SyncDriver;
 
-namespace Elastic.Ingest.Elasticsearch.Tests.Cluster;
+namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Orchestration;
 
 /// <summary>
-/// Holds <see cref="ModelCluster"/> to a real cluster: the same runs go through the model and through the cluster named by
-/// <c>INGEST_PARITY_URL</c> and <c>INGEST_PARITY_API_KEY</c>, and what a caller can observe must be the same. Without them the tests do nothing.
-/// Everything the real run creates carries a prefix of its own and is deleted afterwards.
+/// Holds <see cref="ModelCluster"/> to a real cluster: the same runs go through the model and through the cluster of this project, and what a
+/// caller can observe must be the same. Everything the real run creates carries a prefix of its own and is deleted afterwards.
 /// </summary>
-public class ClusterParityTests
+[NotInParallel("orchestrator")]
+[ClassDataSource<IngestionCluster>(Shared = SharedType.Keyed, Key = nameof(IngestionCluster))]
+public class ClusterParityTests(IngestionCluster cluster) : IntegrationTestBase(cluster)
 {
 	private static readonly string?[][] Scenario =
 	[
@@ -31,15 +33,6 @@ public class ClusterParityTests
 		["a=w", "c=z"], // nothing changed: the hash matches, and the scripted upsert leaves the documents alone
 	];
 
-	private static ITransport? RealTransport()
-	{
-		var url = Environment.GetEnvironmentVariable("INGEST_PARITY_URL");
-		var key = Environment.GetEnvironmentVariable("INGEST_PARITY_API_KEY");
-		if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(key))
-			return null;
-		return new DistributedTransport(new TransportConfigurationDescriptor(new SingleNodePool(new Uri(url))).Authentication(new ApiKey(key)).RequestTimeout(TimeSpan.FromSeconds(60)));
-	}
-
 	[Test]
 	[Arguments(SyncKind.Incremental, new[] { 0, 0, 0, 0 })]
 	[Arguments(SyncKind.Incremental, new[] { 0, 1, 1, 1 })]
@@ -47,9 +40,7 @@ public class ClusterParityTests
 	[Arguments(SyncKind.Delta, new[] { 0, 1, 1, 1 })]
 	public async Task TheModelAndARealClusterAgreeOnWhatARunLeaves(SyncKind kind, int[] primaryVariants)
 	{
-		var real = RealTransport();
-		if (real is null)
-			return;
+		var real = Transport;
 
 		var prefix = "parity-" + Guid.NewGuid().ToString("N")[..10];
 		var model = new ModelCluster();
