@@ -14,6 +14,9 @@ public interface IAnalyzerDefinition
 }
 
 /// <summary>A custom analyzer definition with configurable tokenizer and filters.</summary>
+/// <param name="Tokenizer">The name of the tokenizer that splits the text into tokens.</param>
+/// <param name="Filters">The names of the token filters, applied in order after the tokenizer.</param>
+/// <param name="CharFilters">The names of the character filters, applied in order before the tokenizer.</param>
 public sealed record CustomAnalyzerDefinition(string Tokenizer, IReadOnlyList<string> Filters, IReadOnlyList<string> CharFilters) : IAnalyzerDefinition
 {
 	/// <inheritdoc/>
@@ -36,6 +39,9 @@ public sealed record CustomAnalyzerDefinition(string Tokenizer, IReadOnlyList<st
 }
 
 /// <summary>A pattern analyzer definition.</summary>
+/// <param name="Pattern">The Java regular expression that splits the text into terms; it matches the separators, not the terms.</param>
+/// <param name="Lowercase">Whether terms are lowercased. Elasticsearch defaults to true.</param>
+/// <param name="Stopwords">A predefined stop word list (for example <c>_english_</c>, see <see cref="BuiltInAnalysis.StopWords"/>) or <c>_none_</c>. Omitted: the Elasticsearch default of the analyzer.</param>
 public sealed record PatternAnalyzerDefinition(string Pattern, bool Lowercase = true, string? Stopwords = null) : IAnalyzerDefinition
 {
 	/// <inheritdoc/>
@@ -56,6 +62,8 @@ public sealed record PatternAnalyzerDefinition(string Pattern, bool Lowercase = 
 }
 
 /// <summary>A standard analyzer definition with optional stopwords.</summary>
+/// <param name="Stopwords">A predefined stop word list (for example <c>_english_</c>, see <see cref="BuiltInAnalysis.StopWords"/>) or <c>_none_</c>. Omitted: the Elasticsearch default of the analyzer.</param>
+/// <param name="MaxTokenLength">The longest token kept; a longer token is split at this length. Elasticsearch defaults to 255.</param>
 public sealed record StandardAnalyzerDefinition(string? Stopwords = null, int? MaxTokenLength = null) : IAnalyzerDefinition
 {
 	/// <inheritdoc/>
@@ -110,6 +118,7 @@ public sealed record KeywordAnalyzerDefinition : IAnalyzerDefinition
 }
 
 /// <summary>A language-specific analyzer definition.</summary>
+/// <param name="Language">The built-in language analyzer, such as <c>english</c> (see <see cref="BuiltInAnalysis.Analyzers.Language"/>).</param>
 public sealed record LanguageAnalyzerDefinition(string Language) : IAnalyzerDefinition
 {
 	/// <inheritdoc/>
@@ -121,6 +130,9 @@ public sealed record LanguageAnalyzerDefinition(string Language) : IAnalyzerDefi
 }
 
 /// <summary>A fingerprint analyzer definition.</summary>
+/// <param name="Separator">The character that joins the sorted, de-duplicated tokens into the fingerprint. Elasticsearch defaults to a space.</param>
+/// <param name="MaxOutputSize">The longest fingerprint emitted; a longer one is dropped. Elasticsearch defaults to 255.</param>
+/// <param name="Stopwords">A predefined stop word list (for example <c>_english_</c>, see <see cref="BuiltInAnalysis.StopWords"/>) or <c>_none_</c>. Omitted: the Elasticsearch default of the analyzer.</param>
 public sealed record FingerprintAnalyzerDefinition(char? Separator = null, int? MaxOutputSize = null, string? Stopwords = null) : IAnalyzerDefinition
 {
 	/// <inheritdoc/>

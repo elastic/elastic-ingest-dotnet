@@ -37,75 +37,75 @@ public static class BuiltInAnalysis
 		/// <summary>Language-specific analyzers.</summary>
 		public static class Language
 		{
-			/// <summary>The built-in `arabic` analyzer for Arabic text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Arabic.</summary>
+			/// <summary>The built-in `arabic` analyzer for Arabic text: the standard tokenizer, then it lowercases, folds digits of other scripts to 0-9, removes Arabic stop words, applies Arabic character normalization and stems.</summary>
 			public const string Arabic = "arabic";
-			/// <summary>The built-in `armenian` analyzer for Armenian text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Armenian.</summary>
+			/// <summary>The built-in `armenian` analyzer for Armenian text: the standard tokenizer, then it lowercases, removes Armenian stop words and stems.</summary>
 			public const string Armenian = "armenian";
-			/// <summary>The built-in `basque` analyzer for Basque text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Basque.</summary>
+			/// <summary>The built-in `basque` analyzer for Basque text: the standard tokenizer, then it lowercases, removes Basque stop words and stems.</summary>
 			public const string Basque = "basque";
-			/// <summary>The built-in `bengali` analyzer for Bengali text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Bengali.</summary>
+			/// <summary>The built-in `bengali` analyzer for Bengali text: the standard tokenizer, then it lowercases, folds digits of other scripts to 0-9, normalizes Indic script variants, applies Bengali character normalization, removes Bengali stop words and stems.</summary>
 			public const string Bengali = "bengali";
-			/// <summary>The built-in `brazilian` analyzer for Brazilian Portuguese text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Brazilian Portuguese.</summary>
+			/// <summary>The built-in `brazilian` analyzer for Brazilian Portuguese text: the standard tokenizer, then it lowercases, removes Brazilian Portuguese stop words and stems.</summary>
 			public const string Brazilian = "brazilian";
-			/// <summary>The built-in `bulgarian` analyzer for Bulgarian text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Bulgarian.</summary>
+			/// <summary>The built-in `bulgarian` analyzer for Bulgarian text: the standard tokenizer, then it lowercases, removes Bulgarian stop words and stems.</summary>
 			public const string Bulgarian = "bulgarian";
-			/// <summary>The built-in `catalan` analyzer for Catalan text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Catalan.</summary>
+			/// <summary>The built-in `catalan` analyzer for Catalan text: the standard tokenizer, then it strips elided articles (such as l' or d'), lowercases, removes Catalan stop words and stems.</summary>
 			public const string Catalan = "catalan";
-			/// <summary>The built-in `cjk` analyzer for Chinese, Japanese and Korean text: indexes overlapping bigrams of adjacent CJK characters, normalizes character width, lowercases and removes English stop words.</summary>
+			/// <summary>The built-in `cjk` analyzer for Chinese, Japanese and Korean text: the standard tokenizer, then it folds full-width and half-width forms, lowercases, indexes overlapping bigrams of adjacent CJK characters and removes English stop words.</summary>
 			public const string Cjk = "cjk";
-			/// <summary>The built-in `czech` analyzer for Czech text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Czech.</summary>
+			/// <summary>The built-in `czech` analyzer for Czech text: the standard tokenizer, then it lowercases, removes Czech stop words and stems.</summary>
 			public const string Czech = "czech";
-			/// <summary>The built-in `danish` analyzer for Danish text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Danish.</summary>
+			/// <summary>The built-in `danish` analyzer for Danish text: the standard tokenizer, then it lowercases, removes Danish stop words and stems.</summary>
 			public const string Danish = "danish";
-			/// <summary>The built-in `dutch` analyzer for Dutch text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Dutch.</summary>
+			/// <summary>The built-in `dutch` analyzer for Dutch text: the standard tokenizer, then it lowercases, removes Dutch stop words, overrides the stem of a few irregular words (such as fiets and kind) and stems.</summary>
 			public const string Dutch = "dutch";
-			/// <summary>The built-in `english` analyzer for English text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for English.</summary>
+			/// <summary>The built-in `english` analyzer for English text: the standard tokenizer, then it removes the English possessive 's, lowercases, removes English stop words and stems.</summary>
 			public const string English = "english";
-			/// <summary>The built-in `estonian` analyzer for Estonian text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Estonian.</summary>
+			/// <summary>The built-in `estonian` analyzer for Estonian text: the standard tokenizer, then it lowercases, removes Estonian stop words and stems.</summary>
 			public const string Estonian = "estonian";
-			/// <summary>The built-in `finnish` analyzer for Finnish text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Finnish.</summary>
+			/// <summary>The built-in `finnish` analyzer for Finnish text: the standard tokenizer, then it lowercases, removes Finnish stop words and stems.</summary>
 			public const string Finnish = "finnish";
-			/// <summary>The built-in `french` analyzer for French text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for French.</summary>
+			/// <summary>The built-in `french` analyzer for French text: the standard tokenizer, then it strips elided articles (such as l' or d'), lowercases, removes French stop words and stems.</summary>
 			public const string French = "french";
-			/// <summary>The built-in `galician` analyzer for Galician text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Galician.</summary>
+			/// <summary>The built-in `galician` analyzer for Galician text: the standard tokenizer, then it lowercases, removes Galician stop words and stems.</summary>
 			public const string Galician = "galician";
-			/// <summary>The built-in `german` analyzer for German text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for German.</summary>
+			/// <summary>The built-in `german` analyzer for German text: the standard tokenizer, then it lowercases, removes German stop words, applies German character normalization and stems.</summary>
 			public const string German = "german";
-			/// <summary>The built-in `greek` analyzer for Greek text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Greek.</summary>
+			/// <summary>The built-in `greek` analyzer for Greek text: the standard tokenizer, then it lowercases with Greek rules, removes Greek stop words and stems.</summary>
 			public const string Greek = "greek";
-			/// <summary>The built-in `hindi` analyzer for Hindi text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Hindi.</summary>
+			/// <summary>The built-in `hindi` analyzer for Hindi text: the standard tokenizer, then it lowercases, folds digits of other scripts to 0-9, normalizes Indic script variants, applies Hindi character normalization, removes Hindi stop words and stems.</summary>
 			public const string Hindi = "hindi";
-			/// <summary>The built-in `hungarian` analyzer for Hungarian text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Hungarian.</summary>
+			/// <summary>The built-in `hungarian` analyzer for Hungarian text: the standard tokenizer, then it lowercases, removes Hungarian stop words and stems.</summary>
 			public const string Hungarian = "hungarian";
-			/// <summary>The built-in `indonesian` analyzer for Indonesian text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Indonesian.</summary>
+			/// <summary>The built-in `indonesian` analyzer for Indonesian text: the standard tokenizer, then it lowercases, removes Indonesian stop words and stems.</summary>
 			public const string Indonesian = "indonesian";
-			/// <summary>The built-in `irish` analyzer for Irish text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Irish.</summary>
+			/// <summary>The built-in `irish` analyzer for Irish text: the standard tokenizer, then it drops the stray h, n and t tokens left by hyphenated prefixes, strips the elided articles d', m' and b', lowercases with Irish rules, removes Irish stop words and stems.</summary>
 			public const string Irish = "irish";
-			/// <summary>The built-in `italian` analyzer for Italian text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Italian.</summary>
+			/// <summary>The built-in `italian` analyzer for Italian text: the standard tokenizer, then it strips elided articles (such as l' or d'), lowercases, removes Italian stop words and stems.</summary>
 			public const string Italian = "italian";
-			/// <summary>The built-in `latvian` analyzer for Latvian text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Latvian.</summary>
+			/// <summary>The built-in `latvian` analyzer for Latvian text: the standard tokenizer, then it lowercases, removes Latvian stop words and stems.</summary>
 			public const string Latvian = "latvian";
-			/// <summary>The built-in `lithuanian` analyzer for Lithuanian text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Lithuanian.</summary>
+			/// <summary>The built-in `lithuanian` analyzer for Lithuanian text: the standard tokenizer, then it lowercases, removes Lithuanian stop words and stems.</summary>
 			public const string Lithuanian = "lithuanian";
-			/// <summary>The built-in `norwegian` analyzer for Norwegian text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Norwegian.</summary>
+			/// <summary>The built-in `norwegian` analyzer for Norwegian text: the standard tokenizer, then it lowercases, removes Norwegian stop words and stems.</summary>
 			public const string Norwegian = "norwegian";
-			/// <summary>The built-in `persian` analyzer for Persian text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Persian.</summary>
+			/// <summary>The built-in `persian` analyzer for Persian text: the standard tokenizer (after replacing zero-width non-joiners with spaces), then it lowercases, folds digits of other scripts to 0-9, applies Arabic character normalization, applies Persian character normalization, removes Persian stop words and stems.</summary>
 			public const string Persian = "persian";
-			/// <summary>The built-in `portuguese` analyzer for Portuguese text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Portuguese.</summary>
+			/// <summary>The built-in `portuguese` analyzer for Portuguese text: the standard tokenizer, then it lowercases, removes Portuguese stop words and stems.</summary>
 			public const string Portuguese = "portuguese";
-			/// <summary>The built-in `romanian` analyzer for Romanian text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Romanian.</summary>
+			/// <summary>The built-in `romanian` analyzer for Romanian text: the standard tokenizer, then it lowercases, removes Romanian stop words and stems.</summary>
 			public const string Romanian = "romanian";
-			/// <summary>The built-in `russian` analyzer for Russian text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Russian.</summary>
+			/// <summary>The built-in `russian` analyzer for Russian text: the standard tokenizer, then it lowercases, removes Russian stop words and stems.</summary>
 			public const string Russian = "russian";
-			/// <summary>The built-in `sorani` analyzer for Sorani Kurdish text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Sorani Kurdish.</summary>
+			/// <summary>The built-in `sorani` analyzer for Sorani Kurdish text: the standard tokenizer, then it applies Sorani character normalization, lowercases, folds digits of other scripts to 0-9, removes Sorani Kurdish stop words and stems.</summary>
 			public const string Sorani = "sorani";
-			/// <summary>The built-in `spanish` analyzer for Spanish text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Spanish.</summary>
+			/// <summary>The built-in `spanish` analyzer for Spanish text: the standard tokenizer, then it lowercases, removes Spanish stop words and stems.</summary>
 			public const string Spanish = "spanish";
-			/// <summary>The built-in `swedish` analyzer for Swedish text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Swedish.</summary>
+			/// <summary>The built-in `swedish` analyzer for Swedish text: the standard tokenizer, then it lowercases, removes Swedish stop words and stems.</summary>
 			public const string Swedish = "swedish";
-			/// <summary>The built-in `thai` analyzer for Thai text: segments words with the `thai` tokenizer, lowercases and removes Thai stop words.</summary>
+			/// <summary>The built-in `thai` analyzer for Thai text: the thai tokenizer, then it lowercases, folds digits of other scripts to 0-9 and removes Thai stop words.</summary>
 			public const string Thai = "thai";
-			/// <summary>The built-in `turkish` analyzer for Turkish text: standard tokenization and lowercasing, plus the stop words and the stemming or normalization rules Elasticsearch ships for Turkish.</summary>
+			/// <summary>The built-in `turkish` analyzer for Turkish text: the standard tokenizer, then it removes everything after an apostrophe, lowercases with Turkish rules, removes Turkish stop words and stems.</summary>
 			public const string Turkish = "turkish";
 		}
 	}
@@ -457,13 +457,13 @@ public static class BuiltInAnalysis
 		public const string Danish = "danish";
 		/// <summary>The `dutch` stemmer: the default stemmer for Dutch.</summary>
 		public const string Dutch = "dutch";
-		/// <summary>The `dutch_kp` stemmer: the Kraaij-Pohlmann stemmer for Dutch, an alternative to the Snowball `dutch` stemmer.</summary>
+		/// <summary>The `dutch_kp` stemmer: the Kraaij-Pohlmann stemmer for Dutch, an alternative to the Snowball `dutch` stemmer. Deprecated in Elasticsearch 8.16.</summary>
 		public const string DutchKp = "dutch_kp";
 		/// <summary>The `english` stemmer: the Porter stemming algorithm for English (the default English stemmer of the filter).</summary>
 		public const string English = "english";
 		/// <summary>The `light_english` stemmer: a light stemmer for English, which removes only the most common inflectional suffixes.</summary>
 		public const string LightEnglish = "light_english";
-		/// <summary>The `lovins` stemmer: the Lovins English stemmer, the first published stemming algorithm.</summary>
+		/// <summary>The `lovins` stemmer: the Lovins English stemmer, the first published stemming algorithm. Deprecated in Elasticsearch 8.16.</summary>
 		public const string Lovins = "lovins";
 		/// <summary>The `minimal_english` stemmer: a minimal stemmer for English, which mainly reduces plural forms.</summary>
 		public const string MinimalEnglish = "minimal_english";
