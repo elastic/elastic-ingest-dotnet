@@ -26,6 +26,28 @@ internal static class ReindexTaskMonitor
 		TaskApi
 	}
 
+	/// <summary>Which API the next poll asks, or that the task is done.</summary>
+	internal enum PollState
+	{
+		/// <summary>The reindex management API answers, so it is asked again.</summary>
+		ReindexApi,
+
+		/// <summary>The reindex management API did not answer once: the task API is asked from now on.</summary>
+		TaskApi,
+
+		/// <summary>The task completed: nothing is polled any more.</summary>
+		Completed
+	}
+
+	/// <summary>
+	/// The state after a poll that was answered by <paramref name="answered"/>. The switch to the task API is permanent: an older cluster does not
+	/// get the reindex API back, and the two APIs do not answer in the same shape. A completed task ends the polling for good.
+	/// </summary>
+	internal static PollState Next(PollState state, ApiShape answered, bool completed) =>
+		completed || state == PollState.Completed
+			? PollState.Completed
+			: state == PollState.TaskApi || answered == ApiShape.TaskApi ? PollState.TaskApi : PollState.ReindexApi;
+
 	internal readonly record struct PollResult(JsonResponse Response, ApiShape Shape);
 
 	/// <summary>
@@ -41,17 +63,13 @@ internal static class ReindexTaskMonitor
 		[EnumeratorCancellation] CancellationToken ctx = default
 	)
 	{
-		var useReindexApi = true;
+		var state = PollState.ReindexApi;
 
 		while (!ctx.IsCancellationRequested)
 		{
 			PollResult result;
-			if (useReindexApi)
-			{
+			if (state == PollState.ReindexApi)
 				result = await TryReindexApiAsync(transport, taskId, ctx).ConfigureAwait(false);
-				if (result.Shape == ApiShape.TaskApi)
-					useReindexApi = false;
-			}
 			else
 			{
 				var response = await FetchTaskApiAsync(transport, taskId, ctx).ConfigureAwait(false);
@@ -60,8 +78,8 @@ internal static class ReindexTaskMonitor
 
 			yield return result;
 
-			var completed = result.Shape == ApiShape.ReindexApi ? result.Response.Get<bool>("completed") : result.Response.Get<bool>("completed");
-			if (completed)
+			state = Next(state, result.Shape, result.Response.Get<bool>("completed"));
+			if (state == PollState.Completed)
 				yield break;
 
 			await time.DelayAsync(pollInterval, ctx).ConfigureAwait(false);
