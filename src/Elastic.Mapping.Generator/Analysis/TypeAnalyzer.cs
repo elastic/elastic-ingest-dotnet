@@ -57,7 +57,7 @@ internal static class TypeAnalyzer
 		var analysisComponents = hasConfigureAnalysis ? ConfigureAnalysisParser.Parse(typeSymbol, ct) : AnalysisComponentsModel.Empty;
 
 		return new TypeMappingModel(
-			typeSymbol.ContainingNamespace?.ToDisplayString() ?? string.Empty,
+			typeSymbol.NamespaceName(),
 			typeSymbol.Name,
 			false, // isPartial not relevant for context-based types
 			indexConfig,
@@ -67,7 +67,8 @@ internal static class TypeAnalyzer
 			analysisComponents,
 			hasConfigureAnalysis,
 			hasConfigureMappings,
-			mappingsBuilderTypeName
+			mappingsBuilderTypeName,
+			typeSymbol.IsEffectivelyPublic()
 		);
 	}
 
@@ -127,7 +128,7 @@ internal static class TypeAnalyzer
 					propModel = propModel with
 					{
 						DeclaringTypeName = currentType.Name,
-						DeclaringTypeNamespace = currentType.ContainingNamespace?.ToDisplayString() ?? string.Empty,
+						DeclaringTypeNamespace = currentType.NamespaceName(),
 						DeclaringTypeFullyQualifiedName = currentType.ToDisplayString()
 					};
 				}

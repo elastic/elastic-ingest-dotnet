@@ -18,9 +18,18 @@ internal sealed record ContextMappingModel(
 	EquatableArray<TypeRegistration> TypeRegistrations,
 	AiEnrichmentModel? AiEnrichment = null,
 	/// <summary>Where <c>[AiEnrichment&lt;T&gt;]</c> is applied, for ELASTIC001. A source offset, so it stays out of the emission model.</summary>
-	SourceLocationModel? AiEnrichmentLocation = null
+	SourceLocationModel? AiEnrichmentLocation = null,
+	/// <summary>The types the context is nested in, outermost first. Each is re-declared <c>partial</c> around the generated code.</summary>
+	EquatableArray<ContainingTypeModel> ContainingTypes = default,
+	/// <summary>What stops the generator from emitting this context. A context with problems emits nothing, the problems are reported instead.</summary>
+	EquatableArray<ContextProblem> Problems = default,
+	/// <summary>Where the context is declared, for diagnostics about the context as a whole. A source offset, so it stays out of the emission model.</summary>
+	SourceLocationModel? ContextLocation = null
 )
 {
+	/// <summary>The simple name of the context class: <see cref="ContextTypeName"/> is the dotted path from the outermost containing type.</summary>
+	public string ContextClassName => ContextTypeName.Substring(ContextTypeName.LastIndexOf('.') + 1);
+
 	/// <summary>
 	/// The misuse findings of every registration. They carry source offsets, so they stay out of the model that
 	/// drives code emission: moving a method down a file must not regenerate the context.
@@ -32,6 +41,14 @@ internal sealed record ContextMappingModel(
 		this with
 		{
 			AiEnrichmentLocation = null,
+			ContextLocation = null,
+			Problems = Problems.Select(
+				p =>
+					p with
+					{
+						Location = null
+					}
+			).ToImmutableArray(),
 			TypeRegistrations = TypeRegistrations.Select(
 				r =>
 					r with
@@ -41,6 +58,12 @@ internal sealed record ContextMappingModel(
 			).ToImmutableArray()
 		};
 }
+
+/// <summary>A type that contains the mapping context: its keyword (<c>class</c>, <c>struct</c>, <c>record</c>...) and name.</summary>
+internal sealed record ContainingTypeModel(string Keyword, string Name);
+
+/// <summary>A reason not to emit a context, with the values of its diagnostic.</summary>
+internal sealed record ContextProblem(string Id, string Arg0, string Arg1, string Arg2, SourceLocationModel? Location);
 
 /// <summary>A source span as plain values, so a diagnostic location can travel through the pipeline without a syntax tree.</summary>
 internal sealed record SourceLocationModel(string FilePath, int SpanStart, int SpanLength, int StartLine, int StartCharacter, int EndLine, int EndCharacter)

@@ -143,7 +143,8 @@ internal static class MappingsBuilderEmitter
 		sb.AppendLine(
 			$"/// <summary>Extension methods for configuring {resolverName} mappings on <see cref=\"{MappingsBuilderFqn}{{TDocument}}\"/>.</summary>"
 		);
-		sb.AppendLine($"public static partial class {extensionClassName}");
+		// extension methods on MappingsBuilder<Doc> cannot be more accessible than the document type
+		sb.AppendLine($"{(model.IsPublic ? "public" : "internal")} static partial class {extensionClassName}");
 		sb.AppendLine("{");
 
 		// Only emit closed extension methods for own properties (DeclaringTypeName == null).

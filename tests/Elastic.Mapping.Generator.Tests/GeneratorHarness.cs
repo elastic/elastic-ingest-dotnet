@@ -20,17 +20,19 @@ internal static class GeneratorHarness
 
 	private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Preview);
 
-	public static CSharpCompilation Compile(params string[] sources) =>
+	public static CSharpCompilation Compile(params string[] sources) => Compile(ParseOptions, sources);
+
+	public static CSharpCompilation Compile(CSharpParseOptions parseOptions, params string[] sources) =>
 		CSharpCompilation.Create(
 			"GeneratorInput",
-			sources.Select((s, i) => CSharpSyntaxTree.ParseText(s, ParseOptions, path: $"/src/File{i}.cs")),
+			sources.Select((s, i) => CSharpSyntaxTree.ParseText(s, parseOptions, path: $"/src/File{i}.cs")),
 			References.Value,
 			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
-	public static CSharpGeneratorDriver CreateDriver(bool trackSteps = false) =>
+	public static CSharpGeneratorDriver CreateDriver(bool trackSteps = false, CSharpParseOptions? parseOptions = null) =>
 		CSharpGeneratorDriver.Create(
 			[new MappingSourceGenerator().AsSourceGenerator()],
-			parseOptions: ParseOptions,
+			parseOptions: parseOptions ?? ParseOptions,
 			driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackSteps));
 
 	public sealed record Result(
@@ -46,9 +48,16 @@ internal static class GeneratorHarness
 
 	public static Result Run(params string[] sources) => Run(Compile(sources));
 
-	public static Result Run(Compilation compilation)
+	/// <summary>Runs the generator over sources parsed with the given language version.</summary>
+	public static Result Run(LanguageVersion languageVersion, params string[] sources)
 	{
-		var driver = CreateDriver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
+		var parseOptions = new CSharpParseOptions(languageVersion);
+		return Run(Compile(parseOptions, sources), parseOptions);
+	}
+
+	public static Result Run(Compilation compilation, CSharpParseOptions? parseOptions = null)
+	{
+		var driver = CreateDriver(parseOptions: parseOptions).RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
 		var errors = output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToImmutableArray();
 		return new Result(output, driver.GetRunResult(), diagnostics, errors);
 	}
