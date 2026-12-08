@@ -124,6 +124,7 @@ public class BulkRequestParameterProperties
 			var t = ScriptedTransport.AlwaysSucceeds();
 			using var channel = new IngestChannel<TestDocument>(new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 			{
+				BootstrapMethod = BootstrapMethod.None,
 				
 				ReturnItemIdentity = track,
 				Pipeline = pipeline,

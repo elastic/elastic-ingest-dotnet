@@ -14,8 +14,6 @@ Channels handle the mechanics of getting your documents into Elasticsearch relia
 var options = new IngestChannelOptions<Product>(transport, MyContext.Product.Context);
 using var channel = new IngestChannel<Product>(options);
 
-await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
-
 channel.TryWrite(new Product { Sku = "ABC", Name = "Widget" });
 await channel.WaitForDrainAsync(TimeSpan.FromSeconds(30), ctx);
 ```
@@ -25,17 +23,18 @@ await channel.WaitForDrainAsync(TimeSpan.FromSeconds(30), ctx);
 1. [Channel configuration](composable-channel.md): the options of a channel and how it configures itself from the mapping context
 2. [Buffering and backpressure](buffering-and-backpressure.md): when a batch is sent, how many run at once, and what a full buffer does
 3. [Failure handling](failure-handling.md): what is retried, what is rejected, how you find out, and why you drain before you dispose
-4. [Logging and diagnostics](logging-and-diagnostics.md) and [metrics](metrics.md): see what the channel does
-5. [Bulk sender and pull ingestion](bulk-sender.md): send a batch or a finite sequence without a channel, or pull a sequence through one
-6. [Direct write](direct-write.md): bypass buffering for a synchronous request and response
-7. [Using Elastic.Channels without Elasticsearch](standalone-channels.md): build a channel for another destination
+4. [Dependency injection](dependency-injection.md): register channels with the container, drained when it is disposed
+5. [Logging and diagnostics](logging-and-diagnostics.md) and [metrics](metrics.md): see what the channel does
+6. [Bulk sender and pull ingestion](bulk-sender.md): send a batch or a finite sequence without a channel, or pull a sequence through one
+7. [Direct write](direct-write.md): bypass buffering for a synchronous request and response
+8. [Using Elastic.Channels without Elasticsearch](standalone-channels.md): build a channel for another destination
 
 Coming from 0.x? The channels `DataStreamChannel`, `IndexChannel`, `CatalogIndexChannel` and `SemanticIndexChannel` are gone: see [removed channels](../reference/legacy-channels.md).
 
 ## Channel lifecycle
 
 1. **Create**: instantiate with options (and optional `ElasticsearchTypeContext` for auto-configuration)
-2. **Bootstrap**: call `BootstrapElasticsearchAsync` to create templates and indices
+2. **Bootstrap**: the channel creates templates and indices itself, once, before its first export. Call `BootstrapElasticsearchAsync` at startup to fail fast instead, or set `BootstrapMethod.None` to leave them alone. See [bootstrap](composable-channel.md#bootstrap)
 3. **Write**: use `TryWrite` (non-blocking) or `WaitToWriteAsync` (with backpressure) to buffer documents
 4. **Drain**: call `WaitForDrainAsync` to flush all buffered documents. It also **completes the channel**: the inbound side is closed, so `TryWrite` and `WaitToWriteAsync` return `false` afterwards and the channel cannot be used for a second run. Drain once, at the end; create a new channel for the next run
 5. **Alias** (optional): call `ApplyAliasesAsync` to swap aliases after indexing

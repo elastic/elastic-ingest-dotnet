@@ -51,6 +51,7 @@ public class SubBatchingTests
 		};
 		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = bo,
 			ExportItemsAttemptCallback = (_, _) => Interlocked.Increment(ref exportAttempts),
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
@@ -97,6 +98,7 @@ public class SubBatchingTests
 		};
 		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = bo,
 			ExportItemsAttemptCallback = (_, _) => Interlocked.Increment(ref exportAttempts),
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
@@ -138,6 +140,7 @@ public class SubBatchingTests
 		};
 		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = bo,
 			ItemExceedsBytesBudgetCallback = (_, _) => Interlocked.Increment(ref oversizedCount),
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
@@ -184,6 +187,7 @@ public class SubBatchingTests
 		};
 		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = bo,
 			ServerRejectionCallback = _ => Interlocked.Increment(ref rejections),
 			ExportRetryCallback = _ => Interlocked.Increment(ref retries),
@@ -228,6 +232,7 @@ public class SubBatchingTests
 		};
 		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = bo,
 			ServerRejectionCallback = _ => Interlocked.Increment(ref rejections),
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
@@ -272,6 +277,7 @@ public class SubBatchingTests
 		};
 		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = bo,
 			ExportItemsAttemptCallback = (_, _) => Interlocked.Increment(ref exportAttempts),
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
@@ -321,6 +327,7 @@ public class SubBatchingTests
 		};
 		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = bo,
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
 			ServerRejectionCallback = list => rejectedItems = list,
@@ -369,6 +376,7 @@ public class SubBatchingTests
 		};
 		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.DataStreamContext<TestDocument>("logs"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = bo,
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
 			ServerRejectionCallback = _ => Interlocked.Increment(ref rejections),
@@ -414,6 +422,7 @@ public class SubBatchingTests
 		};
 		var opts = new IngestChannelOptions<TestDocument>(client, TestSetup.IndexContext<TestDocument>())
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = bo,
 			ExportResponseCallback = (r, _) => Interlocked.Add(ref totalItems, (r as BulkResponse).Items?.Count ?? 0),
 		};
@@ -451,6 +460,7 @@ public class SubBatchingTests
 		);
 		var measureOpts = new IngestChannelOptions<TestDocument>(measureClient, TestSetup.IndexContext<TestDocument>())
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = new BufferOptions
 			{
 				OutboundBufferMaxSize = 1,
@@ -483,6 +493,7 @@ public class SubBatchingTests
 		var splitWh = new CountdownEvent(1);
 		var splitOpts = new IngestChannelOptions<TestDocument>(splitClient, TestSetup.IndexContext<TestDocument>())
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = new BufferOptions
 			{
 				OutboundBufferMaxSize = 2,

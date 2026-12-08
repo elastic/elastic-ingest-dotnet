@@ -42,6 +42,7 @@ public class BulkIngestionBenchmarks : IDisposable
 #pragma warning disable CS0618 // Type or member is obsolete
 		_options = new IngestChannelOptions<StockData>(transport, BenchContext.Index<StockData>("stock-data-v8"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = new Channels.BufferOptions
 			{
 				OutboundBufferMaxSize = MaxExportSize

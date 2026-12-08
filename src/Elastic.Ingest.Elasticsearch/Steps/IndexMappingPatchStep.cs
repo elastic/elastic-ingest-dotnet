@@ -65,5 +65,5 @@ public class IndexMappingPatchStep : BootstrapStep
 	}
 
 	private static StepOutcome Failure(BootstrapInputs inputs, string message, StringResponse response) =>
-		Fail($"{message} for {inputs.TemplateWildcard}: {response}", response.ApiCallDetails.OriginalException);
+		Fail(Describe($"{message} for {inputs.TemplateWildcard}: {response}", response.ApiCallDetails), response.ApiCallDetails.OriginalException);
 }

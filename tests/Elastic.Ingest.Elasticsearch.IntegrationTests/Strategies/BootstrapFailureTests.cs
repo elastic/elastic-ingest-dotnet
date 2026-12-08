@@ -67,5 +67,6 @@ public class BootstrapFailureTests(SecurityCluster cluster) : IntegrationTestBas
 
 		caught.Should().NotBeNull();
 		caught.Message.Should().Contain("Failure to create component template");
+		caught.Message.Should().Contain("BootstrapMethod.None", "the credentials are refused, and the message names the way out");
 	}
 }

@@ -192,6 +192,7 @@ public class BulkItemIdentityTests
 	{
 		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 			ReturnItemIdentity = track,
 			BufferOptions = new Elastic.Channels.BufferOptions { OutboundBufferMaxBytes = maxBytes, OutboundBufferMaxSize = 100 }
@@ -259,6 +260,7 @@ public class BulkItemIdentityTests
 		BulkResponse seen = null;
 		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 			ReturnItemIdentity = Track.Id | Track.Index,
 			BufferOptions = new Elastic.Channels.BufferOptions { OutboundBufferMaxSize = 3, WaitHandle = done },
@@ -278,6 +280,7 @@ public class BulkItemIdentityTests
 		var ids = new System.Collections.Concurrent.ConcurrentBag<string>();
 		var options = new IngestChannelOptions<TestDocument>(t.Transport, TestSetup.IndexContext<TestDocument>("my-index"))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			
 			BufferOptions = new Elastic.Channels.BufferOptions { OutboundBufferMaxSize = 4, ExportMaxConcurrency = 1 },
 			ReturnItemIdentity = Track.Id,

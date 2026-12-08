@@ -19,14 +19,12 @@ Work through these in order.
 
 ## A bootstrap fails
 
-`BootstrapElasticsearchAsync(BootstrapMethod.Failure)` throws the first failing step, with the response in the message. `Silent` returns `false` and continues, and `None` does nothing. Typical causes:
+A channel bootstraps itself before its first export, and `BootstrapElasticsearchAsync(BootstrapMethod.Failure)` does it at startup. A failing step is thrown, with the response in the message; a failure of the first export rejects the documents of that export, through the callbacks, and the next export tries again. `Silent` ignores the failure and continues, and `BootstrapMethod.None` never bootstraps. Typical causes:
 
-- **A 401 or 403:** the credentials may write documents but not templates. Bootstrap needs to manage templates (and ILM policies or inference endpoints if you use those steps). Bootstrap with an account that can, and write with a narrower one.
+- **A 401 or 403:** the credentials may write documents but not templates. Bootstrap needs to manage templates (and ILM policies or inference endpoints if you use those steps). The message says so and names `BootstrapMethod.None`: either bootstrap with an account that can and write with a narrower one that has `BootstrapMethod.None`, or manage the templates elsewhere.
 - **ILM on serverless:** the ILM step is skipped on a serverless cluster, and component templates do not attach the policy there. Use [data stream lifecycle](../index-management/ilm-and-lifecycle.md).
 - **A template that never changes:** the template step skips the PUT when the stored hash equals the new one. That is the point. A stale mapping with an unchanged hash means the mapping in your code did not change.
 - **Mapping conflicts:** the index already has a field with another type than your mapping wants. A mapping can only be extended in place, so a field of a different type cannot be changed. `channel.MappingConflicts` lists the fields after a bootstrap. In a sync workflow the run creates a new index; for a single index, reindex into a new one.
-
-With `BootstrapTiming.BeforeFirstExport`, a failed bootstrap rejects the documents of the export that asked for it (through the callbacks), and the next export tries again.
 
 ## An older version of the application overwrites newer templates
 

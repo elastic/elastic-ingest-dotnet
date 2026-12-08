@@ -138,6 +138,9 @@ public class ComponentTemplateStep : BootstrapStep
 
 		return response.ApiCallDetails.HasSuccessfulStatusCode
 			? null
-			: Fail($"Failure to create component template `{name}` for {inputs.TemplateWildcard}: {response}", response.ApiCallDetails.OriginalException);
+			: Fail(
+				Describe($"Failure to create component template `{name}` for {inputs.TemplateWildcard}: {response}", response.ApiCallDetails),
+				response.ApiCallDetails.OriginalException
+			);
 	}
 }

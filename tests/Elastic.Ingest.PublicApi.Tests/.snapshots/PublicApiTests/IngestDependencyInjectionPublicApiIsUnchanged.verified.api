@@ -1,0 +1,45 @@
+assembly Elastic.Ingest.Extensions.DependencyInjection
+using Elastic.Channels: ChannelOptionsBase<,>, ResponseItemsChannelOptionsBase<,,>
+using Elastic.Ingest.Elasticsearch: IngestChannelOptions<>, IngestChannelOptionsBase<>
+using Elastic.Mapping: ElasticsearchTypeContext
+using Elastic.Transport: ITransport
+using Microsoft.Extensions.DependencyInjection: IServiceCollection
+using Microsoft.Extensions.Logging: ILogger, ILoggerFactory
+using struct Microsoft.Extensions.Logging: EventId
+using System: Action<,>, Func<,,>, Func<,>, IServiceProvider
+using struct System: TimeSpan
+
+namespace Elastic.Ingest.Extensions.DependencyInjection
+  static class ChannelLoggingExtensions
+    static readonly EventId ExportAttemptEventId
+    static readonly EventId ExportDoneEventId
+    static readonly EventId ExportFailedEventId
+    static readonly EventId ExportGaveUpEventId
+    static readonly EventId ExportResponseEventId
+    static readonly EventId ExportRetryableEventId
+    static readonly EventId ExportRetryingEventId
+    static readonly EventId InboundStartedEventId
+    static readonly EventId ItemDroppedEventId
+    static readonly EventId ItemTooLargeEventId
+    static readonly EventId ItemsAbandonedEventId
+    static readonly EventId ItemsRejectedEventId
+    const string LoggerCategory = "Elastic.Ingest"
+    static readonly EventId OutboundExitedEventId
+    static readonly EventId OutboundStartedEventId
+    static readonly EventId PublishToInboundEventId
+    static readonly EventId PublishToInboundFailedEventId
+    static readonly EventId PublishToOutboundEventId
+    static readonly EventId PublishToOutboundFailedEventId
+    static void LogWith<TEvent, TResponse>(this ChannelOptionsBase<TEvent, TResponse> options, ILogger logger)
+    static void LogWith<TEvent, TResponse>(this ChannelOptionsBase<TEvent, TResponse> options, ILoggerFactory loggerFactory, string? categoryName = null)
+    static void LogWith<TEvent, TResponse, TBulkResponseItem>(this ResponseItemsChannelOptionsBase<TEvent, TResponse, TBulkResponseItem> options, ILogger logger, Func<TBulkResponseItem, string?>? describeRejection = null)
+    static void LogWith<TEvent, TResponse, TBulkResponseItem>(this ResponseItemsChannelOptionsBase<TEvent, TResponse, TBulkResponseItem> options, ILoggerFactory loggerFactory, Func<TBulkResponseItem, string?>? describeRejection = null, string? categoryName = null)
+    static void LogWith<TEvent>(this IngestChannelOptionsBase<TEvent> options, ILogger logger)
+    static void LogWith<TEvent>(this IngestChannelOptionsBase<TEvent> options, ILoggerFactory loggerFactory, string? categoryName = null)
+
+  static class IngestChannelServiceCollectionExtensions
+    static readonly TimeSpan DefaultDrainTimeout
+    static IServiceCollection AddIngestChannel<TDocument>(this IServiceCollection services, ElasticsearchTypeContext typeContext, Action<IServiceProvider, IngestChannelOptions<TDocument>>? configure = null, TimeSpan? drainTimeout = default, bool disableLogging = false) where TDocument : class
+    static IServiceCollection AddIngestChannel<TDocument>(this IServiceCollection services, Func<IServiceProvider, ITransport, IngestChannelOptions<TDocument>> create, Action<IServiceProvider, IngestChannelOptions<TDocument>>? configure = null, TimeSpan? drainTimeout = default, bool disableLogging = false) where TDocument : class
+    static IServiceCollection AddKeyedIngestChannel<TDocument>(this IServiceCollection services, object serviceKey, ElasticsearchTypeContext typeContext, Action<IServiceProvider, IngestChannelOptions<TDocument>>? configure = null, TimeSpan? drainTimeout = default, bool disableLogging = false) where TDocument : class
+    static IServiceCollection AddKeyedIngestChannel<TDocument>(this IServiceCollection services, object serviceKey, Func<IServiceProvider, ITransport, IngestChannelOptions<TDocument>> create, Action<IServiceProvider, IngestChannelOptions<TDocument>>? configure = null, TimeSpan? drainTimeout = default, bool disableLogging = false) where TDocument : class

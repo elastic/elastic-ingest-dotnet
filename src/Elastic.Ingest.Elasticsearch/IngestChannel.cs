@@ -62,6 +62,9 @@ public class IngestChannel<TEvent> : IngestChannelBase<TEvent, IngestChannelOpti
 		if (context.TryGet(BootstrapKeys.ChannelHash, out var hash))
 			ChannelHash = hash;
 		MappingConflicts = context.TryGet(BootstrapKeys.MappingConflicts, out var conflicts) ? conflicts : Array.Empty<string>();
+		// a bootstrap that succeeded is the bootstrap: the channel does not run it again before its first export
+		if (result.Completed)
+			BootstrapGate.ExplicitlyBootstrapped();
 		return result.Completed;
 	}
 

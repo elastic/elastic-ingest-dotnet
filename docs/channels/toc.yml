@@ -3,6 +3,7 @@ toc:
   - file: composable-channel.md
   - file: buffering-and-backpressure.md
   - file: failure-handling.md
+  - file: dependency-injection.md
   - file: logging-and-diagnostics.md
   - file: metrics.md
   - file: bulk-sender.md
