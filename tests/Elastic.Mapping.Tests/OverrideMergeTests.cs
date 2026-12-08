@@ -105,4 +105,17 @@ public class OverrideMergeTests
 		merged.ContainsKey("_meta").Should().BeFalse();
 		merged["properties"]!["x"].Should().NotBeNull();
 	}
+
+	[Test]
+	public void MergeSource_ObjectOverALeafOfTheTarget_DoesNotGiveTheLeafProperties()
+	{
+		const string target = """{"properties":{"e":{"type":"keyword"},"o":{"type":"object","properties":{"a":{"type":"keyword"}}}}}""";
+		const string source = """{"properties":{"e":{"type":"object","properties":{"x":{"type":"keyword"}}},"o":{"type":"text","fields":{"raw":{"type":"keyword"}}}}}""";
+
+		var merged = JsonNode.Parse(WithSource(source).MergeIntoMappings(target))!["properties"]!;
+
+		merged["e"]!.AsObject().ContainsKey("properties").Should().BeFalse("a keyword cannot have sub-properties");
+		merged["o"]!.AsObject().ContainsKey("fields").Should().BeFalse("an object cannot have multi-fields");
+		merged["o"]!["properties"]!["a"].Should().NotBeNull();
+	}
 }

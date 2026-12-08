@@ -198,8 +198,13 @@ public sealed class MappingOverrides
 			if (kvp.Value is not JsonObject sourceDef)
 				continue;
 
-			MergeNestedContainer(existingDef, sourceDef, "properties");
-			MergeNestedContainer(existingDef, sourceDef, "fields");
+			// the target decides what the field is: sub-properties only go into an object or nested field, multi-fields only
+			// into a leaf, so a source that maps the same name as another kind of field adds nothing invalid
+			var targetType = existingDef["type"]?.GetValue<string>();
+			if (targetType == null || ObjectTypes.Contains(targetType))
+				MergeNestedContainer(existingDef, sourceDef, "properties");
+			if (targetType != null && !ObjectTypes.Contains(targetType))
+				MergeNestedContainer(existingDef, sourceDef, "fields");
 		}
 	}
 
