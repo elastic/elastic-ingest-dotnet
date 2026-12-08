@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>true</IsPackable>
-    <Description>Elasticsearch mapping source generator for AOT-compatible compile-time mapping generation</Description>
+    <Description>Elasticsearch mapping source generator: compile-time mappings and settings from attributes on your document types</Description>
     <PackageTags>elasticsearch;mapping;source-generator;aot</PackageTags>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <IsAotCompatible>false</IsAotCompatible>
