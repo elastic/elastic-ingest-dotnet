@@ -1,0 +1,81 @@
+---
+navigation_title: Dependency injection
+---
+
+# Dependency injection
+
+`Elastic.Ingest.Extensions.DependencyInjection` registers an `IngestChannel<T>` with `Microsoft.Extensions.DependencyInjection`. The channel is a singleton that writes through the `ITransport` of the container, logs to the `ILoggerFactory` of the container, and is drained when the container is disposed.
+
+```shell
+dotnet add package Elastic.Ingest.Extensions.DependencyInjection
+```
+
+It follows the shape of [`Elastic.Transport.Extensions.DependencyInjection`](https://elastic.github.io/elastic-transport-net/usage/dependency-injection/), which registers the transport the channel writes through.
+
+## Register a channel
+
+```csharp
+builder.Services.AddElasticTransport(builder.Configuration.GetSection("Elastic")); // <1>
+builder.Services.AddIngestChannel<Product>(MyContext.Product.Context, (_, options) =>
+{
+    options.BootstrapTiming = BootstrapTiming.BeforeFirstExport; // <2>
+});
+```
+
+1. The transport comes from `Elastic.Transport.Extensions.DependencyInjection`. Any registration of `ITransport` works.
+2. The channel creates its templates and index itself, once, before its first export. Without it, bootstrap before you write: see [channel configuration](composable-channel.md).
+
+Take the channel where you need it:
+
+```csharp
+public class ProductWriter(IngestChannel<Product> channel)
+{
+    public bool Write(Product product) => channel.TryWrite(product);
+}
+```
+
+The container creates the channel when it is first resolved. `configure` runs after the options are created and has the services, so it can read configuration, an `ILogger` or other registrations. To build the options yourself, for a target or a strategy of your own, pass a function:
+
+```csharp
+builder.Services.AddIngestChannel<Product>((provider, transport) =>
+    new IngestChannelOptions<Product>(transport,
+        IngestStrategy.Index<Product>(MyContext.Product.Context, BootstrapPlans.IndexWithIlm("my-policy")),
+        MyContext.Product.Context));
+```
+
+## Several channels, several clusters
+
+`AddKeyedIngestChannel` registers a channel under a key. It uses the transport registered under the same key (`AddKeyedElasticTransport`), so one application can write to two clusters:
+
+```csharp
+builder.Services.AddKeyedElasticTransport("logs", builder.Configuration.GetSection("Elastic:Logs"));
+builder.Services.AddKeyedElasticTransport("products", builder.Configuration.GetSection("Elastic:Products"));
+
+builder.Services.AddKeyedIngestChannel<LogLine>("logs", MyContext.LogLine.Context);
+builder.Services.AddKeyedIngestChannel<Product>("products", MyContext.Product.Context);
+
+public class ProductWriter([FromKeyedServices("products")] IngestChannel<Product> channel) { /* ... */ }
+```
+
+## Logging
+
+The channel logs what it exports, retries, rejects and loses to a logger of the `ILoggerFactory` of the container, in the category `Elastic.Ingest`, a dot and the document type. Pass `disableLogging: true` to turn it off, for example when you wire the callbacks yourself. The events are in [logging and diagnostics](logging-and-diagnostics.md#log-events), and the logging is added after `configure` ran, so the callbacks you set there still run.
+
+## Disposal drains the channel
+
+Disposing a channel is not a flush: documents it accepted and had not exported are lost. The container disposes the channel at shutdown, so the channel of the container drains first. It waits up to `IngestChannelServiceCollectionExtensions.DefaultDrainTimeout` (30 seconds), or the `drainTimeout` you pass, for the documents it accepted to reach an end:
+
+```csharp
+builder.Services.AddIngestChannel<Product>(MyContext.Product.Context, (_, options) =>
+{
+    options.ItemsAbandonedCallback = count => /* documents still in flight after the wait */;
+}, drainTimeout: TimeSpan.FromSeconds(10));
+```
+
+- What is still in flight after the wait is reported to `ItemsAbandonedCallback`, and logged as `ItemsAbandoned` when logging is on.
+- `drainTimeout: TimeSpan.Zero` disables the wait: the channel is disposed as it is.
+- The wait blocks the thread that disposes the container, as `Dispose` of a channel does. A host that disposes on a thread you cannot afford to block should call `await channel.WaitForDrainAsync(...)` itself on shutdown, for example from `IHostApplicationLifetime.ApplicationStopping`, before the container is disposed. Drain once: it also completes the channel, so it accepts no more documents afterwards.
+
+## Next
+
+[Logging and diagnostics](logging-and-diagnostics.md) lists the log events, and shows how to use the logging of the channel and of the transport together.

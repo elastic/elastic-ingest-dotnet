@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Channels;
 
-namespace Elastic.Ingest.Extensions.Logging.Tests;
+namespace Elastic.Ingest.Extensions.DependencyInjection.Tests;
 
 public sealed class Doc(int id)
 {

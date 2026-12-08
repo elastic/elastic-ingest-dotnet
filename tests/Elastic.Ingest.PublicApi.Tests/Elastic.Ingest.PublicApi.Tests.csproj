@@ -13,7 +13,7 @@
     <ProjectReference Include="..\..\src\Elastic.Channels\Elastic.Channels.csproj" />
     <ProjectReference Include="..\..\src\Elastic.Ingest.Transport\Elastic.Ingest.Transport.csproj" />
     <ProjectReference Include="..\..\src\Elastic.Ingest.Elasticsearch\Elastic.Ingest.Elasticsearch.csproj" />
-    <ProjectReference Include="..\..\src\Elastic.Ingest.Extensions.Logging\Elastic.Ingest.Extensions.Logging.csproj" />
+    <ProjectReference Include="..\..\src\Elastic.Ingest.Extensions.DependencyInjection\Elastic.Ingest.Extensions.DependencyInjection.csproj" />
     <ProjectReference Include="..\..\src\Elastic.Mapping\Elastic.Mapping.csproj" />
   </ItemGroup>
 

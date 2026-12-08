@@ -10,7 +10,7 @@ using Elastic.Channels.Tests;
 using CsCheck;
 using TUnit.Core;
 
-namespace Elastic.Ingest.Extensions.Logging.Tests;
+namespace Elastic.Ingest.Extensions.DependencyInjection.Tests;
 
 /// <summary>
 /// The promise of the logger: a document that is lost is in the log, as an error that carries how many, and nothing else is an error.
@@ -36,7 +36,7 @@ public class LossLoggingProperties
 				o.BufferOptions.OutboundBufferMaxSize = outbound;
 				o.BufferOptions.ExportMaxRetries = maxRetries;
 			});
-			options.UseLogger(logger, item => $"status {item.Status}");
+			options.LogWith(logger, item => $"status {item.Status}");
 			using var channel = new BulkChannel(options, id => status[id]);
 
 			for (var i = 0; i < n; i++)
@@ -48,11 +48,11 @@ public class LossLoggingProperties
 			var rejected = ids.Count(id => status[id] == 400);
 			var givenUp = ids.Count(id => status[id] == 429);
 
-			logger.Of(ChannelLogEvents.ItemsRejected).Sum(e => e.Field<int>("Count")).Should().Be(rejected);
-			logger.Of(ChannelLogEvents.ExportGaveUp).Sum(e => e.Field<int>("Count")).Should().Be(givenUp);
-			logger.Errors.Should().OnlyContain(e => e.EventId.Id == ChannelLogEvents.ItemsRejected.Id || e.EventId.Id == ChannelLogEvents.ExportGaveUp.Id);
+			logger.Of(ChannelLoggingExtensions.ItemsRejectedEventId).Sum(e => e.Field<int>("Count")).Should().Be(rejected);
+			logger.Of(ChannelLoggingExtensions.ExportGaveUpEventId).Sum(e => e.Field<int>("Count")).Should().Be(givenUp);
+			logger.Errors.Should().OnlyContain(e => e.EventId.Id == ChannelLoggingExtensions.ItemsRejectedEventId.Id || e.EventId.Id == ChannelLoggingExtensions.ExportGaveUpEventId.Id);
 			logger.Errors.Should().OnlyContain(e => e.Field<int>("Count") > 0, "an error that counts nothing is noise");
-			logger.Of(ChannelLogEvents.ItemsAbandoned).Should().BeEmpty("the channel was drained");
+			logger.Of(ChannelLoggingExtensions.ItemsAbandonedEventId).Should().BeEmpty("the channel was drained");
 		}, iter: 40).ConfigureAwait(false);
 	}
 
@@ -70,7 +70,7 @@ public class LossLoggingProperties
 			var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 			var options = ScriptedChannel.Opts(inbound: 100, outbound: 5, lifetime: TimeSpan.FromHours(1));
 			options.ItemsAbandonedCallback = callbackSaw.Enqueue;
-			options.UseLogger(logger);
+			options.LogWith(logger);
 			var channel = new ScriptedChannel(options, async (_, _, ct) =>
 			{
 				await release.Task.WaitAsync(ct).ConfigureAwait(false);
@@ -82,9 +82,9 @@ public class LossLoggingProperties
 			await Task.Run(channel.Dispose).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
 			release.TrySetResult(true);
 
-			logger.Of(ChannelLogEvents.ItemsAbandoned).Select(e => e.Field<long>("Count")).Should().Equal(callbackSaw);
+			logger.Of(ChannelLoggingExtensions.ItemsAbandonedEventId).Select(e => e.Field<long>("Count")).Should().Equal(callbackSaw);
 			// the cancelled export is an exception too, and the documents it held are given up on
-			logger.Errors.Should().OnlyContain(e => e.EventId.Id == ChannelLogEvents.ItemsAbandoned.Id || e.EventId.Id == ChannelLogEvents.ExportGaveUp.Id || e.EventId.Id == ChannelLogEvents.ExportFailed.Id);
+			logger.Errors.Should().OnlyContain(e => e.EventId.Id == ChannelLoggingExtensions.ItemsAbandonedEventId.Id || e.EventId.Id == ChannelLoggingExtensions.ExportGaveUpEventId.Id || e.EventId.Id == ChannelLoggingExtensions.ExportFailedEventId.Id);
 		}, iter: 20).ConfigureAwait(false);
 	}
 }

@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Extensions.Logging;
 
-namespace Elastic.Ingest.Extensions.Logging.Tests;
+namespace Elastic.Ingest.Extensions.DependencyInjection.Tests;
 
 /// <summary>One call to <see cref="ILogger.Log{TState}"/>: what a test asserts on, down to the event id and the structured fields.</summary>
 public sealed record LogEntry(LogLevel Level, EventId EventId, string Message, Exception? Exception, IReadOnlyDictionary<string, object?> Fields)
@@ -23,7 +23,7 @@ public sealed class RecordingLogger(LogLevel minimum = LogLevel.Trace, bool thro
 
 	public IReadOnlyCollection<LogEntry> Entries => _entries.ToArray();
 
-	public IReadOnlyList<LogEntry> Of(EventId id) => _entries.Where(e => e.EventId.Id == id.Id).ToList();
+	public IReadOnlyList<LogEntry> Of(EventId id) => _entries.Where(e => e.EventId == id).ToList();
 
 	public IReadOnlyList<LogEntry> Errors => _entries.Where(e => e.Level >= LogLevel.Error).ToList();
 

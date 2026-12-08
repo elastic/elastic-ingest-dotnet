@@ -16,10 +16,10 @@ Batches flush on count, age, **or byte budget** — whichever fires first — so
 |---------|-------|-------------|
 | [Elastic.Ingest.Elasticsearch](src/Elastic.Ingest.Elasticsearch/README.md) | [![NuGet](https://img.shields.io/nuget/v/Elastic.Ingest.Elasticsearch.svg)](https://www.nuget.org/packages/Elastic.Ingest.Elasticsearch) | `IngestChannel<T>`, composable strategies, bootstrap orchestration, and helper APIs |
 | [Elastic.Ingest.Transport](src/Elastic.Ingest.Transport/README.md) | [![NuGet](https://img.shields.io/nuget/v/Elastic.Ingest.Transport.svg)](https://www.nuget.org/packages/Elastic.Ingest.Transport) | Integrates [Elastic.Transport](https://github.com/elastic/elastic-transport-net) HTTP layer with the channel pipeline |
-| [Elastic.Ingest.Extensions.Logging](src/Elastic.Ingest.Extensions.Logging/README.md) | [![NuGet](https://img.shields.io/nuget/v/Elastic.Ingest.Extensions.Logging.svg)](https://www.nuget.org/packages/Elastic.Ingest.Extensions.Logging) | `options.UseLogger(...)`: connects channels to `Microsoft.Extensions.Logging` with fixed event ids |
+| [Elastic.Ingest.Extensions.DependencyInjection](src/Elastic.Ingest.Extensions.DependencyInjection/README.md) | [![NuGet](https://img.shields.io/nuget/v/Elastic.Ingest.Extensions.DependencyInjection.svg)](https://www.nuget.org/packages/Elastic.Ingest.Extensions.DependencyInjection) | `AddIngestChannel<T>()` registers channels with `Microsoft.Extensions.DependencyInjection`, `LogWith(...)` connects them to `ILogger` |
 | [Elastic.Channels](src/Elastic.Channels/README.md) | [![NuGet](https://img.shields.io/nuget/v/Elastic.Channels.svg)](https://www.nuget.org/packages/Elastic.Channels) | Thread-safe, batching `ChannelWriter` with backpressure, concurrent export, and retry |
 
-Most users only need to install `Elastic.Ingest.Elasticsearch` — the other packages are pulled in as transitive dependencies. `Elastic.Ingest.Extensions.Logging` is optional: add it to log what a channel does.
+Most users only need to install `Elastic.Ingest.Elasticsearch` — the other packages are pulled in as transitive dependencies. `Elastic.Ingest.Extensions.DependencyInjection` is optional: add it to register channels with the container and to log what a channel does.
 
 ## Quick starts
 

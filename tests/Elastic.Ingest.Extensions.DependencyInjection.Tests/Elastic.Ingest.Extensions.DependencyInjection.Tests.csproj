@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);CS8002</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Elastic.Channels\Elastic.Channels.csproj" />
+    <ProjectReference Include="..\..\src\Elastic.Ingest.Elasticsearch\Elastic.Ingest.Elasticsearch.csproj" />
+    <ProjectReference Include="..\..\src\Elastic.Ingest.Extensions.DependencyInjection\Elastic.Ingest.Extensions.DependencyInjection.csproj" />
+    <!-- a channel whose export a test scripts, and a transport that answers as a cluster would -->
+    <Compile Include="..\Elastic.Channels.Tests\ScriptedChannel.cs" Link="ScriptedChannel.cs" />
+    <Compile Include="..\Elastic.Ingest.Elasticsearch.Tests\BulkResponseBuilder.cs" Link="BulkResponseBuilder.cs" />
+    <Compile Include="..\Elastic.Ingest.Elasticsearch.Tests\TestDocument.cs" Link="TestDocument.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CsCheck" />
+    <PackageReference Include="Elastic.Transport.VirtualizedCluster" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+</Project>

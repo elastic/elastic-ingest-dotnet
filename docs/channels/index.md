@@ -25,10 +25,11 @@ await channel.WaitForDrainAsync(TimeSpan.FromSeconds(30), ctx);
 1. [Channel configuration](composable-channel.md): the options of a channel and how it configures itself from the mapping context
 2. [Buffering and backpressure](buffering-and-backpressure.md): when a batch is sent, how many run at once, and what a full buffer does
 3. [Failure handling](failure-handling.md): what is retried, what is rejected, how you find out, and why you drain before you dispose
-4. [Logging and diagnostics](logging-and-diagnostics.md) and [metrics](metrics.md): see what the channel does
-5. [Bulk sender and pull ingestion](bulk-sender.md): send a batch or a finite sequence without a channel, or pull a sequence through one
-6. [Direct write](direct-write.md): bypass buffering for a synchronous request and response
-7. [Using Elastic.Channels without Elasticsearch](standalone-channels.md): build a channel for another destination
+4. [Dependency injection](dependency-injection.md): register channels with the container, drained when it is disposed
+5. [Logging and diagnostics](logging-and-diagnostics.md) and [metrics](metrics.md): see what the channel does
+6. [Bulk sender and pull ingestion](bulk-sender.md): send a batch or a finite sequence without a channel, or pull a sequence through one
+7. [Direct write](direct-write.md): bypass buffering for a synchronous request and response
+8. [Using Elastic.Channels without Elasticsearch](standalone-channels.md): build a channel for another destination
 
 Coming from 0.x? The channels `DataStreamChannel`, `IndexChannel`, `CatalogIndexChannel` and `SemanticIndexChannel` are gone: see [removed channels](../reference/legacy-channels.md).
 
