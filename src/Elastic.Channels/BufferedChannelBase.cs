@@ -577,7 +577,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 						response,
 						new WriteTrackingBufferEventData
 						{
-							Count = outboundBuffer.Count,
+							// the items of this attempt: a retry sends fewer than the buffer held, and counting the buffer again would inflate what was exported
+							Count = items.Count,
 							DurationSinceFirstWrite = outboundBuffer.DurationSinceFirstWrite,
 							EstimatedBytes = outboundBuffer.EstimatedBytes
 						}
