@@ -3,6 +3,8 @@
 // See the LICENSE file in the project root for more information
 
 using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Text;
 
 namespace Elastic.Mapping.Generator.Model;
 
@@ -14,7 +16,9 @@ internal sealed record ContextMappingModel(
 	string ContextTypeName,
 	StjContextConfig? StjConfig,
 	EquatableArray<TypeRegistration> TypeRegistrations,
-	AiEnrichmentModel? AiEnrichment = null
+	AiEnrichmentModel? AiEnrichment = null,
+	/// <summary>Where <c>[AiEnrichment&lt;T&gt;]</c> is applied, for ELASTIC001. A source offset, so it stays out of the emission model.</summary>
+	SourceLocationModel? AiEnrichmentLocation = null
 )
 {
 	/// <summary>
@@ -24,9 +28,10 @@ internal sealed record ContextMappingModel(
 	public EquatableArray<MappingMisuseFinding> AllMisuseFindings => TypeRegistrations.SelectMany(r => r.MisuseFindings.AsImmutableArray()).ToImmutableArray();
 
 	/// <summary>This model with the source offsets removed, for the emission pipeline.</summary>
-	public ContextMappingModel WithoutMisuseFindings() =>
+	public ContextMappingModel WithoutSourceLocations() =>
 		this with
 		{
+			AiEnrichmentLocation = null,
 			TypeRegistrations = TypeRegistrations.Select(
 				r =>
 					r with
@@ -35,6 +40,34 @@ internal sealed record ContextMappingModel(
 					}
 			).ToImmutableArray()
 		};
+}
+
+/// <summary>A source span as plain values, so a diagnostic location can travel through the pipeline without a syntax tree.</summary>
+internal sealed record SourceLocationModel(string FilePath, int SpanStart, int SpanLength, int StartLine, int StartCharacter, int EndLine, int EndCharacter)
+{
+	public static SourceLocationModel? From(Location? location)
+	{
+		if (location is not { IsInSource: true })
+			return null;
+
+		var span = location.GetLineSpan();
+		return new SourceLocationModel(
+			span.Path,
+			location.SourceSpan.Start,
+			location.SourceSpan.Length,
+			span.StartLinePosition.Line,
+			span.StartLinePosition.Character,
+			span.EndLinePosition.Line,
+			span.EndLinePosition.Character
+		);
+	}
+
+	public Location ToLocation() =>
+		Location.Create(
+			FilePath,
+			new TextSpan(SpanStart, SpanLength),
+			new LinePositionSpan(new LinePosition(StartLine, StartCharacter), new LinePosition(EndLine, EndCharacter))
+		);
 }
 
 /// <summary>

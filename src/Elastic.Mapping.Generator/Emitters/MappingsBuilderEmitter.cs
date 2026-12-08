@@ -37,20 +37,28 @@ internal static class MappingsBuilderEmitter
 	/// <summary>
 	/// Emits extension methods on MappingsBuilder&lt;T&gt; for a type registration within a context.
 	/// </summary>
-	/// <param name="emittedNestedBuilders">
-	/// Tracks nested builder class names already emitted in this namespace to avoid
-	/// duplicate definitions when multiple document types reference the same nested type.
+	/// <param name="nestedBuildersToEmit">
+	/// The nested builder class names this file declares. The plan gives each nested type to one file, so a type
+	/// that several document types reference is declared once. A name is removed when its class is written.
 	/// </param>
 	/// <param name="mergedNestedTypes">
 	/// Canonical, compilation-wide merged shape per nested type name — used instead of this
 	/// registration's own (possibly context-narrowed) analysis when emitting the class body,
-	/// so the winner of the <paramref name="emittedNestedBuilders"/> dedup race always exposes
+	/// so the file that declares a nested builder always exposes
 	/// the full member surface regardless of which registration got there first.
 	/// </param>
+	/// <summary>The nested types an extension class for the registration's own properties has a builder for, in emission order.</summary>
+	public static IEnumerable<string> OwnNestedTypeNames(TypeMappingModel model) =>
+		model.Properties.Where(p => !p.IsIgnored && p.DeclaringTypeName == null && p.NestedType != null).Select(p => p.NestedType!.TypeName);
+
+	/// <summary>The nested types a base-type extension class has a builder for, in emission order.</summary>
+	public static IEnumerable<string> BaseNestedTypeNames(IEnumerable<PropertyMappingModel> props) =>
+		props.Where(p => !p.IsIgnored && p.NestedType != null).Select(p => p.NestedType!.TypeName);
+
 	public static string EmitForContext(
 		ContextMappingModel context,
 		TypeRegistration reg,
-		HashSet<string> emittedNestedBuilders,
+		ISet<string> nestedBuildersToEmit,
 		IReadOnlyDictionary<string, NestedTypeModel> mergedNestedTypes
 	)
 	{
@@ -64,15 +72,7 @@ internal static class MappingsBuilderEmitter
 			sb.AppendLine();
 		}
 
-		EmitExtensionMethodsClass(
-			sb,
-			reg.TypeModel,
-			reg.TypeFullyQualifiedName,
-			reg.TypeName,
-			reg.AnalysisComponents,
-			emittedNestedBuilders,
-			mergedNestedTypes
-		);
+		EmitExtensionMethodsClass(sb, reg.TypeModel, reg.TypeFullyQualifiedName, reg.TypeName, reg.AnalysisComponents, nestedBuildersToEmit, mergedNestedTypes);
 
 		return sb.ToString();
 	}
@@ -131,7 +131,7 @@ internal static class MappingsBuilderEmitter
 		string typeFqn,
 		string resolverName,
 		AnalysisComponentsModel analysisComponents,
-		HashSet<string> globalEmittedNestedBuilders,
+		ISet<string> nestedBuildersToEmit,
 		IReadOnlyDictionary<string, NestedTypeModel> mergedNestedTypes
 	)
 	{
@@ -175,7 +175,7 @@ internal static class MappingsBuilderEmitter
 		// the same nested type (e.g. IndexedProduct used by two documents).
 		foreach (var (propertyName, fieldName, nestedType) in nestedBuilders)
 		{
-			if (globalEmittedNestedBuilders.Add(nestedType.TypeName))
+			if (nestedBuildersToEmit.Remove(nestedType.TypeName))
 			{
 				var effectiveNestedType = mergedNestedTypes.TryGetValue(nestedType.TypeName, out var merged) ? merged : nestedType;
 				EmitNestedBuilderClass(sb, resolverName, propertyName, fieldName, effectiveNestedType);
@@ -314,7 +314,7 @@ internal static class MappingsBuilderEmitter
 		string declaringTypeName,
 		string declaringTypeFullyQualifiedName,
 		IReadOnlyList<PropertyMappingModel> props,
-		HashSet<string> emittedNestedBuilders,
+		ISet<string> nestedBuildersToEmit,
 		IReadOnlyDictionary<string, NestedTypeModel> mergedNestedTypes
 	)
 	{
@@ -369,7 +369,7 @@ internal static class MappingsBuilderEmitter
 		// Emit nested builder classes for base-type nested properties — deduplicate via shared set
 		foreach (var (propertyName, fieldName, nestedType) in nestedBuilders)
 		{
-			if (emittedNestedBuilders.Add(nestedType.TypeName))
+			if (nestedBuildersToEmit.Remove(nestedType.TypeName))
 			{
 				var effectiveNestedType = mergedNestedTypes.TryGetValue(nestedType.TypeName, out var merged) ? merged : nestedType;
 				EmitNestedBuilderClass(sb, declaringTypeName, propertyName, fieldName, effectiveNestedType);
