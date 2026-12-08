@@ -376,6 +376,59 @@ flowchart LR
 | `START-ONCE` | `StartAsync` runs once. |
 | `DISPOSED-NEVER-COMPLETES` | A disposed orchestrator never reaches the cluster. |
 
+## Rollover backfills
+
+When a delta run rolls an index over, the write alias has the old index and the new one until the old one is reindexed into the new one. Each of those backfills is pending, then backfilling, then swapped: the write alias moves off the old index. They run one at a time in the order they were found, and documents are refused until every one has swapped. A backfill that is cancelled or fails is pending again; a restart finds the ones that did not swap again.
+
+<!-- spec:rollover-backfills -->
+```mermaid
+flowchart LR
+  classDef initial stroke:#495057,stroke-width:2px,stroke-dasharray: 3 3;
+  classDef terminal stroke:#0b7285,stroke-width:4px;
+  classDef deadlock stroke:#c92a2a,stroke-width:4px;
+  classDef truncated stroke:#f08c00,stroke-width:4px,stroke-dasharray: 5 5;
+  classDef note stroke:#868e96,stroke-dasharray: 3 3;
+  start((start));
+  start --> n0;
+  class start initial;
+  n0 -->|"Begin"| n1;
+  n0 -->|"Restart"| n0;
+  n0["Pending/Pending"];
+  n1 -->|"Begin"| n1;
+  n1 -->|"SwapPrimary"| n2;
+  n1 -->|"AbandonPrimary, Restart"| n0;
+  n1["Backfilling/Pending"];
+  n2 -->|"Begin"| n3;
+  n2 -->|"Restart"| n2;
+  n2["Swapped/Pending"];
+  n3 -->|"Begin"| n3;
+  n3 -->|"SwapSecondary"| n4;
+  n3 -->|"AbandonSecondary, Restart"| n2;
+  n3["Swapped/Backfilling"];
+  n4 -->|"Begin, Restart"| n4;
+  n4["Swapped/Swapped"];
+  info["states: 5<br/>transitions: 14<br/>depth: 4<br/>terminal: 0<br/>deadlock: 0"];
+  class info note;
+  subgraph legend["Legend"]
+    legendTerminal["terminal"];
+    legendDeadlock["deadlock"];
+    legendTruncated["truncated"];
+  end
+  class legendTerminal terminal;
+  class legendDeadlock deadlock;
+  class legendTruncated truncated;
+```
+<!-- /spec:rollover-backfills -->
+
+| Requirement | Says |
+|---|---|
+| `SWAP-ONLY-AFTER-BACKFILL` | The write alias moves off the old index only after its backfill ran. |
+| `SWAPPED-IS-FINAL` | A swapped backfill is not run again: the alias no longer has the old index. |
+| `ONE-AT-A-TIME` | Backfills run one at a time. |
+| `IN-ORDER` | Backfills run in the order they were detected. |
+| `CANCELLED-BACKFILL-STAYS-PENDING` | A backfill that was cancelled or failed is pending again, not swapped. |
+| `RESTART-REDETECTS-PENDING` | A restart finds the backfills that did not swap pending again, and the swapped ones stay swapped. |
+
 ## Decisions that are not machines
 
 Two rules are pure functions with an exhaustive truth table instead of states:
