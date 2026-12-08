@@ -338,7 +338,7 @@ public record ElasticsearchTypeContext(
 		{
 			var node = JsonNode.Parse(settings) ?? new JsonObject();
 			var obj = node.AsObject();
-			foreach (var kv in indexSettings.OrderBy(x => x.Key))
+			foreach (var kv in indexSettings.OrderBy(x => x.Key, StringComparer.Ordinal))
 				obj[kv.Key] = kv.Value;
 			settings = node.ToJsonString(new JsonSerializerOptions
 			{
@@ -353,12 +353,25 @@ public record ElasticsearchTypeContext(
 	{
 		var sb = new StringBuilder();
 		var inString = false;
+		var escaped = false;
 
-		for (var i = 0; i < json.Length; i++)
+		foreach (var c in json)
 		{
-			var c = json[i];
-			if (c == '"' && (i == 0 || json[i - 1] != '\\'))
-				inString = !inString;
+			if (inString)
+			{
+				// a backslash escapes the next character only; "\\" is an escaped backslash and does not escape the quote after it
+				if (escaped)
+					escaped = false;
+				else if (c == '\\')
+					escaped = true;
+				else if (c == '"')
+					inString = false;
+				sb.Append(c);
+				continue;
+			}
+
+			if (c == '"')
+				inString = true;
 			if (inString || !char.IsWhiteSpace(c))
 				sb.Append(c);
 		}
