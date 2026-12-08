@@ -50,7 +50,7 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaSyncOrchestrator<TEvent> wh
 	private IngestChannel<TEvent>? _primaryChannel;
 	private IngestChannel<TEvent>? _secondaryChannel;
 	private IngestSyncStrategy _strategy = IngestSyncStrategy.Multiplex;
-	private List<RolloverBackfillTask> _pendingRolloverBackfills = [];
+	private readonly RolloverBackfills _backfills = new();
 
 	// Write aliases that need an atomic swap in CompleteAsync because bootstrap created a new
 	// backing index alongside an old one, leaving the write alias pointing to both.
@@ -237,19 +237,21 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaSyncOrchestrator<TEvent> wh
 		// to the new index while the old index still carries it too (aliases can span
 		// multiple indices). DeltaSyncOrchestrator has no delete-by-date sweep to
 		// compensate, so we record a deferred atomic alias swap for CompleteAsync.
-		_pendingRolloverBackfills = [];
+		var detected = new List<RolloverBackfillTask>();
 		_writeAliasSwaps.Clear();
 
 		if (primaryRolledOver && prevPrimaryIndex != null && prevPrimaryIndex != _primaryIndexName)
 		{
-			_pendingRolloverBackfills.Add(new RolloverBackfillTask("primary", prevPrimaryIndex, _primaryIndexName!));
+			detected.Add(new RolloverBackfillTask("primary", prevPrimaryIndex, _primaryIndexName!));
 			_writeAliasSwaps.Add((_primaryWriteAlias!, _primaryTypeContext.IndexStrategy!.WriteTarget!, _primaryIndexName!));
 		}
 		if (secondaryRolledOver && prevSecondaryIndex != null && prevSecondaryIndex != _secondaryIndexName)
 		{
-			_pendingRolloverBackfills.Add(new RolloverBackfillTask("secondary", prevSecondaryIndex, _secondaryIndexName!));
+			detected.Add(new RolloverBackfillTask("secondary", prevSecondaryIndex, _secondaryIndexName!));
 			_writeAliasSwaps.Add((_secondaryWriteAlias!, _secondaryTypeContext.IndexStrategy!.WriteTarget!, _secondaryIndexName!));
 		}
+
+		_backfills.Detected(detected);
 
 		_context = new DeltaOrchestratorContext<TEvent>
 		{
@@ -261,7 +263,7 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaSyncOrchestrator<TEvent> wh
 			SecondaryReadAlias = _secondaryTypeContext.ResolveReadTarget(),
 			PrimaryRollover = primaryRolloverInfo,
 			SecondaryRollover = secondaryRolloverInfo,
-			PendingRolloverBackfills = new List<RolloverBackfillTask>(_pendingRolloverBackfills),
+			PendingRolloverBackfills = new List<RolloverBackfillTask>(detected),
 		};
 		return _context;
 	}
@@ -283,44 +285,53 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaSyncOrchestrator<TEvent> wh
 	/// </summary>
 	public async IAsyncEnumerable<RolloverBackfillProgress> BackfillRolledOverIndicesAsync([EnumeratorCancellation] CancellationToken ct = default)
 	{
-		while (_pendingRolloverBackfills.Count > 0)
+		while (_backfills.Begin() is { } task)
 		{
-			var task = _pendingRolloverBackfills[0];
-			var label = $"rollover-backfill-{task.Label}";
-			var reindex = new ServerReindex(
-				_transport,
-				new ServerReindexOptions
-				{
-					TimeProvider = _primaryChannel!.Options.BufferOptions.TimeProvider,
-					Source = task.SourceIndex,
-					Destination = task.DestinationIndex,
-				}
-			);
-			await foreach (var p in reindex.MonitorAsync(ct).ConfigureAwait(false))
+			var swapped = false;
+			try
 			{
-				var progress = new RolloverBackfillProgress
+				var label = $"rollover-backfill-{task.Label}";
+				var reindex = new ServerReindex(
+					_transport,
+					new ServerReindexOptions
+					{
+						TimeProvider = _primaryChannel!.Options.BufferOptions.TimeProvider,
+						Source = task.SourceIndex,
+						Destination = task.DestinationIndex,
+					}
+				);
+				await foreach (var p in reindex.MonitorAsync(ct).ConfigureAwait(false))
 				{
-					Label = task.Label,
-					SourceIndex = task.SourceIndex,
-					DestinationIndex = task.DestinationIndex,
-					Total = p.Total,
-					Processed = p.Created + p.Updated,
-					Failed = p.VersionConflicts,
-					Completed = p.IsCompleted,
-				};
-				OnReindexProgress?.Invoke(label, p);
-				TaskFailure.ThrowIfFailed(label, p.IsCompleted, p.Error);
-				yield return progress;
+					var progress = new RolloverBackfillProgress
+					{
+						Label = task.Label,
+						SourceIndex = task.SourceIndex,
+						DestinationIndex = task.DestinationIndex,
+						Total = p.Total,
+						Processed = p.Created + p.Updated,
+						Failed = p.VersionConflicts,
+						Completed = p.IsCompleted,
+					};
+					OnReindexProgress?.Invoke(label, p);
+					TaskFailure.ThrowIfFailed(label, p.IsCompleted, p.Error);
+					yield return progress;
+				}
+
+				// Backfill done: atomically move the write alias off the old index so the new
+				// index is the sole backing target. Done here rather than in CompleteAsync so
+				// the alias window where both old and new indices are live is as short as possible.
+				var swap = _writeAliasSwaps.Find(s => s.NewIndex == task.DestinationIndex);
+				if (swap != default)
+					await SwapWriteAliasAsync(swap.WriteAlias, swap.WriteTarget, swap.NewIndex, ct).ConfigureAwait(false);
+
+				_backfills.Swapped(task);
+				swapped = true;
 			}
-
-			// Backfill done: atomically move the write alias off the old index so the new
-			// index is the sole backing target. Done here rather than in CompleteAsync so
-			// the alias window where both old and new indices are live is as short as possible.
-			var swap = _writeAliasSwaps.Find(s => s.NewIndex == task.DestinationIndex);
-			if (swap != default)
-				await SwapWriteAliasAsync(swap.WriteAlias, swap.WriteTarget, swap.NewIndex, ct).ConfigureAwait(false);
-
-			_pendingRolloverBackfills.RemoveAt(0);
+			finally
+			{
+				if (!swapped)
+					_backfills.Abandon(task);
+			}
 		}
 	}
 
@@ -437,9 +448,9 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaSyncOrchestrator<TEvent> wh
 
 	private void EnsureNoBackfillPending()
 	{
-		if (_pendingRolloverBackfills.Count > 0)
+		if (_backfills.WritesBlocked)
 			throw new InvalidOperationException(
-				$"{_pendingRolloverBackfills.Count} rolled-over index(es) require backfill before deltas can be accepted. " +
+				$"{_backfills.Unfinished.Count} rolled-over index(es) require backfill before deltas can be accepted. " +
 					"Call (and await) BackfillRolledOverIndicesAsync() first, " +
 					"or check DeltaOrchestratorContext.PendingRolloverBackfills returned by StartAsync."
 			);
