@@ -331,4 +331,35 @@ public class ChannelDefectTests
 
 		counts.Should().Equal([5, 2], "five items were sent first and two of them again; the sum is what was exported");
 	}
+
+	// a batch that sleeps its backoff does not hold a worker: with two workers and both batches failing, a third still runs
+	[Test]
+	public async Task BatchesThatSleepTheirBackoffDoNotHoldTheWorkersFromTheBatchBehindThem()
+	{
+		var time = new RecordingTimeProvider();
+		var attempts = new System.Collections.Concurrent.ConcurrentDictionary<int, int>();
+		var options = ScriptedChannel.Opts(inbound: 100, outbound: 2, concurrency: 2, lifetime: TimeSpan.FromHours(1), time: time,
+			configure: o => o.BufferOptions.ExportBackoffPeriod = _ => TimeSpan.FromHours(1));
+		using var channel = new ScriptedChannel(options, (_, items, _) =>
+		{
+			var first = items.Array![items.Offset].Id;
+			var attempt = attempts.AddOrUpdate(first, 1, (_, n) => n + 1);
+			// the first two batches ask to be sent again; the clock never moves, so they sleep their backoff for the whole test
+			return Task.FromResult(first < 4 && attempt == 1 ? new Response { RetryWhole = true } : new Response());
+		});
+
+		Write(channel, 6);
+
+		// the third batch ({4, 5}) is exported while the two others sleep: it needs a worker, and both would be held without the release
+		var deadline = Stopwatch.StartNew();
+		while (!attempts.ContainsKey(4) && deadline.Elapsed < Wait)
+			await Task.Delay(5).ConfigureAwait(false);
+		attempts.ContainsKey(4).Should().BeTrue("the batches that sleep their backoff give up their workers");
+
+		// and the sleepers retry once the clock reaches their backoff
+		time.Advance(TimeSpan.FromHours(2));
+		(await Drain(channel).ConfigureAwait(false)).Should().BeTrue();
+		attempts[0].Should().Be(2);
+		attempts[2].Should().Be(2);
+	}
 }

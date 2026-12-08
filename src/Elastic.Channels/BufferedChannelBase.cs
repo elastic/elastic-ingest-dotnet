@@ -612,7 +612,28 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 
 				if (items.Count > 0 && !atEndOfRetries)
 				{
-					await TimeProvider.DelayAsync(Options.BufferOptions.ExportBackoffPeriod(i), ct).ConfigureAwait(false);
+					// A batch that sleeps its backoff runs nothing, so it gives up its shared slot, and, when the channel is configured for more than one export at a time, its place in
+					// the gate: the batches behind it are not held back for the whole backoff (a failing partial batch held one of two workers for up to
+					// 12 seconds and the throughput of the channel fell by 90%). It takes both again before its next attempt. With one worker the gate is
+					// kept: the batches then keep their order, and a retry does not let a newer version of a document be overtaken by an older one.
+					// (Adaptive concurrency may lower the target to one under push back: that does not give the order back, it was never promised.)
+					slot?.Dispose();
+					slot = null;
+					var releaseGate = MaxConcurrency > 1;
+					if (releaseGate)
+						_gate.Exit();
+					try
+					{
+						await TimeProvider.DelayAsync(Options.BufferOptions.ExportBackoffPeriod(i), ct).ConfigureAwait(false);
+					}
+					finally
+					{
+						// without the token: the caller of this export exits the gate when it ends, however this one ends
+						if (releaseGate)
+							await _gate.EnterAsync(CancellationToken.None).ConfigureAwait(false);
+					}
+					if (_exportSlots is not null)
+						slot = await _exportSlots.AcquireAsync(ct).ConfigureAwait(false);
 					_metrics?.Retried(items.Count);
 					_callbacks.ExportRetryCallback?.Invoke(items);
 				}
