@@ -92,8 +92,10 @@ IngestChannel<MyDocument> SetupElasticsearchChannel()
 		"hash", "settings-hash", "mappings-hash",
 		new IndexStrategy { WriteTarget = "playground", DatePattern = "yyyy.MM.dd.HHmmss" },
 		new SearchStrategy { ReadAlias = "playground-search" },
-		EntityTarget.Index,
-		MappedType: typeof(MyDocument));
+		EntityTarget.Index)
+	{
+		MappedType = typeof(MyDocument),
+	};
 	var c = new IngestChannel<MyDocument>(
 		new IngestChannelOptions<MyDocument>(transport, typeContext)
 		{
