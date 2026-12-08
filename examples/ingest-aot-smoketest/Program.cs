@@ -21,13 +21,16 @@ var invoker = new InMemoryRequestInvoker();
 var pool = new StaticNodePool([new Node(new Uri("http://localhost:9200"))]);
 var configuration = new TransportConfiguration(pool, invoker);
 var transport = new DistributedTransport(configuration);
-// the channel writes where the type context says: the data stream logs-smoketest-default
-var typeContext = new ElasticsearchTypeContext(
-	() => "{}", () => "{}", () => "{}", "hash", "settings-hash", "mappings-hash",
-	new IndexStrategy { Type = "logs", Dataset = "smoketest", Namespace = "default" },
-	new SearchStrategy(),
-	EntityTarget.DataStream,
-	MappedType: typeof(MyDocument));
+// the channel writes where the generated type context says: the data stream logs-smoketest-default
+var typeContext = SmokeMappingContext.MyDocument.Context;
+if (typeContext.IndexStrategy?.DataStreamName != "logs-smoketest-default")
+	throw new InvalidOperationException($"unexpected data stream: {typeContext.IndexStrategy?.DataStreamName}");
+// the generated mappings and settings are constants: no reflection, so they must work in the published binary
+if (!typeContext.GetMappingsJson().Contains("\"@timestamp\"") || !typeContext.GetMappingsJson().Contains("\"keyword\""))
+	throw new InvalidOperationException($"unexpected mappings: {typeContext.GetMappingsJson()}");
+if (string.IsNullOrEmpty(typeContext.Hash) || typeContext.Hash != SmokeMappingContext.MyDocument.Context.Hash)
+	throw new InvalidOperationException("unstable hash");
+Console.WriteLine($"mapping hash {typeContext.Hash}");
 var options = new IngestChannelOptions<MyDocument>(transport, typeContext)
 {
 	SerializerContext = ExampleJsonSerializerContext.Default,
@@ -83,6 +86,10 @@ async Task PushToChannel(IngestChannel<MyDocument> c)
 
 
 #pragma warning disable CA1050
+[ElasticsearchMappingContext]
+[DataStream<MyDocument>(Type = "logs", Dataset = "smoketest", Namespace = "default")]
+public static partial class SmokeMappingContext;
+
 public class MyDocument
 #pragma warning restore CA1050
 {
@@ -90,6 +97,7 @@ public class MyDocument
 	public DateTimeOffset Timestamp { get; init; } = DateTimeOffset.UtcNow;
 
 	[JsonPropertyName("message")]
+	[Keyword]
 	public string Message { get; init; } = null!;
 }
 

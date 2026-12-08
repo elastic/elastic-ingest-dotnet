@@ -9,8 +9,7 @@
     <Description>Elasticsearch mapping source generator: compile-time mappings and settings from attributes on your document types</Description>
     <PackageTags>elasticsearch;mapping;source-generator;aot</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <IsAotCompatible>false</IsAotCompatible>
-    <NoWarn>$(NoWarn);IL2026;IL3050</NoWarn>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <!-- Include the generator as an analyzer (project-to-project) -->
