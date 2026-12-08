@@ -53,10 +53,10 @@ public sealed class MappingOverrides
 	/// <summary>
 	/// Merges these mapping overrides into an existing mappings JSON string.
 	/// <para>
-	/// A field override replaces the definition of an existing field: keys of the base that the override does not
-	/// set are dropped. The base's <c>properties</c> (object or nested fields) and <c>fields</c> (multi-fields of a
-	/// leaf) are kept when the new type can have them, and a child declared by the override wins over a base child of
-	/// the same name. Merge sources (<c>Merge</c>) only add: fields, runtime fields and dynamic templates the mapping
+	/// A field override of the same type as the existing field adds to it: the base's keys stay unless the override sets
+	/// them, and a child declared in <c>properties</c> or <c>fields</c> wins over a base child of the same name. An override
+	/// of another type replaces the definition: keys of the base that the override does not set are dropped, and only the
+	/// <c>properties</c> (object or nested fields) or <c>fields</c> (multi-fields of a leaf) the new type can have are kept. Merge sources (<c>Merge</c>) only add: fields, runtime fields and dynamic templates the mapping
 	/// does not have; <c>dynamic</c>, <c>_source</c> and <c>_meta</c> of a source are not copied.
 	/// </para>
 	/// </summary>
@@ -344,12 +344,28 @@ public sealed class MappingOverrides
 			return;
 		}
 
-		// The override replaces the definition: keys of the base that the new definition does not
-		// set (analyzer, norms, ...) are dropped, since they may be invalid for the new type.
-		// The nested containers are the exception: they hold other fields and are carried over when the new
-		// type can have them, `properties` for an object or nested field and `fields` (multi-fields) for a leaf,
-		// and a child the new definition declares wins over the base child of the same name.
+		// Same type: the override adds to the field. The base's own keys (the analyzer of a text field that is only given a
+		// multi-field, say) stay unless the override sets them, and a child the override declares in `properties` or
+		// `fields` wins over the base child of the same name.
+		// Another type: the override replaces the definition. Keys of the base that the new definition does not set
+		// (analyzer, norms, ...) are dropped, since they may be invalid for the new type; only the nested containers the new
+		// type can have, `properties` for an object or nested field and `fields` (multi-fields) for a leaf, are carried over.
 		var newType = newDef["type"]?.GetValue<string>();
+		if (newType == null || newType == existing["type"]?.GetValue<string>())
+		{
+			foreach (var kvp in newDef)
+			{
+				if (kvp.Key is "properties" or "fields" && kvp.Value is JsonObject declared && existing[kvp.Key] is JsonObject kept)
+				{
+					foreach (var child in declared)
+						kept[child.Key] = child.Value?.DeepClone();
+				}
+				else
+					existing[kvp.Key] = kvp.Value?.DeepClone();
+			}
+			return;
+		}
+
 		var newIsObjectLike = newType == null || ObjectTypes.Contains(newType);
 		foreach (var containerKey in new[]
 		{
