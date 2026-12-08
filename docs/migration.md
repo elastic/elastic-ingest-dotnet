@@ -50,7 +50,7 @@ using var sync = new IncrementalSyncOrchestrator<Product>(transport, primary, se
 using var sync = IngestWorkflows.IncrementalSync<Product>(transport, primary, secondary, o => o.ForceReindex = true);
 ```
 
-`IngestWorkflows.DeltaSync` returns `IDeltaSyncOrchestrator<T>`, which adds `BackfillRolledOverIndicesAsync`.
+`IngestWorkflows.DeltaSync` returns `IDeltaSyncOrchestrator<T>`, which adds `BackfillRolledOverIndicesAsync`. `o.BatchTimestamp` pins the timestamp of the run (stamped on every document, and it names a rolled-over index to the second); unset it is the time the workflow was created.
 
 ## Source
 

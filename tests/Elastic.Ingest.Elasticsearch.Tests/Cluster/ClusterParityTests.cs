@@ -65,14 +65,15 @@ public class ClusterParityTests
 
 				var primary = ModelScenario.Context(prefix + "-primary", prefix + "-primary-search", fields, contentHash: true);
 				var secondary = ModelScenario.Context(prefix + "-secondary", prefix + "-secondary-search");
+				var pinned = batch;
 				ISyncOrchestrator<ModelDocument> run = kind == SyncKind.Incremental
-					? new IncrementalSyncOrchestrator<ModelDocument>(real, primary, secondary) { FixedBatchTimestamp = batch, ConfigurePrimary = o => o.SerializerContext = ModelContext.Default, ConfigureSecondary = o => o.SerializerContext = ModelContext.Default }
-					: new DeltaSyncOrchestrator<ModelDocument>(real, primary, secondary) { FixedBatchTimestamp = batch, ConfigurePrimary = o => o.SerializerContext = ModelContext.Default, ConfigureSecondary = o => o.SerializerContext = ModelContext.Default };
+					? IngestWorkflows.IncrementalSync<ModelDocument>(real, primary, secondary, o => Configure(o, pinned))
+					: IngestWorkflows.DeltaSync<ModelDocument>(real, primary, secondary, o => Configure(o, pinned));
 				batch = batch.AddDays(1);
 				using (run)
 				{
 					var context = await run.StartAsync(BootstrapMethod.Failure);
-					if (run is DeltaSyncOrchestrator<ModelDocument> delta)
+					if (run is IDeltaSyncOrchestrator<ModelDocument> delta)
 						await foreach (var _ in delta.BackfillRolledOverIndicesAsync()) { }
 					foreach (var (id, content) in docs)
 						run.TryWrite(new ModelDocument { Id = id, Content = content }).Should().BeTrue();
@@ -106,6 +107,13 @@ public class ClusterParityTests
 		{
 			await CleanUpAsync(real, prefix);
 		}
+	}
+
+	private static void Configure(ISyncOptions<ModelDocument> o, DateTimeOffset batch)
+	{
+		o.BatchTimestamp = batch;
+		o.ConfigurePrimary = c => c.SerializerContext = ModelContext.Default;
+		o.ConfigureSecondary = c => c.SerializerContext = ModelContext.Default;
 	}
 
 	private static async Task<SortedDictionary<string, string>> ContentAsync(ITransport t, string expression)

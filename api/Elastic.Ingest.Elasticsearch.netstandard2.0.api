@@ -59,6 +59,7 @@ namespace Elastic.Ingest.Elasticsearch
 
   interface ISyncOptions<TEvent> where TEvent : class
     string? BatchIndexDateField { get; set; }
+    DateTimeOffset? BatchTimestamp { get; set; }
     Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
     Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
     string? LastUpdatedField { get; set; }

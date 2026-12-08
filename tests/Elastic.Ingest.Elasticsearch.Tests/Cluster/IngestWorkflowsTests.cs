@@ -94,4 +94,20 @@ public class IngestWorkflowsTests
 		plain.BatchIndexDateField.Should().Be("batch_index_date");
 		plain.LastUpdatedField.Should().Be("last_updated");
 	}
+
+	[Test]
+	public void TheBatchTimestampIsPinnedByTheOptionAndTheTimeOfCreationOtherwise()
+	{
+		var c = new ModelCluster();
+		var pinned = new System.DateTimeOffset(2030, 5, 6, 7, 8, 9, System.TimeSpan.Zero);
+
+		using var incremental = IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, Primary(), Secondary(), o => o.BatchTimestamp = pinned);
+		using var delta = IngestWorkflows.DeltaSync<ModelDocument>(c.Transport, Primary(), Secondary(), o => o.BatchTimestamp = pinned);
+		incremental.BatchTimestamp.Should().Be(pinned);
+		delta.BatchTimestamp.Should().Be(pinned);
+
+		var before = System.DateTimeOffset.UtcNow;
+		using var unpinned = IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, Primary(), Secondary());
+		unpinned.BatchTimestamp.Should().BeOnOrAfter(before).And.BeOnOrBefore(System.DateTimeOffset.UtcNow);
+	}
 }
