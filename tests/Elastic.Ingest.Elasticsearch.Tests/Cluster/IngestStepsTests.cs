@@ -10,7 +10,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
+using Elastic.Ingest.Elasticsearch.Enrichment;
 using Elastic.Ingest.Elasticsearch.Steps;
+using Elastic.Transport;
+using Elastic.Transport.VirtualizedCluster;
 using TUnit.Core;
 using static Elastic.Ingest.Elasticsearch.Tests.Cluster.SyncDriver;
 
@@ -175,5 +178,58 @@ public class IngestStepsTests
 		var early = () => IngestWorkflows.DeltaSync<ModelDocument>(c.Transport, Primary(), Secondary(), o =>
 			o.PreBootstrapSteps.Add(new Step("early", _ => Task.FromResult(StepOutcome.Succeeded()), requires: [WorkflowKeys.PrimaryWriteAlias])));
 		early.Should().Throw<ArgumentException>("nothing is resolved before the bootstrap");
+	}
+
+	private static ITransport EnrichmentTransport() =>
+		Virtual.Elasticsearch
+			.Bootstrap(1)
+			.ClientCalls(r => r.SucceedAlways().ReturnResponse(new { hits = new { hits = Array.Empty<object>() } }))
+			.StaticNodePool()
+			.Settings(s => s.DisablePing().EnableDebugMode())
+			.RequestHandler;
+
+	[Test]
+	public async Task TheAiEnrichStepEnrichesTheSecondaryThroughItsReadAliasAndReportsProgress()
+	{
+		var transport = EnrichmentTransport();
+		using var enrichment = new AiEnrichmentOrchestrator(transport, new FakeAiEnrichmentProvider());
+		var seen = new List<AiEnrichmentProgress>();
+		var context = new IngestContext(transport);
+		context.Set(WorkflowKeys.SecondaryReadAlias, "secondary-search");
+
+		var outcome = await IngestSteps.AiEnrich(enrichment, onProgress: seen.Add).RunAsync(context);
+
+		outcome.Result.Should().Be(StepResult.Succeeded);
+		seen.Should().NotBeEmpty();
+		seen.Last().Phase.Should().Be(AiEnrichmentPhase.Complete);
+	}
+
+	[Test]
+	public async Task TheAiEnrichmentInitializeStepInitializesTheEnrichment()
+	{
+		var transport = EnrichmentTransport();
+		using var enrichment = new AiEnrichmentOrchestrator(transport, new FakeAiEnrichmentProvider());
+
+		var outcome = await IngestSteps.AiEnrichmentInitialize(enrichment).RunAsync(new IngestContext(transport));
+
+		outcome.Result.Should().Be(StepResult.Succeeded);
+	}
+
+	[Test]
+	public void TheAiStepsFindTheirPlaceInAWorkflow()
+	{
+		var c = new ModelCluster();
+		using var enrichment = new AiEnrichmentOrchestrator(c.Transport, new FakeAiEnrichmentProvider());
+
+		using var ok = IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, Primary(), Secondary(), o =>
+		{
+			o.PreBootstrapSteps.Add(IngestSteps.AiEnrichmentInitialize(enrichment));
+			o.CompleteSteps.Add(IngestSteps.AiEnrich(enrichment));
+		});
+
+		var early = () => IngestWorkflows.IncrementalSync<ModelDocument>(c.Transport, Primary(), Secondary(), o => o.PreBootstrapSteps.Add(IngestSteps.AiEnrich(enrichment)));
+		early.Should().Throw<ArgumentException>("the secondary read alias is not known before the bootstrap");
+		var none = () => IngestSteps.AiEnrich(null!);
+		none.Should().Throw<ArgumentNullException>();
 	}
 }

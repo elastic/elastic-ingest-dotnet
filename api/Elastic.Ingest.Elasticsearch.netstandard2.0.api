@@ -865,6 +865,8 @@ namespace Elastic.Ingest.Elasticsearch.Steps
     bool TryGet<T>(ContextKey<T> key, out T value)
 
   static class IngestSteps
+    static IIngestStep AiEnrich(AiEnrichmentOrchestrator enrichment, AiEnrichmentOptions? options = null, Action<AiEnrichmentProgress>? onProgress = null)
+    static IIngestStep AiEnrichmentInitialize(AiEnrichmentOrchestrator enrichment)
     static IIngestStep BackfillRolledOver(Action<RolloverBackfillProgress>? onProgress = null)
 
   sealed record PlanResult : IEquatable<PlanResult>
