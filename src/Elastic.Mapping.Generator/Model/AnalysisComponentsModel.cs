@@ -10,19 +10,19 @@ namespace Elastic.Mapping.Generator.Model;
 /// Represents all analysis components discovered from the ConfigureAnalysis method.
 /// </summary>
 internal sealed record AnalysisComponentsModel(
-	ImmutableArray<AnalysisComponentModel> Analyzers,
-	ImmutableArray<AnalysisComponentModel> Tokenizers,
-	ImmutableArray<AnalysisComponentModel> TokenFilters,
-	ImmutableArray<AnalysisComponentModel> CharFilters,
-	ImmutableArray<AnalysisComponentModel> Normalizers
+	EquatableArray<AnalysisComponentModel> Analyzers,
+	EquatableArray<AnalysisComponentModel> Tokenizers,
+	EquatableArray<AnalysisComponentModel> TokenFilters,
+	EquatableArray<AnalysisComponentModel> CharFilters,
+	EquatableArray<AnalysisComponentModel> Normalizers
 )
 {
 	public static AnalysisComponentsModel Empty { get; } = new(
-		ImmutableArray<AnalysisComponentModel>.Empty,
-		ImmutableArray<AnalysisComponentModel>.Empty,
-		ImmutableArray<AnalysisComponentModel>.Empty,
-		ImmutableArray<AnalysisComponentModel>.Empty,
-		ImmutableArray<AnalysisComponentModel>.Empty
+		EquatableArray<AnalysisComponentModel>.Empty,
+		EquatableArray<AnalysisComponentModel>.Empty,
+		EquatableArray<AnalysisComponentModel>.Empty,
+		EquatableArray<AnalysisComponentModel>.Empty,
+		EquatableArray<AnalysisComponentModel>.Empty
 	);
 
 	public bool HasAnyComponents =>
@@ -42,14 +42,14 @@ internal sealed record AnalysisComponentsModel(
 			Merge(Normalizers, other.Normalizers)
 		);
 
-	private static ImmutableArray<AnalysisComponentModel> Merge(ImmutableArray<AnalysisComponentModel> a, ImmutableArray<AnalysisComponentModel> b)
+	private static EquatableArray<AnalysisComponentModel> Merge(EquatableArray<AnalysisComponentModel> a, EquatableArray<AnalysisComponentModel> b)
 	{
 		if (b.Length == 0)
 			return a;
 		if (a.Length == 0)
 			return b;
 
-		var builder = a.ToBuilder();
+		var builder = a.AsImmutableArray().ToBuilder();
 		foreach (var item in b)
 		{
 			if (!builder.Any(x => x.Value == item.Value))

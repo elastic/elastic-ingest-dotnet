@@ -110,4 +110,28 @@ public class GeneratorOutputTests
 
 		result.GeneratorDiagnostics.Should().BeEmpty();
 	}
+
+	[Test]
+	public void Same_named_contexts_in_different_namespaces_do_not_collide()
+	{
+		var result = GeneratorHarness.Run(Sources.Basic, Sources.Basic.Replace("namespace Demo;", "namespace Other;"));
+
+		result.Run.Results.Single().Exception.Should().BeNull();
+		result.HintNames.Should().OnlyHaveUniqueItems().And.HaveCountGreaterThan(2);
+		result.CompilationErrors.Should().BeEmpty(string.Join("\n", result.CompilationErrors));
+	}
+
+	[Test]
+	public void Misuse_diagnostics_point_at_the_call_not_at_line_one()
+	{
+		var result = GeneratorHarness.Run(Sources.Misuse);
+
+		var lines = Sources.Misuse.Split('\n');
+		foreach (var d in result.GeneratorDiagnostics.Where(d => d.Id.StartsWith("EMAP", StringComparison.Ordinal)))
+		{
+			var span = d.Location.GetLineSpan().Span;
+			span.Start.Line.Should().BeGreaterThan(0);
+			lines[span.Start.Line].Substring(span.Start.Character, span.End.Character - span.Start.Character).Should().StartWith("\"").And.EndWith("\"");
+		}
+	}
 }

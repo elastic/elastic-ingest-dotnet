@@ -13,9 +13,29 @@ internal sealed record ContextMappingModel(
 	string Namespace,
 	string ContextTypeName,
 	StjContextConfig? StjConfig,
-	ImmutableArray<TypeRegistration> TypeRegistrations,
+	EquatableArray<TypeRegistration> TypeRegistrations,
 	AiEnrichmentModel? AiEnrichment = null
-);
+)
+{
+	/// <summary>
+	/// The misuse findings of every registration. They carry source offsets, so they stay out of the model that
+	/// drives code emission: moving a method down a file must not regenerate the context.
+	/// </summary>
+	public EquatableArray<MappingMisuseFinding> AllMisuseFindings => TypeRegistrations.SelectMany(r => r.MisuseFindings.AsImmutableArray()).ToImmutableArray();
+
+	/// <summary>This model with the source offsets removed, for the emission pipeline.</summary>
+	public ContextMappingModel WithoutMisuseFindings() =>
+		this with
+		{
+			TypeRegistrations = TypeRegistrations.Select(
+				r =>
+					r with
+					{
+						MisuseFindings = default
+					}
+			).ToImmutableArray()
+		};
+}
 
 /// <summary>
 /// Identifies the base type to which analysis-component keys are anchored.
@@ -50,7 +70,7 @@ internal sealed record TypeRegistration(
 	/// Compile-time misuse findings for AddField/AddProperty in ConfigureMappings.
 	/// Reported as EMAP001 / EMAP002 diagnostics.
 	/// </summary>
-	ImmutableArray<MappingMisuseFinding> MisuseFindings = default,
+	EquatableArray<MappingMisuseFinding> MisuseFindings = default,
 	/// <summary>
 	/// When non-null, analysis was discovered via delegation to a shared factory and the keys
 	/// should be emitted once anchored to this base type rather than per concrete context.

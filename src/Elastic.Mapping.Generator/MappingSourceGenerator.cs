@@ -37,52 +37,51 @@ public class MappingSourceGenerator : IIncrementalGenerator
 
 	public void Initialize(IncrementalGeneratorInitializationContext context)
 	{
-		var contextDeclarations = context
+		// ForAttributeWithMetadataName finds the attributed declarations without running the transform on every
+		// syntax node, and resolves the attribute symbol instead of matching its name as text.
+		var contextModels = context
 			.SyntaxProvider
-			.CreateSyntaxProvider(predicate: static (node, _) => IsCandidateContextClass(node), transform: static (ctx, ct) => GetContextModel(ctx, ct))
+			.ForAttributeWithMetadataName(
+				ElasticsearchMappingContextAttributeName,
+				predicate: static (node, _) => IsCandidateContextClass(node),
+				transform: static (ctx, ct) => GetContextModel(ctx, ct)
+			)
 			.Where(static model => model != null)
-			.Select(static (model, _) => model!);
+			.Select(static (model, _) => model!)
+			.WithTrackingName(TrackingNames.ContextModel);
+
+		// The emission pipeline sees models without source offsets, so editing a file above a context
+		// leaves the models equal and every later step cached.
+		var emissionModels = contextModels.Select(static (model, _) => model.WithoutMisuseFindings()).WithTrackingName(TrackingNames.EmissionModel);
 
 		// Collect all contexts so we can deduplicate extension method generation
 		// across contexts that register the same document type in the same namespace.
-		var allContexts = contextDeclarations.Collect();
+		var allContexts = emissionModels.Collect().WithTrackingName(TrackingNames.AllModels);
 		context.RegisterSourceOutput(allContexts, static (ctx, models) => ExecuteAll(ctx, models));
+
+		// Diagnostics with a source location depend on offsets, so they have their own pipeline.
+		var findings = contextModels.Select(static (model, _) => model.AllMisuseFindings).WithTrackingName(TrackingNames.MisuseFindings);
+		context.RegisterSourceOutput(findings, static (ctx, misuse) => ReportMisuse(ctx, misuse));
 	}
 
-	private static bool IsCandidateContextClass(SyntaxNode node)
+	/// <summary>Names of the pipeline steps, so tests can read the incremental run reason of each.</summary>
+	internal static class TrackingNames
 	{
-		if (node is not TypeDeclarationSyntax typeDecl)
-			return false;
-
-		if (!typeDecl.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword)))
-			return false;
-
-		if (typeDecl.AttributeLists.Count == 0)
-			return false;
-
-		foreach (var attrList in typeDecl.AttributeLists)
-		{
-			foreach (var attr in attrList.Attributes)
-			{
-				var name = attr.Name.ToString();
-				if (name.Contains("ElasticsearchMappingContext"))
-					return true;
-			}
-		}
-
-		return false;
+		public const string ContextModel = nameof(ContextModel);
+		public const string EmissionModel = nameof(EmissionModel);
+		public const string AllModels = nameof(AllModels);
+		public const string MisuseFindings = nameof(MisuseFindings);
 	}
 
-	private static ContextMappingModel? GetContextModel(GeneratorSyntaxContext context, CancellationToken ct)
-	{
-		var typeDecl = (TypeDeclarationSyntax)context.Node;
-		var symbol = context.SemanticModel.GetDeclaredSymbol(typeDecl, ct);
+	private static bool IsCandidateContextClass(SyntaxNode node) =>
+		node is TypeDeclarationSyntax typeDecl && typeDecl.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword));
 
-		if (symbol is not INamedTypeSymbol contextSymbol)
+	private static ContextMappingModel? GetContextModel(GeneratorAttributeSyntaxContext context, CancellationToken ct)
+	{
+		if (context.TargetSymbol is not INamedTypeSymbol contextSymbol)
 			return null;
 
-		var contextAttr = contextSymbol.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == ElasticsearchMappingContextAttributeName);
-
+		var contextAttr = context.Attributes.FirstOrDefault();
 		if (contextAttr == null)
 			return null;
 
@@ -730,8 +729,52 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		isEnabledByDefault: true
 	);
 
-	private static void ExecuteAll(SourceProductionContext context, ImmutableArray<ContextMappingModel> models)
+	/// <summary>
+	/// Adds a source file. Two contexts or documents with the same simple name in different namespaces would
+	/// otherwise produce the same hint name, which throws and takes the whole generator down.
+	/// </summary>
+	private static void AddUnique(SourceProductionContext context, HashSet<string> hintNames, string? ns, string hintName, string source)
 	{
+		var name = hintName;
+		if (!hintNames.Add(name))
+		{
+			name = string.IsNullOrEmpty(ns) ? hintName : $"{ns}.{hintName}";
+			for (var i = 2; !hintNames.Add(name); i++)
+				name = $"{(string.IsNullOrEmpty(ns) ? hintName : $"{ns}.{hintName}")}.{i}";
+		}
+
+		context.AddSource(name, source);
+	}
+
+	private static void ReportMisuse(SourceProductionContext context, EquatableArray<MappingMisuseFinding> findings)
+	{
+		foreach (var finding in findings)
+		{
+			var descriptor = finding.DiagnosticId == "EMAP001" ? MappingDiagnostics.AddFieldOnObjectParent : MappingDiagnostics.AddPropertyOnLeafParent;
+
+			// Reconstruct the source location from the serialised span so the IDE
+			// can point at the string-literal argument in the ConfigureMappings method.
+			var location = !string.IsNullOrEmpty(finding.FilePath)
+				? Location.Create(
+					finding.FilePath,
+					new TextSpan(finding.SpanStart, finding.SpanLength),
+					new LinePositionSpan(new LinePosition(finding.StartLine, finding.StartCharacter), new LinePosition(finding.EndLine, finding.EndCharacter))
+				)
+				: Location.None;
+
+			context.ReportDiagnostic(
+				Diagnostic.Create(descriptor, location, finding.ParentFieldName, finding.FullPath, finding.ChildSegment, finding.ParentFieldType)
+			);
+		}
+	}
+
+	private static void ExecuteAll(SourceProductionContext context, ImmutableArray<ContextMappingModel> collected)
+	{
+		// Syntax-tree order is not stable, and the first context to claim a shared extension class wins:
+		// order by name so the output does not depend on file order.
+		var hintNames = new HashSet<string>(StringComparer.Ordinal);
+		var models = collected.OrderBy(m => m.Namespace, StringComparer.Ordinal).ThenBy(m => m.ContextTypeName, StringComparer.Ordinal).ToImmutableArray();
+
 		// Track emitted extension classes globally across all contexts to avoid
 		// duplicate definitions when the same document type is registered in
 		// multiple contexts within the same namespace.
@@ -798,7 +841,7 @@ public class MappingSourceGenerator : IIncrementalGenerator
 			var mergedComponents = kvp.Value.Components;
 
 			var anchoredAnalysisSource = AnalysisNamesEmitter.EmitBaseAnchored(anchor.Namespace, anchor.Name, mergedComponents);
-			context.AddSource($"{anchor.Name}Analysis.g.cs", anchoredAnalysisSource);
+			AddUnique(context, hintNames, anchor.Namespace, $"{anchor.Name}Analysis.g.cs", anchoredAnalysisSource);
 
 			var anchoredExtSource = MappingsBuilderEmitter.EmitBaseAnchoredAnalysisExtensions(
 				anchor.Namespace,
@@ -806,7 +849,7 @@ public class MappingSourceGenerator : IIncrementalGenerator
 				anchor.FullyQualifiedName,
 				mergedComponents
 			);
-			context.AddSource($"{anchor.Name}AnalysisExtensions.g.cs", anchoredExtSource);
+			AddUnique(context, hintNames, anchor.Namespace, $"{anchor.Name}AnalysisExtensions.g.cs", anchoredExtSource);
 		}
 
 		// Enforce: only one [AiEnrichment<T>] per document type across all contexts
@@ -829,32 +872,10 @@ public class MappingSourceGenerator : IIncrementalGenerator
 			}
 		}
 
-		// Report EMAP001 / EMAP002: AddField/AddProperty misuse in ConfigureMappings
-		foreach (var model in models)
-		{
-			foreach (var reg in model.TypeRegistrations)
-			{
-				foreach (var finding in reg.MisuseFindings)
-				{
-					var descriptor = finding.DiagnosticId == "EMAP001" ? MappingDiagnostics.AddFieldOnObjectParent : MappingDiagnostics.AddPropertyOnLeafParent;
-
-					// Reconstruct the source location from the serialised span so the IDE
-					// can point at the string-literal argument in the ConfigureMappings method.
-					var location = !string.IsNullOrEmpty(finding.FilePath)
-						? Location.Create(finding.FilePath, new TextSpan(finding.SpanStart, finding.SpanLength), new LinePositionSpan())
-						: Location.None;
-
-					context.ReportDiagnostic(
-						Diagnostic.Create(descriptor, location, finding.ParentFieldName, finding.FullPath, finding.ChildSegment, finding.ParentFieldType)
-					);
-				}
-			}
-		}
-
 		foreach (var model in models)
 		{
 			var contextSource = ContextEmitter.Emit(model);
-			context.AddSource($"{model.ContextTypeName}.g.cs", contextSource);
+			AddUnique(context, hintNames, model.Namespace, $"{model.ContextTypeName}.g.cs", contextSource);
 
 			foreach (var reg in model.TypeRegistrations)
 			{
@@ -863,7 +884,7 @@ public class MappingSourceGenerator : IIncrementalGenerator
 				if (emittedExtensionKeys.Add(extensionKey))
 				{
 					var mappingsExtensionsSource = MappingsBuilderEmitter.EmitForContext(model, reg, emittedNestedBuilders, mergedNestedTypes);
-					context.AddSource($"{model.ContextTypeName}.{reg.TypeName}MappingsExtensions.g.cs", mappingsExtensionsSource);
+					AddUnique(context, hintNames, model.Namespace, $"{model.ContextTypeName}.{reg.TypeName}MappingsExtensions.g.cs", mappingsExtensionsSource);
 				}
 
 				// Emit generic-constrained extension methods for base-type properties.
@@ -889,7 +910,7 @@ public class MappingSourceGenerator : IIncrementalGenerator
 							emittedNestedBuilders,
 							mergedNestedTypes
 						);
-						context.AddSource($"{declaringName}MappingsExtensions.g.cs", baseExtSource);
+						AddUnique(context, hintNames, declaringNs, $"{declaringName}MappingsExtensions.g.cs", baseExtSource);
 					}
 				}
 
@@ -902,14 +923,14 @@ public class MappingSourceGenerator : IIncrementalGenerator
 				{
 					var analysisNamesSource = AnalysisNamesEmitter.EmitForContext(model, reg);
 					if (analysisNamesSource != null)
-						context.AddSource($"{model.ContextTypeName}.{reg.ResolverName}Analysis.g.cs", analysisNamesSource);
+						AddUnique(context, hintNames, model.Namespace, $"{model.ContextTypeName}.{reg.ResolverName}Analysis.g.cs", analysisNamesSource);
 				}
 			}
 
 			if (model.AiEnrichment != null)
 			{
 				var aiSource = AiEnrichmentEmitter.Emit(model, model.AiEnrichment);
-				context.AddSource($"{model.ContextTypeName}.AiEnrichment.g.cs", aiSource);
+				AddUnique(context, hintNames, model.Namespace, $"{model.ContextTypeName}.AiEnrichment.g.cs", aiSource);
 			}
 		}
 	}

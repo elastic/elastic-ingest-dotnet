@@ -342,13 +342,13 @@ internal static class TypeAnalyzer
 		return builder.ToImmutable();
 	}
 
-	private static (string FieldType, ImmutableDictionary<string, string?> Options) DetermineFieldTypeAndOptions(
+	private static (string FieldType, EquatableArray<KeyValuePair<string, string?>> Options) DetermineFieldTypeAndOptions(
 		IPropertySymbol property,
 		ImmutableArray<AttributeData> attrs,
 		StjContextConfig? stjConfig
 	)
 	{
-		var optionsBuilder = ImmutableDictionary.CreateBuilder<string, string?>();
+		var optionsBuilder = new List<KeyValuePair<string, string?>>();
 
 		// Check for explicit type attributes first
 		foreach (var attr in attrs)
@@ -359,74 +359,85 @@ internal static class TypeAnalyzer
 			{
 				case TextAttributeName:
 					ExtractOptions(attr, optionsBuilder, "Analyzer", "SearchAnalyzer", "Norms", "Index");
-					return (FieldTypes.Text, optionsBuilder.ToImmutable());
+					return (FieldTypes.Text, optionsBuilder.ToImmutableArray());
 
 				case KeywordAttributeName:
 					ExtractOptions(attr, optionsBuilder, "Normalizer", "IgnoreAbove", "DocValues", "Index");
-					return (FieldTypes.Keyword, optionsBuilder.ToImmutable());
+					return (FieldTypes.Keyword, optionsBuilder.ToImmutableArray());
 
 				case DateAttributeName:
 					ExtractOptions(attr, optionsBuilder, "Format", "DocValues", "Index");
-					return (FieldTypes.Date, optionsBuilder.ToImmutable());
+					return (FieldTypes.Date, optionsBuilder.ToImmutableArray());
 
 				case LongAttributeName:
 					ExtractOptions(attr, optionsBuilder, "DocValues", "Index");
-					return (FieldTypes.Long, optionsBuilder.ToImmutable());
+					return (FieldTypes.Long, optionsBuilder.ToImmutableArray());
 
 				case DoubleAttributeName:
 					ExtractOptions(attr, optionsBuilder, "DocValues", "Index");
-					return (FieldTypes.Double, optionsBuilder.ToImmutable());
+					return (FieldTypes.Double, optionsBuilder.ToImmutableArray());
 
 				case BooleanAttributeName:
 					ExtractOptions(attr, optionsBuilder, "DocValues", "Index");
-					return (FieldTypes.Boolean, optionsBuilder.ToImmutable());
+					return (FieldTypes.Boolean, optionsBuilder.ToImmutableArray());
 
 				case NestedAttributeName:
 					ExtractOptions(attr, optionsBuilder, "IncludeInParent", "IncludeInRoot");
-					return (FieldTypes.Nested, optionsBuilder.ToImmutable());
+					return (FieldTypes.Nested, optionsBuilder.ToImmutableArray());
 
 				case ObjectAttributeName:
 					ExtractOptions(attr, optionsBuilder, "Enabled");
-					return (FieldTypes.Object, optionsBuilder.ToImmutable());
+					return (FieldTypes.Object, optionsBuilder.ToImmutableArray());
 
 				case IpAttributeName:
-					return (FieldTypes.Ip, optionsBuilder.ToImmutable());
+					return (FieldTypes.Ip, optionsBuilder.ToImmutableArray());
 
 				case GeoPointAttributeName:
-					return (FieldTypes.GeoPoint, optionsBuilder.ToImmutable());
+					return (FieldTypes.GeoPoint, optionsBuilder.ToImmutableArray());
 
 				case GeoShapeAttributeName:
-					return (FieldTypes.GeoShape, optionsBuilder.ToImmutable());
+					return (FieldTypes.GeoShape, optionsBuilder.ToImmutableArray());
 
 				case CompletionAttributeName:
 					ExtractOptions(attr, optionsBuilder, "Analyzer", "SearchAnalyzer");
-					return (FieldTypes.Completion, optionsBuilder.ToImmutable());
+					return (FieldTypes.Completion, optionsBuilder.ToImmutableArray());
 
 				case DenseVectorAttributeName:
 					ExtractOptions(attr, optionsBuilder, "Dims", "Similarity");
-					return (FieldTypes.DenseVector, optionsBuilder.ToImmutable());
+					return (FieldTypes.DenseVector, optionsBuilder.ToImmutableArray());
 
 				case FlattenedAttributeName:
-					return (FieldTypes.Flattened, optionsBuilder.ToImmutable());
+					return (FieldTypes.Flattened, optionsBuilder.ToImmutableArray());
 
 				case SemanticTextAttributeName:
 					ExtractOptions(attr, optionsBuilder, "InferenceId");
-					return (FieldTypes.SemanticText, optionsBuilder.ToImmutable());
+					return (FieldTypes.SemanticText, optionsBuilder.ToImmutableArray());
 			}
 		}
 
 		// Auto-infer from CLR type
 		var fieldType = InferFieldType(property.Type, property, stjConfig);
-		return (fieldType, optionsBuilder.ToImmutable());
+		return (fieldType, optionsBuilder.ToImmutableArray());
 	}
 
-	private static void ExtractOptions(AttributeData attr, ImmutableDictionary<string, string?>.Builder builder, params string[] optionNames)
+	/// <summary>Sets an option, replacing an earlier value for the same key but keeping its position (insertion order is the emit order).</summary>
+	private static void SetOption(List<KeyValuePair<string, string?>> options, string key, string? value)
+	{
+		var entry = new KeyValuePair<string, string?>(key, value);
+		var index = options.FindIndex(o => o.Key == key);
+		if (index >= 0)
+			options[index] = entry;
+		else
+			options.Add(entry);
+	}
+
+	private static void ExtractOptions(AttributeData attr, List<KeyValuePair<string, string?>> builder, params string[] optionNames)
 	{
 		foreach (var optionName in optionNames)
 		{
 			var value = GetNamedArgRaw(attr, optionName);
 			if (value != null)
-				builder[ToCamelCase(optionName)] = FormatValue(value);
+				SetOption(builder, ToCamelCase(optionName), FormatValue(value));
 		}
 	}
 

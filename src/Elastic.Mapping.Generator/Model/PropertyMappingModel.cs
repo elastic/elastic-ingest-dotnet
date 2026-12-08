@@ -9,7 +9,7 @@ namespace Elastic.Mapping.Generator.Model;
 /// <summary>
 /// Represents information about a nested or object type for recursive mapping.
 /// </summary>
-internal sealed record NestedTypeModel(string TypeName, string FullyQualifiedName, ImmutableArray<PropertyMappingModel> Properties)
+internal sealed record NestedTypeModel(string TypeName, string FullyQualifiedName, EquatableArray<PropertyMappingModel> Properties)
 {
 	/// <summary>
 	/// Merges this model with another analysis of the same CLR type, unioning properties by name.
@@ -46,7 +46,7 @@ internal sealed record PropertyMappingModel(
 	string FieldName,
 	string FieldType,
 	bool IsIgnored,
-	ImmutableDictionary<string, string?> Options,
+	EquatableArray<KeyValuePair<string, string?>> Options,
 	NestedTypeModel? NestedType = null,
 	/// <summary>
 	/// Simple name of the type that declares this property (e.g. <c>SearchDocumentBase</c>).
@@ -64,7 +64,7 @@ internal sealed record PropertyMappingModel(
 		string fieldName,
 		string fieldType,
 		bool isIgnored = false,
-		ImmutableDictionary<string, string?>? options = null,
+		EquatableArray<KeyValuePair<string, string?>>? options = null,
 		NestedTypeModel? nestedType = null,
 		string? declaringTypeName = null,
 		string? declaringTypeNamespace = null,
@@ -75,7 +75,7 @@ internal sealed record PropertyMappingModel(
 			fieldName,
 			fieldType,
 			isIgnored,
-			options ?? ImmutableDictionary<string, string?>.Empty,
+			options ?? EquatableArray<KeyValuePair<string, string?>>.Empty,
 			nestedType,
 			declaringTypeName,
 			declaringTypeNamespace,

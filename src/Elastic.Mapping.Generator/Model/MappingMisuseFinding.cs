@@ -25,5 +25,10 @@ internal sealed record MappingMisuseFinding(
 	/// <summary>Start offset of the string-literal argument in the source file.</summary>
 	int SpanStart,
 	/// <summary>Length of the string-literal argument in the source file.</summary>
-	int SpanLength
+	int SpanLength,
+	/// <summary>Zero-based start line of the literal, so the diagnostic points at the call and not at line 1.</summary>
+	int StartLine,
+	int StartCharacter,
+	int EndLine,
+	int EndCharacter
 );
