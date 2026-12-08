@@ -154,8 +154,20 @@ namespace Elastic.Mapping
     BatchIndexDateAttribute()
 
   [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class BinaryAttribute : Attribute
+    BinaryAttribute()
+    bool DocValues { get; init; }
+    bool Store { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
   sealed class BooleanAttribute : Attribute
     BooleanAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class ByteAttribute : Attribute
+    ByteAttribute()
     bool DocValues { get; init; }
     bool Index { get; init; }
 
@@ -190,6 +202,13 @@ namespace Elastic.Mapping
   [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
   sealed class DateAttribute : Attribute
     DateAttribute()
+    bool DocValues { get; init; }
+    string? Format { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class DateNanosAttribute : Attribute
+    DateNanosAttribute()
     bool DocValues { get; init; }
     string? Format { get; init; }
     bool Index { get; init; }
@@ -278,12 +297,24 @@ namespace Elastic.Mapping
     FlattenedAttribute()
 
   [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class FloatAttribute : Attribute
+    FloatAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
   sealed class GeoPointAttribute : Attribute
     GeoPointAttribute()
 
   [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
   sealed class GeoShapeAttribute : Attribute
     GeoShapeAttribute()
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class HalfFloatAttribute : Attribute
+    HalfFloatAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
 
   interface IAiEnrichmentProvider
     string EnrichPolicyBody { get; }
@@ -346,6 +377,12 @@ namespace Elastic.Mapping
     string? WriteTarget { get; init; }
 
   [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class IntegerAttribute : Attribute
+    IntegerAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
   sealed class IpAttribute : Attribute
     IpAttribute()
 
@@ -382,6 +419,13 @@ namespace Elastic.Mapping
     ObjectAttribute()
     bool Enabled { get; init; }
 
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class ScaledFloatAttribute : Attribute
+    ScaledFloatAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+    double ScalingFactor { get; init; }
+
   sealed class SearchStrategy
     SearchStrategy()
     string? Pattern { get; init; }
@@ -392,6 +436,12 @@ namespace Elastic.Mapping
   sealed class SemanticTextAttribute : Attribute
     SemanticTextAttribute()
     string? InferenceId { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class ShortAttribute : Attribute
+    ShortAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
 
   [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
   sealed class TextAttribute : Attribute
@@ -429,6 +479,12 @@ namespace Elastic.Mapping
     bool IsIgnored(MemberInfo member)
     bool IsTextField(MemberInfo member)
     string Resolve(MemberInfo member)
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class UnsignedLongAttribute : Attribute
+    UnsignedLongAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
 
   [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
   sealed class WiredStreamAttribute<T> : Attribute where T : class

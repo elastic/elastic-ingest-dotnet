@@ -58,10 +58,11 @@ public class ClrTypeInferenceTests
 	}
 
 	[Test]
-	public void Byte_InfersAsByte()
+	public void Byte_InfersAsShort_BecauseTheElasticsearchByteIsSigned()
 	{
-		_properties.GetProperty("byteField").GetProperty("type").GetString().Should().Be("byte");
-		_properties.GetProperty("nullableByteField").GetProperty("type").GetString().Should().Be("byte");
+		// .NET byte is 0..255, the Elasticsearch byte -128..127: 200 would be rejected by a byte field
+		_properties.GetProperty("byteField").GetProperty("type").GetString().Should().Be("short");
+		_properties.GetProperty("nullableByteField").GetProperty("type").GetString().Should().Be("short");
 	}
 
 	[Test]

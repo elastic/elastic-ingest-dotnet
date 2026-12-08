@@ -24,16 +24,19 @@ internal static class AiEnrichmentEmitter
 			sb.AppendLine();
 		}
 
-		sb.AppendLine($"static partial class {context.ContextTypeName}");
-		sb.AppendLine("{");
+		SharedEmitterHelpers.EmitInContainingTypes(sb, context.ContainingTypes, inner =>
+		{
+			inner.AppendLine($"static partial class {context.ContextClassName}");
+			inner.AppendLine("{");
 
-		EmitProviderClass(sb, model, "\t");
+			EmitProviderClass(inner, model, "\t");
 
-		sb.AppendLine();
-		sb.AppendLine($"\t/// <summary>Source-generated AI enrichment provider for {model.DocumentTypeName}.</summary>");
-		sb.AppendLine($"\tpublic static {model.DocumentTypeName}AiEnrichmentProvider AiEnrichment {{ get; }} = new();");
+			inner.AppendLine();
+			inner.AppendLine($"\t/// <summary>Source-generated AI enrichment provider for {model.DocumentTypeName}.</summary>");
+			inner.AppendLine($"\tpublic static {model.DocumentTypeName}AiEnrichmentProvider AiEnrichment {{ get; }} = new();");
 
-		sb.AppendLine("}");
+			inner.AppendLine("}");
+		});
 		return sb.ToString();
 	}
 
