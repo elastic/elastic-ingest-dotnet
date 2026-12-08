@@ -9,6 +9,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<PackageReference Include="CsCheck" />
 	</ItemGroup>
 
 	<ItemGroup>
