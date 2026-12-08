@@ -52,6 +52,13 @@ public sealed class MappingOverrides
 
 	/// <summary>
 	/// Merges these mapping overrides into an existing mappings JSON string.
+	/// <para>
+	/// A field override replaces the definition of an existing field: keys of the base that the override does not
+	/// set are dropped. The base's <c>properties</c> (object or nested fields) and <c>fields</c> (multi-fields of a
+	/// leaf) are kept when the new type can have them, and a child declared by the override wins over a base child of
+	/// the same name. Merge sources (<c>Merge</c>) only add: fields, runtime fields and dynamic templates the mapping
+	/// does not have; <c>dynamic</c>, <c>_source</c> and <c>_meta</c> of a source are not copied.
+	/// </para>
 	/// </summary>
 	/// <exception cref="InvalidOperationException">
 	/// Thrown when a field's <see cref="FieldContainer"/> intent contradicts the known parent type,
@@ -140,6 +147,27 @@ public sealed class MappingOverrides
 					node["runtime"] = runtime;
 				}
 				MergeFieldsContainer(runtime, sourceRuntime);
+			}
+
+			// A dynamic template of the source decides how fields it does not declare are mapped, so its fields
+			// can depend on it: add the ones whose name the target does not have, the target's own win.
+			// `dynamic`, `_source` and `_meta` describe the document type that owns the mapping, not the fields,
+			// and are deliberately not copied from a source.
+			if (sourceNode["dynamic_templates"]?.AsArray() is { } sourceTemplates)
+			{
+				var templates = node["dynamic_templates"]?.AsArray();
+				if (templates == null)
+				{
+					templates = [];
+					node["dynamic_templates"] = templates;
+				}
+
+				var names = new HashSet<string>(templates.OfType<JsonObject>().SelectMany(t => t.Select(e => e.Key)));
+				foreach (var template in sourceTemplates.OfType<JsonObject>())
+				{
+					if (template.Select(e => e.Key).All(names.Add))
+						templates.Add(template.DeepClone());
+				}
 			}
 		}
 
@@ -305,15 +333,38 @@ public sealed class MappingOverrides
 		var existing = current[fieldName]?.AsObject();
 		var newDef = definition.ToJson();
 
-		if (existing != null)
-		{
-			foreach (var kvp in newDef)
-				existing[kvp.Key] = kvp.Value?.DeepClone();
-		}
-		else
+		if (existing == null)
 		{
 			current[fieldName] = newDef;
+			return;
 		}
+
+		// The override replaces the definition: keys of the base that the new definition does not
+		// set (analyzer, norms, ...) are dropped, since they may be invalid for the new type.
+		// The nested containers are the exception: they hold other fields and are carried over when the new
+		// type can have them, `properties` for an object or nested field and `fields` (multi-fields) for a leaf,
+		// and a child the new definition declares wins over the base child of the same name.
+		var newType = newDef["type"]?.GetValue<string>();
+		var newIsObjectLike = newType == null || ObjectTypes.Contains(newType);
+		foreach (var containerKey in new[]
+		{
+			"properties",
+			"fields"
+		})
+		{
+			if (containerKey == "properties" ? !newIsObjectLike : newIsObjectLike && newType != null)
+				continue;
+			if (existing[containerKey] is not JsonObject carried)
+				continue;
+			if (newDef[containerKey] is JsonObject declared)
+			{
+				foreach (var child in declared)
+					carried[child.Key] = child.Value?.DeepClone();
+			}
+			newDef[containerKey] = carried.DeepClone();
+		}
+
+		current[fieldName] = newDef;
 	}
 
 	/// <summary>
