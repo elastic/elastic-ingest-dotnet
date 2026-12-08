@@ -338,6 +338,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	/// <summary>
 	/// Completes the channel and waits until every item accepted so far reached an end: exported, reported as exhausted or dropped.
 	/// <para>Asynchronous: no thread is blocked while waiting, whatever the wait.</para>
+	/// <para>This is not a flush. It ends the channel: the inbound side is closed, so <see cref="TryWrite"/> and <c>WaitToWriteAsync</c> return
+	/// <c>false</c> afterwards, without an exception. Call it once, when the writing is over, and create a new channel for the next run.</para>
 	/// </summary>
 	/// <param name="maxWait">
 	/// The longest to wait. When not given, an estimate from <see cref="DrainRequestTimeout"/> and the number of exports still
