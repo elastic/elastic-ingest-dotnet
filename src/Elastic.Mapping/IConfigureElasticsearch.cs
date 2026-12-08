@@ -12,7 +12,7 @@ namespace Elastic.Mapping;
 /// <summary>
 /// Interface for configuring Elasticsearch analysis, mappings, and index settings for a document type.
 /// Implement this on a configuration class referenced via <c>Configuration = typeof(...)</c> on the
-/// <see cref="EntityAttribute{T}"/>, or directly on the entity type as a fallback.
+/// <see cref="IndexAttribute{T}"/> or <see cref="DataStreamAttribute{T}"/>, or directly on the entity type as a fallback.
 /// Uses default interface methods so implementors only need to override what they customize.
 /// </summary>
 /// <typeparam name="TDocument">The document type being configured.</typeparam>

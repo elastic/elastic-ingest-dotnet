@@ -16,6 +16,7 @@ public interface INormalizerDefinition
 /// <summary>A custom normalizer definition with configurable filters and char filters.</summary>
 public sealed record CustomNormalizerDefinition(IReadOnlyList<string> Filters, IReadOnlyList<string> CharFilters) : INormalizerDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -36,6 +37,7 @@ public sealed record CustomNormalizerDefinition(IReadOnlyList<string> Filters, I
 /// <summary>A lowercase normalizer definition.</summary>
 public sealed record LowercaseNormalizerDefinition : INormalizerDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson() =>
 		new()
 		{

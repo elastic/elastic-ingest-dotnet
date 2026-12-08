@@ -16,6 +16,7 @@ public interface ICharFilterDefinition
 /// <summary>A pattern_replace char filter definition.</summary>
 public sealed record PatternReplaceCharFilterDefinition(string Pattern, string Replacement = "", string? Flags = null) : ICharFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -35,6 +36,7 @@ public sealed record PatternReplaceCharFilterDefinition(string Pattern, string R
 /// <summary>A mapping char filter definition.</summary>
 public sealed record MappingCharFilterDefinition(IReadOnlyList<string>? Mappings = null, string? MappingsPath = null) : ICharFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -55,6 +57,7 @@ public sealed record MappingCharFilterDefinition(IReadOnlyList<string>? Mappings
 /// <summary>An html_strip char filter definition.</summary>
 public sealed record HtmlStripCharFilterDefinition(IReadOnlyList<string>? EscapedTags = null) : ICharFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -72,6 +75,7 @@ public sealed record HtmlStripCharFilterDefinition(IReadOnlyList<string>? Escape
 /// <summary>A kuromoji_iteration_mark char filter definition.</summary>
 public sealed record KuromojiIterationMarkCharFilterDefinition(bool NormalizeKanji = true, bool NormalizeKana = true) : ICharFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
@@ -92,6 +96,7 @@ public sealed record KuromojiIterationMarkCharFilterDefinition(bool NormalizeKan
 /// <summary>An icu_normalizer char filter definition.</summary>
 public sealed record IcuNormalizerCharFilterDefinition(string Name = "nfkc_cf", string? Mode = null) : ICharFilterDefinition
 {
+	/// <inheritdoc/>
 	public JsonObject ToJson()
 	{
 		var obj = new JsonObject
