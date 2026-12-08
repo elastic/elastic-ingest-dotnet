@@ -203,4 +203,4 @@ var strategy = IngestStrategies.Index<Product>(context,
 var options = new IngestChannelOptions<Product>(transport, strategy, context);
 ```
 
-See [strategies](../strategies/index.md) for the complete factory method reference.
+See [strategies](../concepts/index.md) for the complete factory method reference.

@@ -239,4 +239,4 @@ It works on both orchestrators (`IEnumerable<T>` and `IAsyncEnumerable<T>`). The
 ## Related
 
 - [Catalog data](../use-cases/catalog-data.md): use case guide for catalog data with orchestration
-- [Alias strategies](../strategies/alias.md): alias swapping behavior
+- [Alias strategies](../concepts/alias-and-rollover.md): alias swapping behavior

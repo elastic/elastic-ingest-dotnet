@@ -89,4 +89,4 @@ var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingCon
 
 - [ILM and lifecycle](../../advanced/ilm-and-lifecycle.md): detailed comparison of ILM vs DSL
 - [Data stream lifecycle](data-stream-lifecycle.md): serverless-compatible alternative
-- [Bootstrap plans](../../strategies/bootstrap.md): how bootstrap steps are ordered
+- [Bootstrap plans](../../concepts/steps.md): how bootstrap steps are ordered

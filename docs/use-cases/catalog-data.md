@@ -167,4 +167,4 @@ Because the index declarations include `WriteAlias`, `ReadAlias`, `DatePattern`,
 ## Related
 
 - [Incremental sync](../orchestration/incremental-sync.md): detailed orchestration workflow with mermaid diagrams
-- [Alias strategies](../strategies/alias.md): how alias swapping works
+- [Alias and rollover](../concepts/alias-and-rollover.md): how alias swapping works

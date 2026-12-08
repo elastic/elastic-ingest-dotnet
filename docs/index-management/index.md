@@ -4,11 +4,11 @@ navigation_title: Index management
 
 # Index management
 
-Elastic.Ingest.Elasticsearch supports several index management strategies. The right choice depends on your data pattern, whether you need rollover, and whether you're running on serverless or self-managed Elasticsearch.
+Elastic.Ingest.Elasticsearch supports several index layouts. The right choice depends on your data pattern, whether you need rollover, and whether you're running on serverless or self-managed Elasticsearch.
 
 ## Decision matrix
 
-| Use case | Strategy | Serverless? | Guide |
+| Use case | Layout | Serverless? | Guide |
 |----------|----------|-------------|-------|
 | Simple fixed index | Single index | Yes | [Single index](single-index.md) |
 | Alias-based rotation | Manual alias swap | Yes | [Manual alias](rollover/manual-alias.md) |
@@ -24,7 +24,7 @@ Elastic.Ingest.Elasticsearch supports several index management strategies. The r
 
 ## EntityTarget
 
-The target-specific attribute on your mapping context (`[Index<T>]`, `[DataStream<T>]`, `[WiredStream<T>]`) controls which index management strategy the channel uses:
+The target-specific attribute on your mapping context (`[Index<T>]`, `[DataStream<T>]`, `[WiredStream<T>]`) controls which index layout the channel uses:
 
 | EntityTarget | Description | Bootstrap |
 |---|---|---|

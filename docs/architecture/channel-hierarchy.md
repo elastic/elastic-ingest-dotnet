@@ -94,7 +94,7 @@ In `Elastic.Ingest.Elasticsearch`. Implements the Elasticsearch `_bulk` API:
 
 The composable channel that users interact with. Adds:
 
-- [Strategy pattern](../strategies/index.md) for bootstrap (a step plan), ingest, alias, and rollover
+- [Strategy pattern](../concepts/index.md) for bootstrap (a step plan), ingest, alias, and rollover
 - Auto-configuration from `ElasticsearchTypeContext`
 - Public API for bootstrap, alias management, and rollover
 

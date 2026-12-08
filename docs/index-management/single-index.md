@@ -4,7 +4,7 @@ navigation_title: Single index
 
 # Single index
 
-A single, fixed index is the simplest index management strategy. Use it when your data fits in one index and you don't need rollover, aliases, or date-based naming.
+A single, fixed index is the simplest index layout. Use it when your data fits in one index and you don't need rollover, aliases, or date-based naming.
 
 ## When to use
 
@@ -60,4 +60,4 @@ await channel.WaitForDrainAsync(TimeSpan.FromSeconds(30), ctx);
 - No alias-based zero-downtime switching
 - Index grows indefinitely unless you manage cleanup externally
 
-For growing datasets, consider [data streams](data-streams.md) (append-only) or [rollover strategies](rollover/index.md) (with aliases).
+For growing datasets, consider [data streams](data-streams.md) (append-only) or [rollover layouts](rollover/index.md) (with aliases).

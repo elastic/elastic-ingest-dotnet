@@ -10,7 +10,7 @@ The diagrams below are generated from those specifications. A test compares each
 
 ## Step plan
 
-A [step plan](../strategies/bootstrap.md) runs its steps in order and stops at the first failure. The model has one run index, so a step never runs twice and a plan that ended never runs again.
+A [step plan](../concepts/steps.md) runs its steps in order and stops at the first failure. The model has one run index, so a step never runs twice and a plan that ended never runs again.
 
 <!-- spec:step-plan -->
 ```mermaid

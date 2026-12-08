@@ -111,5 +111,5 @@ For a complete sync workflow that handles alias swapping and old-index cleanup a
 
 ## Related
 
-- [Alias strategies](../strategies/alias.md): how alias swapping works
+- [Alias and rollover](../concepts/alias-and-rollover.md): how alias swapping works
 - [Incremental sync](../orchestration/incremental-sync.md): full orchestration workflow

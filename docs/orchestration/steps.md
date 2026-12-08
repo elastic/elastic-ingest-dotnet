@@ -4,7 +4,7 @@ navigation_title: Steps
 
 # Steps in a workflow
 
-`IngestWorkflows.IncrementalSync` and `DeltaSync` do their work in a fixed order. You add your own work to it with steps: an `IIngestStep` has a name, says which values of the [`IngestContext`](../strategies/bootstrap.md) it needs, and returns an outcome. Three lists on the options take them:
+`IngestWorkflows.IncrementalSync` and `DeltaSync` do their work in a fixed order. You add your own work to it with steps: an `IIngestStep` has a name, says which values of the [`IngestContext`](../concepts/steps.md) it needs, and returns an outcome. Three lists on the options take them:
 
 | List | Runs | Can read |
 |---|---|---|

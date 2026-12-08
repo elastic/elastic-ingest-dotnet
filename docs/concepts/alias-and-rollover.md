@@ -1,12 +1,46 @@
 ---
-navigation_title: Rollover
+navigation_title: Alias and rollover
 ---
 
-# Rollover strategies
+# Alias and rollover services
+
+The alias service manages Elasticsearch aliases after indexing is complete. They enable zero-downtime index swapping and search routing.
+
+## IAliasStrategy
+
+```csharp
+public interface IAliasStrategy
+{
+    Task<bool> ApplyAliasesAsync(AliasContext context, CancellationToken ctx = default);
+    bool ApplyAliases(AliasContext context);
+}
+```
+
+## Built-in implementations
+
+### NoAliasStrategy
+
+No-op. Does not create or modify any aliases. This is the default for data streams and wired streams.
+
+### LatestAndSearchAliasStrategy
+
+Creates two aliases:
+1. A **latest alias** pointing to the most recently created index
+2. A **search alias** pointing to all indices matching the pattern
+
+This enables a pattern where:
+- Writers always target the latest index
+- Readers search across all indices via the search alias
+- Index rotation is transparent to consumers
+
+Auto-selected when the type context has both a `ReadAlias` (from `SearchStrategy`) and a `WriteTarget` (from `IndexStrategy`).
+
+## Rollover
+
 
 Rollover strategies control manual rollover of indices or data streams. Rollover creates a new backing index when conditions are met.
 
-## IRolloverStrategy
+### IRolloverStrategy
 
 ```csharp
 public interface IRolloverStrategy
@@ -16,13 +50,13 @@ public interface IRolloverStrategy
 }
 ```
 
-## Built-in strategies
+### Built-in services
 
-### NoRolloverStrategy
+#### NoRolloverStrategy
 
 No-op. Always returns `true` without performing any rollover.
 
-### ManualRolloverStrategy
+#### ManualRolloverStrategy
 
 Calls `POST {target}/_rollover` with optional conditions. To use it, compose a full `IngestStrategy<T>` that includes the rollover strategy:
 
@@ -48,7 +82,7 @@ await channel.RolloverAsync(maxDocs: 10_000_000);
 await channel.RolloverAsync();
 ```
 
-## Rollover conditions
+### Rollover conditions
 
 | Condition | Description |
 |-----------|-------------|
@@ -58,7 +92,7 @@ await channel.RolloverAsync();
 
 When no conditions are specified, rollover is unconditional.
 
-## When to use
+### When to use
 
 Manual rollover is useful when:
 - ILM is not available (e.g. self-managed clusters without ILM)

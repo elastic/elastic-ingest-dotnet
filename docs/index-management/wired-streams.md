@@ -50,7 +50,7 @@ await channel.WaitForDrainAsync(TimeSpan.FromSeconds(10), ctx);
 
 ## What the channel infers
 
-| Behavior | Strategy | Why |
+| Behavior | Implementation | Why |
 |----------|----------|-----|
 | Ingest | `IngestTarget` (wired stream) | Sends to `{endpoint}/_bulk` with `create` ops |
 | Bootstrap | `BootstrapPlans.None()` (no steps) | Elasticsearch manages all templates |
