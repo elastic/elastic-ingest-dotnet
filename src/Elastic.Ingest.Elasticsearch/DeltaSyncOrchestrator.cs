@@ -28,40 +28,21 @@ namespace Elastic.Ingest.Elasticsearch;
 /// stays in the index, not that it was deleted.
 /// </para>
 /// <para>
-/// When a mapping hash change causes a rollover (new backing index), <see cref="StartAsync"/>
+/// When a mapping hash change causes a rollover (new backing index), <see cref="IIngestRun{TEvent}.StartAsync"/>
 /// detects it and populates <see cref="DeltaOrchestratorContext{TEvent}.PendingRolloverBackfills"/>.
-/// Consumers must call <see cref="BackfillRolledOverIndicesAsync"/> before any <see cref="TryWrite"/>
+/// Consumers must call <see cref="BackfillRolledOverIndicesAsync"/> before any <see cref="IIngestRun{TEvent}.TryWrite"/>
 /// to copy historical data into the new index. The method is safe to call unconditionally — it is a
 /// noop when no rollover occurred.
 /// </para>
 /// </summary>
-internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEvent : class
+internal class DeltaSyncOrchestrator<TEvent> : SyncRun<TEvent>, IDeltaIngestRun<TEvent> where TEvent : class
 {
-	private readonly ITransport _transport;
-	private readonly ElasticsearchTypeContext _primaryTypeContext;
-	private readonly ElasticsearchTypeContext _secondaryTypeContext;
-	private DateTimeOffset _batchTimestamp = DateTimeOffset.UtcNow;
-	private readonly List<Func<ITransport, CancellationToken, Task>> _preBootstrapTasks = new();
-	private readonly Action<TEvent, DateTimeOffset>? _setBatchIndexDate;
-	private readonly Action<TEvent, DateTimeOffset>? _setLastUpdated;
-
-	private readonly OrchestratorLifecycle _lifecycle = new();
-	private readonly CompletionJournal _journal = new();
-	private IngestChannel<TEvent>? _primaryChannel;
-	private IngestChannel<TEvent>? _secondaryChannel;
-	private IngestSyncStrategy _strategy = IngestSyncStrategy.Multiplex;
 	private readonly RolloverBackfills _backfills = new();
 
 	// Write aliases that need an atomic swap in CompleteAsync because bootstrap created a new
 	// backing index alongside an old one, leaving the write alias pointing to both.
 	private readonly List<(string WriteAlias, string WriteTarget, string NewIndex)> _writeAliasSwaps = [];
 
-	private string? _primaryWriteAlias;
-	private string? _secondaryWriteAlias;
-	private string? _primaryIndexName;
-	private string? _secondaryIndexName;
-	private string? _secondaryReindexTarget;
-	private DateTimeOffset _reindexCutoff;
 	private DeltaOrchestratorContext<TEvent>? _context;
 
 	/// <summary>
@@ -69,22 +50,17 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 	/// Throws <see cref="ArgumentException"/> if the primary resolver lacks <c>[BatchIndexDate]</c>
 	/// or <c>[LastUpdated]</c> setters (required for the <c>reindex-updates</c> cutoff).
 	/// </summary>
-	public DeltaSyncOrchestrator(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary)
+	public DeltaSyncOrchestrator(ITransport transport, IStaticMappingResolver<TEvent> primary, IStaticMappingResolver<TEvent> secondary) : base(
+			transport,
+			primary.Context,
+			secondary.Context,
+			primary.SetBatchIndexDate,
+			primary.SetLastUpdated
+		)
 	{
 		EnsureHasBatchFields(primary.SetBatchIndexDate, primary.SetLastUpdated, nameof(primary));
-		_transport = transport;
-		_setBatchIndexDate = primary.SetBatchIndexDate;
-		_setLastUpdated = primary.SetLastUpdated;
 		BatchIndexDateField = primary.BatchIndexDateFieldName ?? "batch_index_date";
 		LastUpdatedField = primary.LastUpdatedFieldName ?? "last_updated";
-		_primaryTypeContext = primary.Context with
-		{
-			IndexPatternUseBatchDate = true
-		};
-		_secondaryTypeContext = secondary.Context with
-		{
-			IndexPatternUseBatchDate = true
-		};
 	}
 
 	/// <summary>
@@ -92,20 +68,15 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 	/// Throws <see cref="ArgumentException"/> if the primary context lacks <c>[BatchIndexDate]</c>
 	/// or <c>[LastUpdated]</c> setters (required for the <c>reindex-updates</c> cutoff).
 	/// </summary>
-	public DeltaSyncOrchestrator(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary)
+	public DeltaSyncOrchestrator(ITransport transport, ElasticsearchTypeContext primary, ElasticsearchTypeContext secondary) : base(
+			transport,
+			primary,
+			secondary,
+			primary.SetBatchIndexDate,
+			primary.SetLastUpdated
+		)
 	{
 		EnsureHasBatchFields(primary.SetBatchIndexDate, primary.SetLastUpdated, nameof(primary));
-		_transport = transport;
-		_primaryTypeContext = primary with
-		{
-			IndexPatternUseBatchDate = true
-		};
-		_secondaryTypeContext = secondary with
-		{
-			IndexPatternUseBatchDate = true
-		};
-		_setBatchIndexDate = primary.SetBatchIndexDate;
-		_setLastUpdated = primary.SetLastUpdated;
 		if (primary.BatchIndexDateFieldName != null)
 			BatchIndexDateField = primary.BatchIndexDateFieldName;
 		if (primary.LastUpdatedFieldName != null)
@@ -137,7 +108,7 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 	/// <summary>Optional configuration callback for the secondary channel options.</summary>
 	public Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; init; }
 
-	/// <summary>Optional hook that runs after <see cref="CompleteAsync"/> finishes all operations.</summary>
+	/// <summary>Optional hook that runs after <see cref="IIngestRun{TEvent}.CompleteAsync"/> finishes all operations.</summary>
 	public Func<DeltaOrchestratorContext<TEvent>, ITransport, CancellationToken, Task>? OnPostComplete { get; init; }
 
 	/// <summary>
@@ -148,60 +119,22 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 	public Action<string, ReindexProgress>? OnReindexProgress { get; init; }
 
 	/// <summary>
-	/// Callback invoked when a rollover decision is made for an index during <see cref="StartAsync"/>.
+	/// Callback invoked when a rollover decision is made for an index during <see cref="IIngestRun{TEvent}.StartAsync"/>.
 	/// Fired once for primary and once for secondary.
 	/// </summary>
 	public Action<IndexRolloverInfo>? OnRolloverDecision { get; init; }
 
 	// ── Diagnostics ─────────────────────────────────────────────────────
 
-	/// <summary>The resolved ingest strategy after <see cref="StartAsync"/> completes.</summary>
-	public IngestSyncStrategy Strategy => _strategy;
-
-	/// <summary>The batch timestamp assigned when the orchestrator was created.</summary>
-	public DateTimeOffset BatchTimestamp => _batchTimestamp;
-
-	/// <summary>
-	/// Replaces the batch timestamp, which is the time the orchestrator was created by default. The index of a run is named after it to the
-	/// second, so tests that run several syncs in a second need to give each its own.
-	/// </summary>
-	internal DateTimeOffset FixedBatchTimestamp { init => _batchTimestamp = value; }
-
-	/// <summary>Steps that run when the start finished.</summary>
-	internal IReadOnlyList<IIngestStep> PrepareSteps { get; init; } = [];
-
-	/// <summary>Steps that run after the built-in completion.</summary>
-	internal IReadOnlyList<IIngestStep> CompleteSteps { get; init; } = [];
-
-
 	// ── Lifecycle ────────────────────────────────────────────────────────
 
-	/// <summary>
-	/// Adds a task that runs before channel bootstrap (e.g., creating synonym sets or query rules).
-	/// </summary>
-	public IIngestRun<TEvent> AddPreBootstrapTask(Func<ITransport, CancellationToken, Task> task)
-	{
-		_preBootstrapTasks.Add(task);
-		return this;
-	}
+	protected override bool IsDelta => true;
 
-	/// <summary>
-	/// Creates channels, runs bootstrap, detects rollover, and resolves previous backing indices.
-	/// Fast: does not reindex. Any needed rollover backfill is surfaced via
-	/// <see cref="DeltaOrchestratorContext{TEvent}.PendingRolloverBackfills"/> and must be
-	/// completed (via <see cref="BackfillRolledOverIndicesAsync"/>) before calling
-	/// <see cref="TryWrite"/>.
-	/// </summary>
-	public async Task<IIngestRunContext> StartAsync(BootstrapMethod method, CancellationToken ctx = default) =>
-		await _lifecycle.StartAsync(() => StartCoreAsync(method, ctx), () =>
-		{
-			_primaryChannel?.Dispose();
-			_secondaryChannel?.Dispose();
-			_primaryChannel = null;
-			_secondaryChannel = null;
-		}).ConfigureAwait(false);
+	protected override void BeforeWrite() => EnsureNoBackfillPending();
 
-	private async Task<IIngestRunContext> StartCoreAsync(BootstrapMethod method, CancellationToken ctx = default)
+	protected override void ProvideMore(IngestContext context) => context.Set(WorkflowKeys.RolloverBackfills, this);
+
+	protected override async Task<IIngestRunContext> StartCoreAsync(BootstrapMethod method, CancellationToken ctx)
 	{
 		foreach (var task in _preBootstrapTasks)
 			await task(_transport, ctx).ConfigureAwait(false);
@@ -280,11 +213,11 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 	/// yielding progress on each poll interval. Safe to call unconditionally — yields zero items
 	/// immediately when no rollover was detected.
 	/// <para>
-	/// Must be called and awaited to completion before any <see cref="TryWrite"/> when
+	/// Must be called and awaited to completion before any <see cref="IIngestRun{TEvent}.TryWrite"/> when
 	/// <see cref="DeltaOrchestratorContext{TEvent}.PendingRolloverBackfills"/> is non-empty.
 	/// </para>
 	/// <para>
-	/// Cancellable and resumable: if cancelled mid-reindex, the next <see cref="StartAsync"/>
+	/// Cancellable and resumable: if cancelled mid-reindex, the next <see cref="IIngestRun{TEvent}.StartAsync"/>
 	/// will re-detect the same pending backfills (alias has not swapped yet) and re-running this
 	/// method resumes from where it left off (<c>_reindex</c> with the same destination is
 	/// idempotent for unchanged source documents).
@@ -342,68 +275,7 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 		}
 	}
 
-	/// <inheritdoc />
-	public bool TryWrite(TEvent item)
-	{
-		EnsureStarted();
-		EnsureNoBackfillPending();
-		StampDocument(item);
-		if (_strategy == IngestSyncStrategy.Multiplex)
-			return _primaryChannel!.TryWrite(item) && _secondaryChannel!.TryWrite(item);
-		return _primaryChannel!.TryWrite(item);
-	}
-
-	/// <inheritdoc />
-	public Task<bool> WaitToWriteAsync(TEvent item, CancellationToken ctx = default)
-	{
-		EnsureStarted();
-		EnsureNoBackfillPending();
-		StampDocument(item);
-		if (_strategy == IngestSyncStrategy.Multiplex)
-			return WaitToWriteBothAsync(item, ctx);
-		return _primaryChannel!.WaitToWriteAsync(item, ctx);
-	}
-
-	/// <inheritdoc />
-	public bool TryWriteMany(IEnumerable<TEvent> events)
-	{
-		EnsureStarted();
-		EnsureNoBackfillPending();
-		var allWritten = true;
-		foreach (var e in events)
-		{
-			if (!TryWrite(e))
-				allWritten = false;
-		}
-		return allWritten;
-	}
-
-	/// <inheritdoc />
-	public async Task<bool> WaitToWriteManyAsync(IEnumerable<TEvent> events, CancellationToken ctx = default)
-	{
-		EnsureStarted();
-		EnsureNoBackfillPending();
-		var allWritten = true;
-		foreach (var e in events)
-		{
-			if (!await WaitToWriteAsync(e, ctx).ConfigureAwait(false))
-				allWritten = false;
-		}
-		return allWritten;
-	}
-
-	/// <summary>
-	/// Drains both channels, runs reindex-updates (Reindex mode) or alias-apply (Multiplex mode),
-	/// then fires the <see cref="OnPostComplete"/> hook.
-	/// Unlike <see cref="IncrementalSyncOrchestrator{TEvent}"/>, this method never issues a
-	/// <c>delete-by-query</c> over <c>batch_index_date</c>.
-	/// <para>Returns <c>false</c> without changing anything when a channel did not drain within <paramref name="drainMaxWait"/>:
-	/// no alias may point at an index that is still being filled.</para>
-	/// </summary>
-	public async Task<bool> CompleteAsync(TimeSpan? drainMaxWait = null, CancellationToken ctx = default) =>
-		await _lifecycle.CompleteAsync(GetType().Name, _journal, () => CompleteCoreAsync(drainMaxWait, ctx)).ConfigureAwait(false);
-
-	private async Task<bool> CompleteCoreAsync(TimeSpan? drainMaxWait, CancellationToken ctx)
+	protected override async Task<bool> CompleteCoreAsync(TimeSpan? drainMaxWait, CancellationToken ctx)
 	{
 
 		// every channel that receives documents drains before anything changes: an alias switch is only right when all of them arrived
@@ -427,15 +299,6 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 		return true;
 	}
 
-	/// <inheritdoc />
-	public void Dispose()
-	{
-		_lifecycle.MarkDisposed();
-		_primaryChannel?.Dispose();
-		_secondaryChannel?.Dispose();
-		GC.SuppressFinalize(this);
-	}
-
 	// ── Private helpers ──────────────────────────────────────────────────
 
 	private static void EnsureHasBatchFields(object? setBatchIndexDate, object? setLastUpdated, string paramName)
@@ -453,23 +316,6 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 	}
 
 
-	private Task RunStepsAsync(IReadOnlyList<IIngestStep> steps, CompletionJournal? journal, CancellationToken ctx) =>
-		WorkflowSteps.RunAsync(steps, true, _transport, _primaryChannel!.Options.BufferOptions.TimeProvider, Provide, journal, ctx);
-
-	/// <summary>What the steps of the workflow can read.</summary>
-	private void Provide(IngestContext context)
-	{
-		context.Set(WorkflowKeys.Strategy, _strategy);
-		context.Set(WorkflowKeys.BatchTimestamp, _batchTimestamp);
-		context.Set(WorkflowKeys.PrimaryWriteAlias, _primaryWriteAlias!);
-		context.Set(WorkflowKeys.SecondaryWriteAlias, _secondaryWriteAlias!);
-		context.Set(WorkflowKeys.PrimaryReadAlias, _primaryTypeContext.ResolveReadTarget());
-		context.Set(WorkflowKeys.SecondaryReadAlias, _secondaryTypeContext.ResolveReadTarget());
-		context.Set(WorkflowKeys.RolloverBackfills, this);
-	}
-
-	private void EnsureStarted() => _lifecycle.EnsureStarted();
-
 	private void EnsureNoBackfillPending()
 	{
 		if (_backfills.WritesBlocked)
@@ -480,19 +326,12 @@ internal class DeltaSyncOrchestrator<TEvent> : IDeltaIngestRun<TEvent> where TEv
 			);
 	}
 
-	private void StampDocument(TEvent item)
+	protected override void StampDocument(TEvent item)
 	{
 		_setBatchIndexDate?.Invoke(item, _batchTimestamp);
 		_setLastUpdated?.Invoke(item, _batchTimestamp);
 		if (Provenance != null && item is AiIndexDocument document)
 			document.StampProvenance(Provenance, _batchTimestamp);
-	}
-
-	private async Task<bool> WaitToWriteBothAsync(TEvent item, CancellationToken ctx)
-	{
-		var primary = await _primaryChannel!.WaitToWriteAsync(item, ctx).ConfigureAwait(false);
-		var secondary = await _secondaryChannel!.WaitToWriteAsync(item, ctx).ConfigureAwait(false);
-		return primary && secondary;
 	}
 
 	private async Task<string?> ResolveExistingIndexIfAliasExistsAsync(string alias, CancellationToken ctx)

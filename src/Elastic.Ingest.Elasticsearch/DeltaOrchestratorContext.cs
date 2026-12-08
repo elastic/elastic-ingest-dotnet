@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace Elastic.Ingest.Elasticsearch;
 
-/// <summary>Describes a single rollover backfill task that was detected by <see cref="DeltaSyncOrchestrator{TEvent}.StartAsync"/>.</summary>
+/// <summary>Describes a single rollover backfill task that was detected by <see cref="IIngestRun{TEvent}.StartAsync"/>.</summary>
 /// <param name="Label">Identifies which channel rolled — <c>"primary"</c> or <c>"secondary"</c>.</param>
 /// <param name="SourceIndex">The previous concrete backing index (to copy from).</param>
 /// <param name="DestinationIndex">The new concrete backing index (to copy into).</param>
@@ -41,7 +41,7 @@ public class RolloverBackfillProgress
 }
 
 /// <summary>
-/// Context returned by <see cref="DeltaSyncOrchestrator{TEvent}.StartAsync"/> and passed
+/// Context returned by <see cref="IIngestRun{TEvent}.StartAsync"/> and passed
 /// to <see cref="DeltaSyncOrchestrator{TEvent}.OnPostComplete"/> hooks.
 /// </summary>
 public class DeltaOrchestratorContext<TEvent> : IIngestRunContext where TEvent : class
@@ -71,7 +71,7 @@ public class DeltaOrchestratorContext<TEvent> : IIngestRunContext where TEvent :
 	public IndexRolloverInfo? SecondaryRollover { get; init; }
 
 	/// <summary>
-	/// Rollover backfill tasks detected during <see cref="DeltaSyncOrchestrator{TEvent}.StartAsync"/>.
+	/// Rollover backfill tasks detected during <see cref="IIngestRun{TEvent}.StartAsync"/>.
 	/// Surfaced for telemetry. Callers do not need to inspect this before calling
 	/// <see cref="DeltaSyncOrchestrator{TEvent}.BackfillRolledOverIndicesAsync"/> — that method
 	/// is safe to call unconditionally and completes immediately when this list is empty.
