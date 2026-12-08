@@ -57,7 +57,7 @@ public sealed class AnalysisSettings
 		if (Analyzers.Count > 0)
 		{
 			var obj = new JsonObject();
-			foreach (var kvp in Analyzers)
+			foreach (var kvp in Analyzers.OrderBy(x => x.Key, StringComparer.Ordinal))
 				obj[kvp.Key] = kvp.Value.ToJson();
 			analysis["analyzer"] = obj;
 		}
@@ -65,7 +65,7 @@ public sealed class AnalysisSettings
 		if (Tokenizers.Count > 0)
 		{
 			var obj = new JsonObject();
-			foreach (var kvp in Tokenizers)
+			foreach (var kvp in Tokenizers.OrderBy(x => x.Key, StringComparer.Ordinal))
 				obj[kvp.Key] = kvp.Value.ToJson();
 			analysis["tokenizer"] = obj;
 		}
@@ -73,7 +73,7 @@ public sealed class AnalysisSettings
 		if (TokenFilters.Count > 0)
 		{
 			var obj = new JsonObject();
-			foreach (var kvp in TokenFilters)
+			foreach (var kvp in TokenFilters.OrderBy(x => x.Key, StringComparer.Ordinal))
 				obj[kvp.Key] = kvp.Value.ToJson();
 			analysis["filter"] = obj;
 		}
@@ -81,7 +81,7 @@ public sealed class AnalysisSettings
 		if (Normalizers.Count > 0)
 		{
 			var obj = new JsonObject();
-			foreach (var kvp in Normalizers)
+			foreach (var kvp in Normalizers.OrderBy(x => x.Key, StringComparer.Ordinal))
 				obj[kvp.Key] = kvp.Value.ToJson();
 			analysis["normalizer"] = obj;
 		}
@@ -89,7 +89,7 @@ public sealed class AnalysisSettings
 		if (CharFilters.Count > 0)
 		{
 			var obj = new JsonObject();
-			foreach (var kvp in CharFilters)
+			foreach (var kvp in CharFilters.OrderBy(x => x.Key, StringComparer.Ordinal))
 				obj[kvp.Key] = kvp.Value.ToJson();
 			analysis["char_filter"] = obj;
 		}

@@ -63,7 +63,35 @@ public class MappingSourceGenerator : IIncrementalGenerator
 			.Combine(plans)
 			.Select(static (pair, _) => new ContextEmission(pair.Left, PlanFor(pair.Right, pair.Left)))
 			.WithTrackingName(TrackingNames.ContextEmission);
-		context.RegisterSourceOutput(contextEmissions, static (ctx, emission) => EmitContext(ctx, emission));
+
+		// The generated code uses raw string literals and file-scoped namespaces: with an older language version it
+		// would only add compile errors in files nobody wrote, so the context is reported instead of generated.
+		var oldLanguageVersion = context
+			.ParseOptionsProvider
+			.Select(
+				static (options, _) => options is CSharpParseOptions csharp
+					? LanguageVersionFacts.MapSpecifiedToEffectiveVersion(csharp.LanguageVersion)
+					: LanguageVersion.Latest
+			)
+			.Select(static (version, _) => version < LanguageVersion.CSharp11 ? version.ToDisplayString() : null)
+			.WithTrackingName(TrackingNames.OldLanguageVersion);
+		context.RegisterSourceOutput(contextEmissions.Combine(oldLanguageVersion), static (ctx, pair) =>
+		{
+			if (pair.Right == null)
+				EmitContext(ctx, pair.Left);
+		});
+		context.RegisterSourceOutput(contextModels.Combine(oldLanguageVersion), static (ctx, pair) =>
+		{
+			if (pair.Right != null)
+				ctx.ReportDiagnostic(
+					Diagnostic.Create(
+						MappingDiagnostics.LanguageVersionTooLow,
+						pair.Left.ContextLocation?.ToLocation() ?? Location.None,
+						pair.Left.ContextTypeName,
+						pair.Right
+					)
+				);
+		});
 
 		var anchors = allModels.Select(static (models, _) => EmissionPlanner.Anchors(models)).WithTrackingName(TrackingNames.Anchors);
 		context.RegisterSourceOutput(anchors, static (ctx, emissions) => EmitAnchors(ctx, emissions));
@@ -71,6 +99,9 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		// Diagnostics with a source location depend on offsets, so they have their own pipeline.
 		var findings = contextModels.Select(static (model, _) => model.AllMisuseFindings).WithTrackingName(TrackingNames.MisuseFindings);
 		context.RegisterSourceOutput(findings, static (ctx, misuse) => ReportMisuse(ctx, misuse));
+
+		var problems = contextModels.Select(static (model, _) => model.Problems).WithTrackingName(TrackingNames.Problems);
+		context.RegisterSourceOutput(problems, static (ctx, found) => ReportProblems(ctx, found));
 
 		var aiEnrichments = contextModels
 			.Where(static model => model.AiEnrichment != null)
@@ -118,10 +149,11 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		public const string Anchors = nameof(Anchors);
 		public const string AiEnrichments = nameof(AiEnrichments);
 		public const string MisuseFindings = nameof(MisuseFindings);
+		public const string Problems = nameof(Problems);
+		public const string OldLanguageVersion = nameof(OldLanguageVersion);
 	}
 
-	private static bool IsCandidateContextClass(SyntaxNode node) =>
-		node is TypeDeclarationSyntax typeDecl && typeDecl.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword));
+	private static bool IsCandidateContextClass(SyntaxNode node) => node is TypeDeclarationSyntax;
 
 	private static ContextMappingModel? GetContextModel(GeneratorAttributeSyntaxContext context, CancellationToken ct)
 	{
@@ -139,11 +171,58 @@ public class MappingSourceGenerator : IIncrementalGenerator
 
 		var stjConfig = StjContextAnalyzer.Analyze(jsonContextSymbol);
 
+		// What stops the context from being generated at all: reported where the context is, nothing is emitted for it
+		var (containingTypes, contextPath) = ContainerPath(contextSymbol);
+		var problems = ImmutableArray.CreateBuilder<ContextProblem>();
+		var contextLocation = SourceLocationModel.From(contextSymbol.Locations.FirstOrDefault());
+		if (contextSymbol.TypeKind != TypeKind.Class || contextSymbol.IsRecord)
+		{
+			var kind = contextSymbol.IsRecord
+				? (contextSymbol.TypeKind == TypeKind.Struct ? "record struct" : "record")
+				: contextSymbol.TypeKind.ToString().ToLowerInvariant();
+			problems.Add(new ContextProblem("EMAP004", contextPath, kind, string.Empty, contextLocation));
+		}
+		else
+		{
+			if (context.TargetNode is TypeDeclarationSyntax declaration && !declaration.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword)))
+				problems.Add(new ContextProblem("EMAP003", contextPath, string.Empty, string.Empty, contextLocation));
+
+			for (var container = contextSymbol.ContainingType; container != null; container = container.ContainingType)
+			{
+				if (
+					!container.DeclaringSyntaxReferences.Any(
+						r => r.GetSyntax(ct) is BaseTypeDeclarationSyntax d && d.Modifiers.Any(m => m.IsKind(SyntaxKind.PartialKeyword))
+					)
+				)
+					problems.Add(
+						new ContextProblem(
+							"EMAP003",
+							container.Name,
+							string.Empty,
+							string.Empty,
+							SourceLocationModel.From(container.Locations.FirstOrDefault())
+						)
+					);
+			}
+		}
+
+		if (problems.Count > 0)
+			return new ContextMappingModel(
+				contextSymbol.NamespaceName(),
+				contextPath,
+				stjConfig,
+				ImmutableArray<TypeRegistration>.Empty,
+				ContainingTypes: containingTypes,
+				Problems: problems.ToImmutable(),
+				ContextLocation: contextLocation
+			);
+
 		// Capture Compilation once at transform time — used transiently to follow delegated
 		// ConfigureAnalysis calls across files. Never stored on model records.
 		var compilation = context.SemanticModel.Compilation;
 
 		var registrations = ImmutableArray.CreateBuilder<TypeRegistration>();
+		var registrationLocations = new List<SourceLocationModel?>();
 
 		foreach (var attr in contextSymbol.GetAttributes())
 		{
@@ -162,11 +241,16 @@ public class MappingSourceGenerator : IIncrementalGenerator
 				registration = ProcessDataStreamAttribute(attr, contextSymbol, stjConfig, "WiredStream", compilation, ct);
 
 			if (registration != null)
+			{
 				registrations.Add(registration);
+				registrationLocations.Add(SourceLocationModel.From(attr.ApplicationSyntaxReference?.GetSyntax(ct).GetLocation()));
+			}
 		}
 
 		if (registrations.Count == 0)
 			return null;
+
+		ValidateRegistrations(registrations, registrationLocations, contextPath, problems);
 
 		// Detect [AiEnrichment<T>]
 		AiEnrichmentModel? aiEnrichment = null;
@@ -213,14 +297,124 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		}
 
 		return new ContextMappingModel(
-			contextSymbol.ContainingNamespace?.ToDisplayString() ?? string.Empty,
-			contextSymbol.Name,
+			contextSymbol.NamespaceName(),
+			contextPath,
 			stjConfig,
 			registrations.ToImmutable(),
 			aiEnrichment,
-			aiEnrichmentLocation
+			aiEnrichmentLocation,
+			containingTypes,
+			problems.ToImmutable(),
+			contextLocation
 		);
 	}
+
+	/// <summary>The types a context is nested in (outermost first) and the dotted path from the outermost one down to the context.</summary>
+	private static (ImmutableArray<ContainingTypeModel> Containing, string Path) ContainerPath(INamedTypeSymbol context)
+	{
+		var containing = ImmutableArray.CreateBuilder<ContainingTypeModel>();
+		for (var container = context.ContainingType; container != null; container = container.ContainingType)
+		{
+			var keyword = container.IsRecord
+				? (container.TypeKind == TypeKind.Struct ? "record struct" : "record")
+				: container.TypeKind switch
+				{
+					TypeKind.Struct => "struct",
+					TypeKind.Interface => "interface",
+					_ => "class"
+				};
+			containing.Insert(0, new ContainingTypeModel(keyword, container.Name));
+		}
+
+		return (containing.ToImmutable(), string.Join(
+			".",
+			containing.Select(c => c.Name).Concat(new[]
+			{
+				context.Name
+			})
+		));
+	}
+
+	/// <summary>
+	/// Problems that only show once the registrations are known: a document type registered twice without a variant,
+	/// names the generator cannot write into source, and date properties of a type it cannot assign.
+	/// </summary>
+	private static void ValidateRegistrations(
+		ImmutableArray<TypeRegistration>.Builder registrations,
+		List<SourceLocationModel?> locations,
+		string contextPath,
+		ImmutableArray<ContextProblem>.Builder problems
+	)
+	{
+		var resolverNames = new HashSet<string>(StringComparer.Ordinal);
+		for (var i = 0; i < registrations.Count; i++)
+		{
+			var reg = registrations[i];
+			var location = locations[i];
+
+			if (!resolverNames.Add(reg.ResolverName))
+				problems.Add(new ContextProblem("EMAP006", reg.TypeName, contextPath, string.Empty, location));
+
+			if (!SyntaxFacts.IsValidIdentifier(reg.ResolverName))
+				problems.Add(new ContextProblem("EMAP005", reg.ResolverName, "Variant", string.Empty, location));
+
+			foreach (var (value, what) in LiteralValues(reg))
+			{
+				if (value != null && HasUnsupportedCharacter(value))
+					problems.Add(new ContextProblem("EMAP005", value, what, string.Empty, location));
+			}
+
+			foreach (var (attributeName, propertyName, propertyType) in reg.IngestProperties.DateProperties())
+			{
+				if (!IsSupportedDateType(propertyType))
+					problems.Add(new ContextProblem("EMAP007", attributeName, propertyName, propertyType, location));
+			}
+		}
+	}
+
+	private static IEnumerable<(string? Value, string What)> LiteralValues(TypeRegistration reg)
+	{
+		if (reg.IndexConfig is { } index)
+		{
+			yield return (index.Name, "index name");
+			yield return (index.NameTemplate, "index name template");
+			yield return (index.WriteAlias, "write alias");
+			yield return (index.ReadAlias, "read alias");
+			yield return (index.DatePattern, "date pattern");
+			yield return (index.RefreshInterval, "refresh interval");
+			yield return (index.MappingVersion, "mapping version");
+		}
+
+		if (reg.DataStreamConfig is { } stream)
+		{
+			yield return (stream.Type, "data stream type");
+			yield return (stream.Dataset, "data stream dataset");
+			yield return (stream.Namespace, "data stream namespace");
+			yield return (stream.MappingVersion, "mapping version");
+		}
+
+		foreach (var name in FieldNames(reg.TypeModel.Properties))
+			yield return (name, "field name");
+	}
+
+	private static IEnumerable<string> FieldNames(IEnumerable<PropertyMappingModel> properties)
+	{
+		foreach (var property in properties)
+		{
+			yield return property.FieldName;
+			if (property.NestedType != null)
+			{
+				foreach (var name in FieldNames(property.NestedType.Properties))
+					yield return name;
+			}
+		}
+	}
+
+	/// <summary>A quote or a backslash would end or escape the literal the name is copied into, a control character would break its line.</summary>
+	private static bool HasUnsupportedCharacter(string value) => value.Any(c => c is '"' or '\\' || char.IsControl(c));
+
+	private static bool IsSupportedDateType(string type) =>
+		type is "System.DateTimeOffset" or "System.DateTimeOffset?" or "System.DateTime" or "System.DateTime?";
 
 	private static TypeRegistration? ProcessIndexAttribute(
 		AttributeData attr,
@@ -344,6 +538,9 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		string? timestampPropName = null, timestampPropType = null;
 		string? batchIndexDatePropName = null, batchIndexDateFieldName = null;
 		string? lastUpdatedPropName = null, lastUpdatedFieldName = null;
+		string? batchIndexDatePropType = null, lastUpdatedPropType = null;
+		var idIsValueType = false;
+		var contentHashIsValueType = false;
 
 		// Walk the full inheritance chain so attributes declared on a base class
 		// (e.g. [BatchIndexDate] on a property in a parent type) are visible to derived types.
@@ -364,11 +561,13 @@ public class MappingSourceGenerator : IIncrementalGenerator
 					{
 						idPropName = prop.Name;
 						idPropType = prop.Type.ToDisplayString();
+						idIsValueType = IsNonNullableValueType(prop.Type);
 					}
 					else if (attrName == ContentHashAttributeName && contentHashPropName == null)
 					{
 						contentHashPropName = prop.Name;
 						contentHashPropType = prop.Type.ToDisplayString();
+						contentHashIsValueType = IsNonNullableValueType(prop.Type);
 						contentHashFieldName = ResolveJsonFieldName(prop, stjConfig);
 					}
 					else if (attrName == TimestampAttributeName && timestampPropName == null)
@@ -379,11 +578,13 @@ public class MappingSourceGenerator : IIncrementalGenerator
 					else if (attrName == BatchIndexDateAttributeName && batchIndexDatePropName == null)
 					{
 						batchIndexDatePropName = prop.Name;
+						batchIndexDatePropType = prop.Type.ToDisplayString();
 						batchIndexDateFieldName = ResolveJsonFieldName(prop, stjConfig);
 					}
 					else if (attrName == LastUpdatedAttributeName && lastUpdatedPropName == null)
 					{
 						lastUpdatedPropName = prop.Name;
+						lastUpdatedPropType = prop.Type.ToDisplayString();
 						lastUpdatedFieldName = ResolveJsonFieldName(prop, stjConfig);
 					}
 				}
@@ -403,9 +604,15 @@ public class MappingSourceGenerator : IIncrementalGenerator
 			batchIndexDatePropName,
 			batchIndexDateFieldName,
 			lastUpdatedPropName,
-			lastUpdatedFieldName
+			lastUpdatedFieldName,
+			batchIndexDatePropType,
+			lastUpdatedPropType,
+			idIsValueType,
+			contentHashIsValueType
 		);
 	}
+
+	private static bool IsNonNullableValueType(ITypeSymbol type) => type.IsValueType && type.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T;
 
 	private static string ResolveJsonFieldName(IPropertySymbol prop, StjContextConfig? stjConfig) =>
 		prop
@@ -559,11 +766,7 @@ public class MappingSourceGenerator : IIncrementalGenerator
 
 			if (baseType != null && baseType.SpecialType == SpecialType.None)
 			{
-				analysisAnchor = new AnalysisAnchorModel(
-					baseType.Name,
-					baseType.ContainingNamespace?.ToDisplayString() ?? string.Empty,
-					baseType.ToDisplayString()
-				);
+				analysisAnchor = new AnalysisAnchorModel(baseType.Name, baseType.NamespaceName(), baseType.ToDisplayString());
 			}
 		}
 
@@ -819,6 +1022,24 @@ public class MappingSourceGenerator : IIncrementalGenerator
 		}
 	}
 
+	private static void ReportProblems(SourceProductionContext context, EquatableArray<ContextProblem> problems)
+	{
+		foreach (var problem in problems)
+		{
+			var descriptor = problem.Id switch
+			{
+				"EMAP003" => MappingDiagnostics.ContextMustBePartial,
+				"EMAP004" => MappingDiagnostics.ContextMustBeClass,
+				"EMAP005" => MappingDiagnostics.UnsupportedCharacter,
+				"EMAP006" => MappingDiagnostics.DuplicateRegistration,
+				"EMAP007" => MappingDiagnostics.UnsupportedDatePropertyType,
+				"EMAP008" => MappingDiagnostics.LanguageVersionTooLow,
+				_ => throw new InvalidOperationException($"No descriptor for {problem.Id}")
+			};
+			context.ReportDiagnostic(Diagnostic.Create(descriptor, problem.Location?.ToLocation() ?? Location.None, problem.Arg0, problem.Arg1, problem.Arg2));
+		}
+	}
+
 	private static string HintName(string? ns, string hintName, bool qualify) => qualify && !string.IsNullOrEmpty(ns) ? $"{ns}.{hintName}" : hintName;
 
 	private static void EmitAnchors(SourceProductionContext context, EquatableArray<AnchorEmission> emissions)
@@ -858,6 +1079,11 @@ public class MappingSourceGenerator : IIncrementalGenerator
 	private static void EmitContext(SourceProductionContext context, ContextEmission emission)
 	{
 		var (model, plan) = emission;
+
+		// a context with a problem is reported, not generated: the code would not compile and bury the real message
+		if (model.Problems.Length > 0)
+			return;
+
 		var hintNames = new HashSet<string>(StringComparer.Ordinal);
 		var nestedTypes = plan.NestedTypes.ToDictionary(n => n.TypeName);
 

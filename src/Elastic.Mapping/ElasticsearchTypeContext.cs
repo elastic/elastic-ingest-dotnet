@@ -155,7 +155,10 @@ public record ElasticsearchTypeContext(
 				$"{IndexStrategy.Type}-{IndexStrategy.Dataset}-*",
 			EntityTarget.Index when IndexStrategy is { WriteTarget: { } wt, DatePattern: not null } => $"{wt}-*",
 			EntityTarget.Index when IndexStrategy?.WriteTarget != null => $"{IndexStrategy.WriteTarget}*",
-			_ => MappedType?.Name.ToLowerInvariant() + "-*" ?? throw new InvalidOperationException("Cannot resolve search pattern from context.")
+			_ =>
+				MappedType is { } type
+					? type.Name.ToLowerInvariant() + "-*"
+					: throw new InvalidOperationException("Cannot resolve search pattern from context: it has no index strategy and no mapped type.")
 		}).ToLowerInvariant();
 
 	/// <summary>
@@ -202,7 +205,10 @@ public record ElasticsearchTypeContext(
 			EntityTarget.DataStream or EntityTarget.WiredStream when IndexStrategy?.Type != null && IndexStrategy?.Dataset != null =>
 				$"{IndexStrategy.Type}-{IndexStrategy.Dataset}",
 			EntityTarget.Index when IndexStrategy?.WriteTarget != null => $"{IndexStrategy.WriteTarget}-template",
-			_ => MappedType?.Name.ToLowerInvariant() + "-template" ?? throw new InvalidOperationException("Cannot resolve template name from context.")
+			_ =>
+				MappedType is { } type
+					? type.Name.ToLowerInvariant() + "-template"
+					: throw new InvalidOperationException("Cannot resolve template name from context: it has no index strategy and no mapped type.")
 		}).ToLowerInvariant();
 
 	/// <summary>
@@ -242,7 +248,9 @@ public record ElasticsearchTypeContext(
 
 	/// <summary>
 	/// Returns a copy of this context with the index write target replaced.
-	/// Search pattern is auto-derived based on the presence of <see cref="Mapping.IndexStrategy.DatePattern"/>.
+	/// Search pattern is auto-derived based on the presence of <see cref="Mapping.IndexStrategy.DatePattern"/>:
+	/// an explicit <see cref="Mapping.SearchStrategy.Pattern"/> is replaced because it named the old index.
+	/// <see cref="ResolveSearchPattern"/> derives its result from the write target either way.
 	/// </summary>
 	public ElasticsearchTypeContext WithIndexName(string writeTarget) =>
 		this with
@@ -275,7 +283,8 @@ public record ElasticsearchTypeContext(
 	/// <summary>
 	/// The fallback namespace used when no environment variable is set.
 	/// Defaults to <c>"dev"</c>. Set this to override the fallback for all
-	/// subsequent calls to <see cref="ResolveDefaultNamespace"/>.
+	/// subsequent calls to <see cref="ResolveDefaultNamespace"/>. It is process-wide and not synchronized:
+	/// set it once at startup, before any context resolves a namespace.
 	/// </summary>
 	public static string DefaultNamespaceFallback { get; set; } = "dev";
 
@@ -284,10 +293,24 @@ public record ElasticsearchTypeContext(
 	/// <c>DOTNET_ENVIRONMENT</c> &gt; <c>ASPNETCORE_ENVIRONMENT</c> &gt; <c>ENVIRONMENT</c>,
 	/// falling back to <see cref="DefaultNamespaceFallback"/>.
 	/// </summary>
-	public static string ResolveDefaultNamespace() =>
-		Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT") ?? Environment.GetEnvironmentVariable(
-			"ASPNETCORE_ENVIRONMENT"
-		) ?? Environment.GetEnvironmentVariable("ENVIRONMENT") ?? DefaultNamespaceFallback;
+	public static string ResolveDefaultNamespace()
+	{
+		foreach (var name in NamespaceVariables)
+		{
+			// a variable that is set but empty is as good as unset: an empty namespace would produce the data stream "logs-app-"
+			if (Environment.GetEnvironmentVariable(name) is { } value && !string.IsNullOrWhiteSpace(value))
+				return value;
+		}
+
+		return DefaultNamespaceFallback;
+	}
+
+	private static readonly string[] NamespaceVariables =
+	[
+		"DOTNET_ENVIRONMENT",
+		"ASPNETCORE_ENVIRONMENT",
+		"ENVIRONMENT"
+	];
 
 	// ── Hash computation ────────────────────────────────────────────────
 
@@ -338,7 +361,7 @@ public record ElasticsearchTypeContext(
 		{
 			var node = JsonNode.Parse(settings) ?? new JsonObject();
 			var obj = node.AsObject();
-			foreach (var kv in indexSettings.OrderBy(x => x.Key))
+			foreach (var kv in indexSettings.OrderBy(x => x.Key, StringComparer.Ordinal))
 				obj[kv.Key] = kv.Value;
 			settings = node.ToJsonString(new JsonSerializerOptions
 			{
@@ -353,12 +376,25 @@ public record ElasticsearchTypeContext(
 	{
 		var sb = new StringBuilder();
 		var inString = false;
+		var escaped = false;
 
-		for (var i = 0; i < json.Length; i++)
+		foreach (var c in json)
 		{
-			var c = json[i];
-			if (c == '"' && (i == 0 || json[i - 1] != '\\'))
-				inString = !inString;
+			if (inString)
+			{
+				// a backslash escapes the next character only; "\\" is an escaped backslash and does not escape the quote after it
+				if (escaped)
+					escaped = false;
+				else if (c == '\\')
+					escaped = true;
+				else if (c == '"')
+					inString = false;
+				sb.Append(c);
+				continue;
+			}
+
+			if (c == '"')
+				inString = true;
 			if (inString || !char.IsWhiteSpace(c))
 				sb.Append(c);
 		}
