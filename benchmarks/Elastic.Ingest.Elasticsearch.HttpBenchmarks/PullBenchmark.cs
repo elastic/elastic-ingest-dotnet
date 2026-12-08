@@ -56,6 +56,7 @@ internal static class PullBenchmark
 			case Arm.Push or Arm.ChannelPull:
 				var channelOptions = new IngestChannelOptions<StockData>(transport, BenchContext.Index<StockData>("stock-data-v8"))
 				{
+					BootstrapMethod = BootstrapMethod.None,
 					ExportMaxRetriesCallback = items => Interlocked.Add(ref reported, items.Count),
 					ServerRejectionCallback = items => Interlocked.Add(ref reported, items.Count),
 					BufferOptions = new BufferOptions

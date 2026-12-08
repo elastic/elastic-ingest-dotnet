@@ -47,7 +47,10 @@ public class IndexTemplateStep : BootstrapStep
 
 		return response.ApiCallDetails.HasSuccessfulStatusCode
 			? StepOutcome.Succeeded()
-			: Fail($"Failure to create index template for {inputs.TemplateWildcard}: {response}", response.ApiCallDetails.OriginalException);
+			: Fail(
+				Describe($"Failure to create index template for {inputs.TemplateWildcard}: {response}", response.ApiCallDetails),
+				response.ApiCallDetails.OriginalException
+			);
 	}
 
 	/// <summary>The body of the index template.</summary>

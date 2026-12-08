@@ -111,33 +111,39 @@ The options also carry the callbacks directly (`ExportExceptionCallback`, `Expor
 
 ## Bootstrap
 
+A channel creates its templates and its index itself. Nothing happens when you construct it, and nothing blocks: the first export runs the bootstrap once, writes buffer while it runs, and none of them reaches the cluster before it succeeded. That is also how a channel is made where you cannot await, such as a logging sink built in a constructor.
+
+`BootstrapMethod` on the options says how:
+
+| `BootstrapMethod` | What the channel does |
+|---|---|
+| `Failure` (the default) | Bootstraps before its first export. A bootstrap that fails rejects the documents of the export that asked for it, through the callbacks, and the next export tries again. |
+| `Silent` | Bootstraps before its first export and ignores a failure: the export goes ahead. |
+| `None` | Never bootstraps. The templates and indices are managed elsewhere, or the credentials cannot manage them. |
+
 ```csharp
-// Throws on failure
+// the templates are managed elsewhere (Terraform, a deployment job, a key without manage rights)
+var options = new IngestChannelOptions<Product>(transport, MyContext.Product.Context)
+{
+    BootstrapMethod = BootstrapMethod.None
+};
+```
+
+### Failing fast at startup
+
+Where you can await, bootstrap yourself at startup, so a wrong credential or an unreachable cluster stops the application at once instead of rejecting documents later:
+
+```csharp
+// Throws when a step fails
 await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 
-// Silently returns false on failure
+// Returns false when a step fails
 var success = await channel.BootstrapElasticsearchAsync(BootstrapMethod.Silent);
-
-// Skip bootstrap entirely
-await channel.BootstrapElasticsearchAsync(BootstrapMethod.None);
 ```
 
-Bootstrap is idempotent: if templates exist with the same content hash, the PUT operations are skipped.
+A call that succeeds counts: the channel does not bootstrap a second time before its first export. A call that fails does not, so the first export tries again. `BootstrapMethod.None` as the argument does nothing and counts for nothing.
 
-### Letting the channel bootstrap itself
-
-Where you cannot await in the code that creates the channel, such as a logging sink built in a constructor, set `BootstrapTiming.BeforeFirstExport`:
-
-```csharp
-var options = new IngestChannelOptions<LogEntry>(transport, LoggingContext.LogEntry.Context)
-{
-    BootstrapTiming = BootstrapTiming.BeforeFirstExport,
-    BootstrapMethod = BootstrapMethod.Failure
-};
-using var channel = new IngestChannel<LogEntry>(options); // nothing runs yet, nothing blocks
-```
-
-The channel bootstraps once before its first export. Writes are buffered meanwhile. With `Failure`, a bootstrap that fails rejects the documents of the export that asked for it, and the next export tries again. With `Silent` the failure is ignored and the export goes ahead. The default is `BootstrapTiming.Manual`: you call `BootstrapElasticsearchAsync` yourself.
+Bootstrap is idempotent: if templates exist with the same content hash, the PUT operations are skipped. A call that runs while the first export bootstraps runs next to it, and the two find the same result.
 
 ## Rollover
 

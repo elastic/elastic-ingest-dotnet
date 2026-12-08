@@ -19,6 +19,8 @@ var transport = new DistributedTransport(
 
 The body decides how the channel sees the cluster: an item with `"status":201` succeeded, `"status":429` is retried, `"status":400` is rejected. To check what was sent, implement `IRequestInvoker` and record the requests, as the tests of this repository do. Its `ScriptedTransport` (in `tests/Elastic.Ingest.Elasticsearch.Tests/Bulk/ScriptedTransport.cs`) answers each request from a script, for example "the first call gets a 503 for the single item, the second a 201", and keeps every request body for assertions. It is a test helper in that project and is not part of the package: copy what you need.
 
+A channel bootstraps itself before its first export, so a fake that only answers `_bulk` makes the channel fail its first export. Either make the fake answer the template requests as well, or set `BootstrapMethod = BootstrapMethod.None` on the options of a test that is about the bulk path and not the bootstrap.
+
 ## Replace the clock
 
 Everything a channel does with time goes through `BufferOptions.TimeProvider`: how long a buffer has waited, the timer that flushes a partial buffer, the backoff between retries and the waits of `WaitToWriteAsync` and `WaitForDrainAsync`. It defaults to the system clock. Give it a `FakeTimeProvider` (the package `Microsoft.Extensions.TimeProvider.Testing`) and time moves only when the test says so, so a one-hour backoff costs nothing:

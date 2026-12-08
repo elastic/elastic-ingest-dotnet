@@ -126,7 +126,7 @@ flowchart LR
 
 ## Bootstrap gate
 
-With `BootstrapTiming.BeforeFirstExport` the channel bootstraps before its first export. The gate lets exactly one export run the bootstrap while the others wait.
+A channel bootstraps before its first export, unless its `BootstrapMethod` is `None`. The gate lets exactly one export run the bootstrap while the others wait. A bootstrap that the caller ran successfully with `BootstrapElasticsearchAsync` opens the gate at once, whatever it was doing: the exports go ahead without bootstrapping again, and a bootstrap that ends after that changes nothing.
 
 <!-- spec:bootstrap-gate -->
 ```mermaid
@@ -140,20 +140,23 @@ flowchart LR
   start --> n0;
   class start initial;
   n0 -->|"Arrive"| n1;
+  n0 -->|"ExplicitSucceeds"| n2;
   n0["NotBootstrapped/Returned"];
-  n1 -->|"Arrive"| n2;
-  n1 -->|"BootstrapSucceeds"| n3;
+  n1 -->|"Arrive"| n3;
+  n1 -->|"BootstrapSucceeds, ExplicitSucceeds"| n2;
   n1 -->|"BootstrapFails"| n0;
   n1["Bootstrapping/Run"];
-  n2 -->|"Arrive"| n2;
-  n2 -->|"BootstrapSucceeds"| n3;
-  n2 -->|"BootstrapFails"| n0;
-  n2["Bootstrapping/Wait"];
-  n3 -->|"Arrive"| n4;
-  n3["Ready/Returned"];
+  n2 -->|"Arrive"| n4;
+  n2 -->|"BootstrapSucceeds, BootstrapFails, ExplicitSucceeds"| n2;
+  n2["Ready/Returned"];
+  n3 -->|"Arrive"| n3;
+  n3 -->|"BootstrapSucceeds, ExplicitSucceeds"| n2;
+  n3 -->|"BootstrapFails"| n0;
+  n3["Bootstrapping/Wait"];
   n4 -->|"Arrive"| n4;
+  n4 -->|"BootstrapSucceeds, BootstrapFails, ExplicitSucceeds"| n2;
   n4["Ready/Proceed"];
-  info["states: 5<br/>transitions: 9<br/>depth: 3<br/>terminal: 0<br/>deadlock: 0"];
+  info["states: 5<br/>transitions: 18<br/>depth: 2<br/>terminal: 0<br/>deadlock: 0"];
   class info note;
   subgraph legend["Legend"]
     legendTerminal["terminal"];
@@ -172,6 +175,7 @@ flowchart LR
 | `ONE-BOOTSTRAP-AT-A-TIME` | An export that arrives while the bootstrap runs waits for it. |
 | `READY-IS-FINAL` | Once the bootstrap succeeded the gate stays open. |
 | `FAILURE-OPENS-A-RETRY` | A failed bootstrap leaves the gate where the next export runs it again. |
+| `EXPLICIT-SUCCESS-OPENS-THE-GATE` | A bootstrap that the caller ran successfully opens the gate: the exports go ahead without bootstrapping again. |
 
 ## Sync orchestrator
 

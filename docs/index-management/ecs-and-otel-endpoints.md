@@ -90,9 +90,11 @@ public static partial class WiredEcsContext;
 
 // ...
 var options = new IngestChannelOptions<LogEventEcsDocument>(
-    transport, WiredEcsContext.LogEventEcsDocument.Context);
+    transport, WiredEcsContext.LogEventEcsDocument.Context)
+{
+    BootstrapMethod = BootstrapMethod.None // Streams owns the templates
+};
 using var channel = new IngestChannel<LogEventEcsDocument>(options);
-await channel.BootstrapElasticsearchAsync(BootstrapMethod.None);
 channel.TryWrite(ecsDocument);
 ```
 

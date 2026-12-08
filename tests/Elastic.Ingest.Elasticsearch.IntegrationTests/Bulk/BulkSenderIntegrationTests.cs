@@ -163,7 +163,7 @@ public class BulkSenderIntegrationTests(IngestionCluster cluster) : IntegrationT
 		var index = $"{Prefix}-channel-identity";
 		await CleanupPrefixAsync(index);
 
-		var options = new IngestChannelOptions<BulkItDocClass>(Transport, TypeContexts.Index<BulkItDocClass>(index)) { ReturnItemIdentity = Track.Id | Track.Index };
+		var options = new IngestChannelOptions<BulkItDocClass>(Transport, TypeContexts.Index<BulkItDocClass>(index)) { BootstrapMethod = BootstrapMethod.None, ReturnItemIdentity = Track.Id | Track.Index };
 		using var channel = new IngestChannel<BulkItDocClass>(options);
 		var response = await channel.DirectWriteAsync(new BulkItDocClass { Id = "x", Name = "n1" }, new BulkItDocClass { Id = "y", Name = "n2" });
 
@@ -217,6 +217,7 @@ public class BulkSenderIntegrationTests(IngestionCluster cluster) : IntegrationT
 
 		var options = new IngestChannelOptions<BulkItDocClass>(Transport, TypeContexts.Index<BulkItDocClass>(index, d => d.Id))
 		{
+			BootstrapMethod = BootstrapMethod.None,
 			BufferOptions = new BufferOptions { OutboundBufferMaxSize = 100, ExportMaxConcurrency = 2 }
 		};
 		using var channel = new IngestChannel<BulkItDocClass>(options);

@@ -34,19 +34,19 @@ public class Product
 public static partial class MyContext;
 ```
 
-**3. Create a channel, bootstrap, and write:**
+**3. Create a channel and write:**
 
 ```csharp
 var options = new IngestChannelOptions<Product>(transport, MyContext.Product.Context);
 using var channel = new IngestChannel<Product>(options);
-
-await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 
 foreach (var product in products)
     channel.TryWrite(product);
 
 await channel.WaitForDrainAsync(TimeSpan.FromSeconds(10), ctx);
 ```
+
+The channel bootstraps itself, once, before its first export. Call `await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure)` at startup to fail fast instead, and the channel skips its own. Set `BootstrapMethod = BootstrapMethod.None` when the templates are managed elsewhere.
 
 From `[Index<Product>]` the channel infers: target an index named `products`, create component and index templates, use `index` bulk operations, and create a new index on each bootstrap.
 

@@ -25,14 +25,16 @@ public abstract class IngestChannelOptionsBase<TEvent> : TransportChannelOptions
 	{ }
 
 	/// <summary>
-	/// When the channel bootstraps its templates and index. Defaults to <see cref="BootstrapTiming.Manual"/>: the caller does, before writing.
-	/// <see cref="BootstrapTiming.BeforeFirstExport"/> makes the channel do it itself, once, without blocking a constructor or a write.
-	/// </summary>
-	public BootstrapTiming BootstrapTiming { get; set; } = BootstrapTiming.Manual;
-
-	/// <summary>
-	/// How a failed bootstrap is handled when <see cref="BootstrapTiming"/> is <see cref="BootstrapTiming.BeforeFirstExport"/>. Defaults to
-	/// <see cref="Elasticsearch.BootstrapMethod.Failure"/>.
+	/// What the channel does about its templates and index. The default, <see cref="Elasticsearch.BootstrapMethod.Failure"/>, makes the channel
+	/// bootstrap itself, once, before its first export: nothing happens when the channel is constructed, nothing blocks, and writes are buffered
+	/// while the bootstrap runs. A bootstrap that fails rejects the items of the export that asked for it, through the callbacks, and the next
+	/// export tries again. <see cref="Elasticsearch.BootstrapMethod.Silent"/> ignores a failed bootstrap and exports anyway.
+	/// <see cref="Elasticsearch.BootstrapMethod.None"/> never bootstraps: the templates and indices are managed elsewhere, or the credentials
+	/// cannot manage them.
+	/// <para>
+	/// A successful call of <see cref="IngestChannelBase{TEvent,TChannelOptions}.BootstrapElasticsearchAsync"/> counts: the channel does not
+	/// bootstrap a second time. Call it at startup to fail fast.
+	/// </para>
 	/// </summary>
 	public BootstrapMethod BootstrapMethod { get; set; } = BootstrapMethod.Failure;
 

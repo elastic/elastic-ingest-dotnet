@@ -62,6 +62,7 @@ internal sealed class SyncStart<TEvent> where TEvent : class
 
 		var primaryOpts = new IngestChannelOptions<TEvent>(Transport, PrimaryTypeContext, BatchTimestamp, indexNameOverride: reusePrimary)
 		{
+			BootstrapMethod = Method,
 			PatchExistingIndexOnlyWithHash = reusePrimary != null ? reusePrimaryHash : null,
 			HashUpdate = PrimaryTypeContext.GetContentHash != null
 				? (fieldName, combinedHash) => IncrementalSyncRun<TEvent>.CreateHashMatchUpdate(
@@ -86,7 +87,10 @@ internal sealed class SyncStart<TEvent> where TEvent : class
 		if (reusePrimary != null && (primaryServerHash != primary.ChannelHash || primary.MappingConflicts.Count > 0))
 		{
 			primary.Dispose();
-			primaryOpts = new IngestChannelOptions<TEvent>(Transport, PrimaryTypeContext, BatchTimestamp);
+			primaryOpts = new IngestChannelOptions<TEvent>(Transport, PrimaryTypeContext, BatchTimestamp)
+			{
+				BootstrapMethod = Method
+			};
 			ConfigurePrimary?.Invoke(primaryOpts);
 			primary = new IngestChannel<TEvent>(primaryOpts);
 			setPrimary(primary);
@@ -113,6 +117,7 @@ internal sealed class SyncStart<TEvent> where TEvent : class
 
 		var secondaryOpts = new IngestChannelOptions<TEvent>(Transport, secondaryTc, BatchTimestamp, indexNameOverride: reuseSecondary)
 		{
+			BootstrapMethod = Method,
 			PatchExistingIndexOnlyWithHash = reuseSecondary != null ? reuseSecondaryHash : null
 		};
 		ConfigureSecondary?.Invoke(secondaryOpts);
@@ -127,7 +132,10 @@ internal sealed class SyncStart<TEvent> where TEvent : class
 		if (reuseSecondary != null && (secondaryServerHash != secondary.ChannelHash || secondary.MappingConflicts.Count > 0))
 		{
 			secondary.Dispose();
-			secondaryOpts = new IngestChannelOptions<TEvent>(Transport, secondaryTc, BatchTimestamp);
+			secondaryOpts = new IngestChannelOptions<TEvent>(Transport, secondaryTc, BatchTimestamp)
+			{
+				BootstrapMethod = Method
+			};
 			ConfigureSecondary?.Invoke(secondaryOpts);
 			secondary = new IngestChannel<TEvent>(secondaryOpts);
 			setSecondary(secondary);

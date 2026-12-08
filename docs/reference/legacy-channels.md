@@ -103,4 +103,4 @@ using var channel = new IngestChannel<Article>(options);
 
 ## Bootstrap in a constructor
 
-A logging integration that bootstrapped from the channel's constructor can set `BootstrapTiming = BootstrapTiming.BeforeFirstExport`: the constructor starts nothing, and the export loop bootstraps once before the first export while writes buffer.
+A logging integration that bootstrapped from the channel's constructor needs no call: the constructor starts nothing, and the export loop bootstraps once before the first export while writes buffer. Set `BootstrapMethod = BootstrapMethod.None` for a channel that must not bootstrap.
