@@ -62,8 +62,13 @@ public sealed class TimerAwareTimeProvider : FakeTimeProvider
 			_waiters.Add((count, source));
 		}
 		var wait = limit ?? TimeSpan.FromSeconds(30);
-		var finished = await Task.WhenAny(source.Task, Task.Delay(wait)).ConfigureAwait(false);
-		if (finished != source.Task)
+		try
+		{
+			await source.Task.WaitAsync(wait).ConfigureAwait(false);
+		}
+		catch (TimeoutException)
+		{
 			throw new TimeoutException($"Expected {count} timers on the fake clock within {wait}, but {TimersCreated} were created.");
+		}
 	}
 }
