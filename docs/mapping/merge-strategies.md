@@ -7,7 +7,9 @@ navigation_title: Mapping merge
 When multiple document types share analysis components or field structures, you can merge one type's generated mapping and analysis into another. This avoids duplicating configuration and enables superset indices (one index holding multiple document shapes).
 
 :::{important}
+:::{note}
 **Conflict rule:** The local definition always wins. A name or path already present on the builder is never overwritten by a merge source. No exception is thrown for conflicts.
+:::
 :::
 
 ## MappingsBuilder.Merge

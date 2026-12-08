@@ -85,7 +85,9 @@ The `BootstrapMethod` enum controls error handling:
 
 Steps run in the order they're provided; what a step needs is declared as `Requires`. Common orderings:
 
-**Data stream with ILM:**
+::::{tab-set}
+:group: ordering
+:::{tab-item} Data stream with ILM
 ```csharp
 StepPlan.Create(BootstrapKeys.Available,
 [
@@ -94,8 +96,8 @@ StepPlan.Create(BootstrapKeys.Available,
     new DataStreamTemplateStep()
 ]);
 ```
-
-**Data stream with lifecycle (serverless-compatible):**
+:::
+:::{tab-item} Data stream with lifecycle (serverless-compatible)
 ```csharp
 StepPlan.Create(BootstrapKeys.Available,
 [
@@ -103,8 +105,8 @@ StepPlan.Create(BootstrapKeys.Available,
     new DataStreamTemplateStep("30d")
 ]);
 ```
-
-**Semantic index:**
+:::
+:::{tab-item} Semantic index
 ```csharp
 StepPlan.Create(BootstrapKeys.Available,
 [
@@ -113,6 +115,8 @@ StepPlan.Create(BootstrapKeys.Available,
     new IndexTemplateStep()
 ]);
 ```
+:::
+::::
 
 ## Custom steps
 

@@ -79,7 +79,9 @@ flowchart TD
 | `[WiredStream<T>]` | `WiredStream` | `create` (append-only) | No-op (managed by Elasticsearch) |
 
 :::{note}
-**Wired streams and mappings.** Wired streams support mappings via [Kibana Streams](https://www.elastic.co/docs/solutions/observability/streams/map-fields) (including inherited parent→child schema). This library’s bootstrap is a no-op for `[WiredStream<T>]`, so attribute-generated mappings are **not** pushed as component templates — configure schema in Streams, and choose `IngestEndpoint` (`logs.ecs` / `logs.otel`) for field-name normalization. See [Wired streams](../index-management/wired-streams.md) and [ECS and OTel endpoints](../index-management/ecs-and-otel-endpoints.md).
+:::{important}
+Wired streams support mappings via [Kibana Streams](https://www.elastic.co/docs/solutions/observability/streams/map-fields) (including inherited parent→child schema). This library’s bootstrap is a no-op for `[WiredStream<T>]`, so attribute-generated mappings are **not** pushed as component templates — configure schema in Streams, and choose `IngestEndpoint` (`logs.ecs` / `logs.otel`) for field-name normalization. See [Wired streams](../index-management/wired-streams.md) and [ECS and OTel endpoints](../index-management/ecs-and-otel-endpoints.md).
+:::
 :::
 
 ### Field attributes
@@ -139,11 +141,15 @@ When you call `channel.BootstrapElasticsearchAsync()`:
 
 You only reference `Elastic.Ingest.Elasticsearch`. Everything else arrives transitively:
 
-```
-Elastic.Ingest.Elasticsearch
-  └── Elastic.Mapping (includes source generator)
-  └── Elastic.Ingest.Transport
-        └── Elastic.Channels
+```mermaid
+flowchart TD
+  es["Elastic.Ingest.Elasticsearch"]
+  map["Elastic.Mapping<br/>(includes the source generator)"]
+  tr["Elastic.Ingest.Transport"]
+  ch["Elastic.Channels"]
+  es --> map
+  es --> tr
+  tr --> ch
 ```
 
 :::{dropdown} Advanced: name resolution and DI integration

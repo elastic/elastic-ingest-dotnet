@@ -52,9 +52,12 @@ public class Product
 ```
 
 Key attributes:
-- `[Id]`: marks the field used as the Elasticsearch document `_id` (enables upserts)
-- `[ContentHash]`: enables hash-based change detection so unchanged documents are skipped
-- `[Timestamp]`: used for date-based index naming
+
+| Attribute | What it does |
+|-----------|--------------|
+| `[Id]` | Marks the field used as the Elasticsearch document `_id` (enables upserts) |
+| `[ContentHash]` | Enables hash-based change detection so unchanged documents are skipped |
+| `[Timestamp]` | Used for date-based index naming |
 
 ## Mapping context
 
