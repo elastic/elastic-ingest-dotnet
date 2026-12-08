@@ -19,6 +19,7 @@ It brings `Elastic.Mapping` (attributes and the source generator), `Elastic.Inge
 | `Elastic.Ingest.Elasticsearch` | You write documents to Elasticsearch: channels, `BulkSender`, targets, steps, workflows and the helpers | `Elastic.Mapping`, `Elastic.Ingest.Transport` |
 | `Elastic.Mapping` | You only want the mapping attributes and generated mappings, for example to create templates yourself | none of the others |
 | `Elastic.Ingest.Transport` | You build a channel for another HTTP destination on `Elastic.Transport` | `Elastic.Channels`, `Elastic.Transport` |
+| `Elastic.Ingest.Extensions.Logging` | You want a channel to write what it exports, retries, rejects and loses to `ILogger`. See [logging and diagnostics](../channels/logging-and-diagnostics.md) | `Elastic.Channels`, `Microsoft.Extensions.Logging.Abstractions` |
 | `Elastic.Channels` | You need a buffered, batching channel and Elasticsearch is not involved. See [using Elastic.Channels without Elasticsearch](../channels/standalone-channels.md) | none of the others |
 
 `Elastic.Ingest.Apm` and `Elastic.Ingest.OpenTelemetry` are in the repository as examples of other channels. They are not published as packages.
@@ -27,7 +28,7 @@ It brings `Elastic.Mapping` (attributes and the source generator), `Elastic.Inge
 
 | Package | Targets |
 |---------|---------|
-| `Elastic.Channels`, `Elastic.Ingest.Transport`, `Elastic.Ingest.Elasticsearch` | `netstandard2.0`, `netstandard2.1`, `net8.0`, `net10.0`, `net11.0` |
+| `Elastic.Channels`, `Elastic.Ingest.Transport`, `Elastic.Ingest.Elasticsearch`, `Elastic.Ingest.Extensions.Logging` | `netstandard2.0`, `netstandard2.1`, `net8.0`, `net10.0`, `net11.0` |
 | `Elastic.Mapping` | `netstandard2.0`, `net8.0`, `net10.0` |
 
 Some features need a newer target. `OutboundBufferMaxBytes` (a byte budget per batch) and `ItemExceedsBytesBudgetCallback` exist from `netstandard2.1` and `net8.0`, and not on `netstandard2.0`.
@@ -38,7 +39,7 @@ Some features need a newer target. `OutboundBufferMaxBytes` (a byte budget per b
 
 ## Native AOT and trimming
 
-`Elastic.Ingest.Transport` and `Elastic.Ingest.Elasticsearch` are marked AOT compatible on `net8.0` and later. Serialization uses `System.Text.Json`. For AOT, pass a source generated `JsonSerializerContext` (see [serialization](../reference/serialization.md)).
+`Elastic.Ingest.Transport`, `Elastic.Ingest.Elasticsearch` and `Elastic.Ingest.Extensions.Logging` are marked AOT compatible on `net8.0` and later (the logging messages are source generated). Serialization uses `System.Text.Json`. For AOT, pass a source generated `JsonSerializerContext` (see [serialization](../reference/serialization.md)).
 
 What CI proves: it publishes `examples/ingest-aot-smoketest` with `PublishAot` on Linux, macOS and Windows and runs it. That program uses an `IngestChannel` over a hand-built `ElasticsearchTypeContext`, `BulkSender`, `BulkSender.IngestAllAsync` and `channel.IngestAllAsync`.
 

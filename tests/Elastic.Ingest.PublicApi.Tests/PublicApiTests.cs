@@ -5,6 +5,7 @@
 using AwesomeAssertions;
 using Elastic.Channels;
 using Elastic.Ingest.Elasticsearch.Bulk;
+using Elastic.Ingest.Extensions.Logging;
 using Elastic.Ingest.Transport;
 using Elastic.Mapping.Mappings;
 using Nullean.Snapshots.PublicApi;
@@ -26,6 +27,9 @@ public class PublicApiTests
 
 	[Test]
 	public void IngestElasticsearchPublicApiIsUnchanged() => typeof(BulkSenderOptions<,>).Assembly.Should().MatchApiSnapshot();
+
+	[Test]
+	public void IngestLoggingPublicApiIsUnchanged() => typeof(ChannelLogEvents).Assembly.Should().MatchApiSnapshot();
 
 	[Test]
 	public void MappingPublicApiIsUnchanged() => typeof(MappingsBuilder<>).Assembly.Should().MatchApiSnapshot();

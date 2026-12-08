@@ -35,12 +35,14 @@ let private apiProjects =
     [ "src/Elastic.Channels/Elastic.Channels.csproj"
       "src/Elastic.Ingest.Transport/Elastic.Ingest.Transport.csproj"
       "src/Elastic.Ingest.Elasticsearch/Elastic.Ingest.Elasticsearch.csproj"
+      "src/Elastic.Ingest.Extensions.Logging/Elastic.Ingest.Extensions.Logging.csproj"
       "src/Elastic.Mapping/Elastic.Mapping.csproj" ]
     |> List.collect (fun p -> ["--project"; p])
 
 let private testProjects =
     [ "tests/Elastic.Channels.Tests"
       "tests/Elastic.Ingest.Elasticsearch.Tests"
+      "tests/Elastic.Ingest.Extensions.Logging.Tests"
       "tests/Elastic.Ingest.PublicApi.Tests"
       // unit tests that did not run in CI: the mapping source generator
       "tests/Elastic.Mapping.Tests"

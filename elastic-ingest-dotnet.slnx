@@ -36,6 +36,7 @@
     <Project Path="src/Elastic.Channels/Elastic.Channels.csproj" />
     <Project Path="src/Elastic.Ingest.Apm/Elastic.Ingest.Apm.csproj" />
     <Project Path="src/Elastic.Ingest.Elasticsearch/Elastic.Ingest.Elasticsearch.csproj" />
+    <Project Path="src/Elastic.Ingest.Extensions.Logging/Elastic.Ingest.Extensions.Logging.csproj" />
     <Project Path="src/Elastic.Ingest.OpenTelemetry/Elastic.Ingest.OpenTelemetry.csproj" />
     <Project Path="src/Elastic.Ingest.Transport/Elastic.Ingest.Transport.csproj" />
     <Project Path="src/Elastic.Mapping/Elastic.Mapping.csproj" />
@@ -47,6 +48,7 @@
     <Project Path="tests/Elastic.Channels.Tests/Elastic.Channels.Tests.csproj" />
     <Project Path="tests/Elastic.Ingest.Elasticsearch.IntegrationTests/Elastic.Ingest.Elasticsearch.IntegrationTests.csproj" />
     <Project Path="tests/Elastic.Ingest.Elasticsearch.Tests/Elastic.Ingest.Elasticsearch.Tests.csproj" />
+    <Project Path="tests/Elastic.Ingest.Extensions.Logging.Tests/Elastic.Ingest.Extensions.Logging.Tests.csproj" />
     <Project Path="tests/Elastic.Ingest.PublicApi.Tests/Elastic.Ingest.PublicApi.Tests.csproj" />
     <Project Path="tests/Elastic.Mapping.Generator.Tests/Elastic.Mapping.Generator.Tests.csproj" />
     <Project Path="tests/Elastic.Mapping.Tests/Elastic.Mapping.Tests.csproj" />

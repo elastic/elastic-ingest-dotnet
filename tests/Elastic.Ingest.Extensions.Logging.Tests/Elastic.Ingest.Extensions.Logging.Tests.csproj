@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);CS8002</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Elastic.Channels\Elastic.Channels.csproj" />
+    <ProjectReference Include="..\..\src\Elastic.Ingest.Extensions.Logging\Elastic.Ingest.Extensions.Logging.csproj" />
+    <!-- a channel whose export a test scripts -->
+    <Compile Include="..\Elastic.Channels.Tests\ScriptedChannel.cs" Link="ScriptedChannel.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CsCheck" />
+  </ItemGroup>
+
+</Project>

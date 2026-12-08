@@ -8,7 +8,40 @@ A channel works on its own threads, so you learn what it does from three places:
 
 ## Logging with `ILogger`
 
-The channels do not depend on `Microsoft.Extensions.Logging`. You connect them by setting callbacks on the options, so you decide what is logged, at which level and with which fields:
+`Elastic.Channels` does not depend on `Microsoft.Extensions.Logging`. A channel reports what happens to your documents through callbacks on its options. Two ways to connect them to a logger:
+
+::::{tab-set}
+:group: logging
+
+:::{tab-item} With the package
+:sync: package
+
+```shell
+dotnet add package Elastic.Ingest.Extensions.Logging
+```
+
+```csharp
+var options = new IngestChannelOptions<Product>(transport, MyContext.Product.Context);
+options.UseLogger(loggerFactory,
+    describeRejection: item => $"{item.Status} {item.Error?.Reason}"); // <1>
+
+using var channel = new IngestChannel<Product>(options);
+```
+
+1. Says why the first rejected document was rejected. Left out, the field is empty. It is only offered for channels that report per document answers, which are the ones of `Elastic.Ingest.Elasticsearch`.
+
+`UseLogger` sets every callback in one call, with fixed event ids and structured fields (see the [events](#log-events)):
+
+- It takes an `ILogger`, or an `ILoggerFactory`. A factory makes a logger with the category `Elastic.Ingest.Channel.` followed by the name of the document type, so channels for different documents log apart. Pass `categoryName` to choose your own.
+- Callbacks you set **before** the call still run, after the log line is written. A callback you set **after** the call replaces the one of the logger, so call `UseLogger` last.
+- Nothing the logger throws reaches the threads of the channel.
+- The events that fire for every document (`PublishToInbound` and `PublishToInboundFailed`, at `Trace`) are only connected when `Trace` is enabled for the logger at the time of the call. Everything else costs one delegate call per export.
+:::
+
+:::{tab-item} By hand
+:sync: manual
+
+Set the callbacks you care about. You decide what is logged, at which level and with which fields:
 
 ```csharp
 var options = new IngestChannelOptions<Product>(transport, MyContext.Product.Context)
@@ -26,9 +59,38 @@ var options = new IngestChannelOptions<Product>(transport, MyContext.Product.Con
 };
 ```
 
-What each of them tells you, and when an outcome ends in a callback, is in [failure handling](failure-handling.md). Callbacks run on the channel's threads: keep them short and never throw from one.
-
 For tracing the machinery itself, `IChannelCallbacks` has hooks for the moments of a document's journey: `PublishToInboundChannelCallback` and its failure twin, `PublishToOutboundChannelCallback`, `ExportItemsAttemptCallback` (attempt number and item count), `ExportResponseCallback` (the response and the size of the buffer) and `ExportBufferCallback` (a buffer was flushed and is done). They are cheap to leave unset.
+:::
+::::
+
+What each callback tells you, and when an outcome ends in one, is in [failure handling](failure-handling.md). Callbacks run on the channel's threads: keep them short and never throw from one.
+
+### Log events
+
+The ids and names are fixed (`ChannelLogEvents`), so an alert or a filter can match on them. Ids below 10 are the ones that say a document was lost or an export failed.
+
+| Id | Name | Level | Fields | Written when |
+|----|------|-------|--------|--------------|
+| 1 | `ExportFailed` | Error | exception | An export threw, or the server answered a bulk request with an error status |
+| 2 | `ExportRetrying` | Warning | `Count` | Documents are going to be sent again after a backoff |
+| 3 | `ExportGaveUp` | Error | `Count` | Documents were retried as often as allowed, or the export threw and was not retried |
+| 4 | `ItemsRejected` | Error | `Count`, `FirstRejection` | The server rejected documents and they are not retried |
+| 5 | `ItemsAbandoned` | Error | `Count` | The channel was disposed while accepted documents had not reached an end |
+| 6 | `ItemDropped` | Warning | none | A document was dropped because the buffer is full. One event per document |
+| 7 | `ItemTooLarge` | Warning | `Bytes` | A document is larger than the outbound buffer allows. Not on `netstandard2.0` |
+| 10 | `ExportAttempt` | Debug | `Attempt`, `Count` | An attempt to export a batch starts |
+| 11 | `ExportResponse` | Debug | `Count`, `ElapsedMilliseconds`, `Bytes` | An export returned a response |
+| 12 | `ExportDone` | Debug | none | A batch is done, whatever the outcome |
+| 13 | `ExportRetryable` | Debug | `Count` | A response asked for documents to be sent again |
+| 20 | `InboundStarted` | Debug | none | The thread that reads the inbound buffer started |
+| 21 | `OutboundStarted` | Debug | none | The thread that reads the outbound buffer started |
+| 22 | `OutboundExited` | Debug | none | The thread that reads the outbound buffer ended |
+| 23 | `PublishToOutboundFailed` | Warning | none | The inbound buffer could not hand a batch to the outbound buffer |
+| 24 | `PublishToOutbound` | Trace | none | The inbound buffer handed a batch to the outbound buffer |
+| 25 | `PublishToInbound` | Trace | none | A document was written to the inbound buffer. One event per document |
+| 26 | `PublishToInboundFailed` | Trace | none | A document was refused by the inbound buffer. One event per document |
+
+A document the channel accepted and then lost ends in exactly one of events 3, 4 and 5. A document the buffer refused or dropped is event 6 (or 26 at `Trace`). Only these and event 1 are logged at `Error`. Alert on the errors and read the rest when you investigate.
 
 ## The state of a channel
 
@@ -66,8 +128,7 @@ services.AddOpenTelemetry().WithMetrics(m => m.AddMeter("Elastic.Channels"));
 
 | You want to | Use |
 |-------------|-----|
-| Know that a document was lost, and which | `ExportMaxRetriesCallback`, `ServerRejectionCallback` |
-| Know how many documents a dispose lost | `ItemsAbandonedCallback` |
+| Know that a document was lost, and how many | events 3, 4 and 5 (`ExportMaxRetriesCallback`, `ServerRejectionCallback`, `ItemsAbandonedCallback`) |
 | Alert on a growing backlog or on pushback | [metrics](metrics.md) |
 | Look at a channel in a debugger or a log line | `channel.ToString()` |
 | Follow one batch through the channel | `ExportItemsAttemptCallback`, `ExportResponseCallback` |

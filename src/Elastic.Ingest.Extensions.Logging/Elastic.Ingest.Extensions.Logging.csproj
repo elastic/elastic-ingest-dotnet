@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;netstandard2.1;net8.0;net10.0;net11.0</TargetFrameworks>
+    <Description>Connects the channels of Elastic.Channels, Elastic.Ingest.Transport and Elastic.Ingest.Elasticsearch to Microsoft.Extensions.Logging: one call logs what a channel exports, retries, rejects and loses</Description>
+    <PackageTags>elastic, channels, ingest, logging, ilogger</PackageTags>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>True</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Elastic.Channels\Elastic.Channels.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+</Project>
