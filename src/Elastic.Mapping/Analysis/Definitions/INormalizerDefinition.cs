@@ -14,6 +14,8 @@ public interface INormalizerDefinition
 }
 
 /// <summary>A custom normalizer definition with configurable filters and char filters.</summary>
+/// <param name="Filters">The names of the token filters, applied in order. Only filters that work on single characters are allowed.</param>
+/// <param name="CharFilters">The names of the character filters, applied in order.</param>
 public sealed record CustomNormalizerDefinition(IReadOnlyList<string> Filters, IReadOnlyList<string> CharFilters) : INormalizerDefinition
 {
 	/// <inheritdoc/>

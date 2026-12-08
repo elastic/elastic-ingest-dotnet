@@ -14,6 +14,10 @@ public interface ITokenFilterDefinition
 }
 
 /// <summary>An edge_ngram token filter definition.</summary>
+/// <param name="MinGram">The shortest gram to emit. Elasticsearch defaults to 1.</param>
+/// <param name="MaxGram">The longest gram to emit. Elasticsearch defaults to 2.</param>
+/// <param name="PreserveOriginal">Also emit the original token next to the generated ones.</param>
+/// <param name="Side">Which edge the grams are cut from: <c>front</c> (the default) or <c>back</c>.</param>
 public sealed record EdgeNGramFilterDefinition(int MinGram = 1, int MaxGram = 2, bool PreserveOriginal = false, string Side = "front") : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -37,6 +41,10 @@ public sealed record EdgeNGramFilterDefinition(int MinGram = 1, int MaxGram = 2,
 }
 
 /// <summary>A stop token filter definition.</summary>
+/// <param name="Stopwords">A predefined list such as <c>_english_</c> (see <see cref="BuiltInAnalysis.StopWords"/>). Used when <c>StopwordsList</c> is not set; Elasticsearch defaults to <c>_english_</c>.</param>
+/// <param name="StopwordsList">The stop words themselves. Takes precedence over <c>Stopwords</c>.</param>
+/// <param name="IgnoreCase">When true, match stop words regardless of case.</param>
+/// <param name="RemoveTrailing">When false, the last token is kept even when it is a stop word (useful for completion suggesters). Elasticsearch defaults to true.</param>
 public sealed record StopFilterDefinition(
 	string? Stopwords = null,
 	IReadOnlyList<string>? StopwordsList = null,
@@ -68,6 +76,7 @@ public sealed record StopFilterDefinition(
 }
 
 /// <summary>A stemmer token filter definition.</summary>
+/// <param name="Language">The stemming algorithm (see <see cref="BuiltInAnalysis.StemmerLanguages"/>), such as <c>english</c> or <c>light_german</c>.</param>
 public sealed record StemmerFilterDefinition(string Language) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -80,6 +89,12 @@ public sealed record StemmerFilterDefinition(string Language) : ITokenFilterDefi
 }
 
 /// <summary>A shingle token filter definition.</summary>
+/// <param name="MinShingleSize">The smallest number of tokens joined into a shingle. Elasticsearch defaults to 2.</param>
+/// <param name="MaxShingleSize">The largest number of tokens joined into a shingle. Elasticsearch defaults to 2.</param>
+/// <param name="OutputUnigrams">Whether the single tokens are emitted next to the shingles.</param>
+/// <param name="OutputUnigramsIfNoShingles">Emit the single tokens only when no shingle could be built (for example for a one-word input). Overrides <c>OutputUnigrams</c> when true.</param>
+/// <param name="TokenSeparator">The string that joins the tokens of a shingle. Elasticsearch defaults to a space.</param>
+/// <param name="FillerToken">The token inserted where a stop word was removed. Null: the Elasticsearch default (<c>_</c>).</param>
 public sealed record ShingleFilterDefinition(
 	int MinShingleSize = 2,
 	int MaxShingleSize = 2,
@@ -116,6 +131,17 @@ public sealed record ShingleFilterDefinition(
 }
 
 /// <summary>A word_delimiter_graph token filter definition.</summary>
+/// <param name="PreserveOriginal">Also emit the original token next to the generated ones.</param>
+/// <param name="SplitOnCaseChange">Split at lower-to-upper case changes (<c>PowerShot</c> becomes <c>Power</c>, <c>Shot</c>).</param>
+/// <param name="SplitOnNumerics">Split between letters and digits (<c>j2se</c> becomes <c>j</c>, <c>2</c>, <c>se</c>).</param>
+/// <param name="GenerateWordParts">Emit the alphabetic parts (<c>Power</c>, <c>Shot</c>).</param>
+/// <param name="GenerateNumberParts">Emit the numeric parts.</param>
+/// <param name="CatenateWords">Also emit the alphabetic parts joined (<c>wi-fi</c> becomes <c>wifi</c>).</param>
+/// <param name="CatenateNumbers">Also emit the numeric parts joined.</param>
+/// <param name="CatenateAll">Also emit all parts, alphabetic and numeric, joined.</param>
+/// <param name="StemEnglishPossessive">Remove a trailing <c>'s</c> from each part.</param>
+/// <param name="ProtectedWords">Words that are never split.</param>
+/// <param name="TypeTable">Rules that remap characters to a type (<c>$ =&gt; DIGIT</c>) and so change where the filter splits.</param>
 public sealed record WordDelimiterGraphFilterDefinition(
 	bool PreserveOriginal = false,
 	bool SplitOnCaseChange = true,
@@ -176,6 +202,8 @@ public sealed record WordDelimiterGraphFilterDefinition(
 }
 
 /// <summary>A pattern_capture token filter definition.</summary>
+/// <param name="Patterns">Java regular expressions; every capture group of every match becomes a token.</param>
+/// <param name="PreserveOriginal">Also emit the original token. Elasticsearch defaults to true.</param>
 public sealed record PatternCaptureFilterDefinition(IReadOnlyList<string> Patterns, bool PreserveOriginal = true) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -195,6 +223,10 @@ public sealed record PatternCaptureFilterDefinition(IReadOnlyList<string> Patter
 }
 
 /// <summary>A pattern_replace token filter definition.</summary>
+/// <param name="Pattern">The Java regular expression whose matches in a token are replaced.</param>
+/// <param name="Replacement">The replacement text; it can refer to capture groups as <c>$1</c>. Null removes the match.</param>
+/// <param name="Flags">Java regular expression flags, separated by <c>|</c> (for example <c>CASE_INSENSITIVE|COMMENTS</c>). Omitted when null.</param>
+/// <param name="All">When true, replace every match in the token; when false, only the first.</param>
 public sealed record PatternReplaceFilterDefinition(string Pattern, string? Replacement = null, string? Flags = null, bool All = true) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -220,6 +252,12 @@ public sealed record PatternReplaceFilterDefinition(string Pattern, string? Repl
 }
 
 /// <summary>A synonym token filter definition.</summary>
+/// <param name="Synonyms">Inline synonym rules in Solr format (<c>a, b</c> or <c>a =&gt; b</c>).</param>
+/// <param name="SynonymsPath">Path of a synonym file, relative to the Elasticsearch config directory.</param>
+/// <param name="SynonymsSet">The ID of a synonyms set managed through the synonyms API.</param>
+/// <param name="Expand">When true, a comma-separated rule maps every term to all the others; when false, to the first term.</param>
+/// <param name="Lenient">When true, rules that fail to parse are ignored instead of failing the index.</param>
+/// <param name="Updateable">When true, the filter can be reloaded with the reload search analyzers API; it is then only usable at search time.</param>
 public sealed record SynonymFilterDefinition(
 	IReadOnlyList<string>? Synonyms = null,
 	string? SynonymsPath = null,
@@ -260,6 +298,12 @@ public sealed record SynonymFilterDefinition(
 }
 
 /// <summary>A synonym_graph token filter definition.</summary>
+/// <param name="Synonyms">Inline synonym rules in Solr format (<c>a, b</c> or <c>a =&gt; b</c>).</param>
+/// <param name="SynonymsPath">Path of a synonym file, relative to the Elasticsearch config directory.</param>
+/// <param name="SynonymsSet">The ID of a synonyms set managed through the synonyms API.</param>
+/// <param name="Expand">When true, a comma-separated rule maps every term to all the others; when false, to the first term.</param>
+/// <param name="Lenient">When true, rules that fail to parse are ignored instead of failing the index.</param>
+/// <param name="Updateable">When true, the filter can be reloaded with the reload search analyzers API; it is then only usable at search time.</param>
 public sealed record SynonymGraphFilterDefinition(
 	IReadOnlyList<string>? Synonyms = null,
 	string? SynonymsPath = null,
@@ -300,6 +344,8 @@ public sealed record SynonymGraphFilterDefinition(
 }
 
 /// <summary>A stemmer_override token filter definition — applies curated stemming exceptions ahead of a stemmer.</summary>
+/// <param name="Rules">Inline rules in the form <c>word, word =&gt; stem</c>; they win over the stemmer that follows.</param>
+/// <param name="RulesPath">Path of a file with the rules, relative to the Elasticsearch config directory.</param>
 public sealed record StemmerOverrideFilterDefinition(IReadOnlyList<string>? Rules = null, string? RulesPath = null) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -321,6 +367,7 @@ public sealed record StemmerOverrideFilterDefinition(IReadOnlyList<string>? Rule
 }
 
 /// <summary>A lowercase token filter definition.</summary>
+/// <param name="Language">A language with its own lowercasing rules: <c>greek</c>, <c>irish</c> or <c>turkish</c>. Null: the default Lucene rules.</param>
 public sealed record LowercaseFilterDefinition(string? Language = null) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -350,6 +397,7 @@ public sealed record UppercaseFilterDefinition : ITokenFilterDefinition
 }
 
 /// <summary>An asciifolding token filter definition.</summary>
+/// <param name="PreserveOriginal">Also emit the original, unfolded token. Elasticsearch defaults to false.</param>
 public sealed record AsciiFoldingFilterDefinition(bool PreserveOriginal = false) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -379,6 +427,7 @@ public sealed record TrimFilterDefinition : ITokenFilterDefinition
 }
 
 /// <summary>A truncate token filter definition.</summary>
+/// <param name="Length">The length tokens are cut to. Elasticsearch defaults to 10.</param>
 public sealed record TruncateFilterDefinition(int Length = 10) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -391,6 +440,7 @@ public sealed record TruncateFilterDefinition(int Length = 10) : ITokenFilterDef
 }
 
 /// <summary>A unique token filter definition.</summary>
+/// <param name="OnlyOnSamePosition">When true, remove only duplicates at the same position; when false, all duplicates.</param>
 public sealed record UniqueFilterDefinition(bool OnlyOnSamePosition = false) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -409,6 +459,8 @@ public sealed record UniqueFilterDefinition(bool OnlyOnSamePosition = false) : I
 }
 
 /// <summary>A length token filter definition.</summary>
+/// <param name="Min">The shortest token kept.</param>
+/// <param name="Max">The longest token kept.</param>
 public sealed record LengthFilterDefinition(int Min = 0, int Max = int.MaxValue) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -430,6 +482,9 @@ public sealed record LengthFilterDefinition(int Min = 0, int Max = int.MaxValue)
 }
 
 /// <summary>An ngram token filter definition.</summary>
+/// <param name="MinGram">The shortest gram to emit. Elasticsearch defaults to 1.</param>
+/// <param name="MaxGram">The longest gram to emit. Elasticsearch defaults to 2.</param>
+/// <param name="PreserveOriginal">Also emit the original token. Elasticsearch defaults to false.</param>
 public sealed record NGramFilterDefinition(int MinGram = 1, int MaxGram = 2, bool PreserveOriginal = false) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -461,6 +516,9 @@ public sealed record ReverseFilterDefinition : ITokenFilterDefinition
 }
 
 /// <summary>An elision token filter definition.</summary>
+/// <param name="Articles">The elided articles to remove, without the apostrophe (<c>l</c>, <c>d</c>).</param>
+/// <param name="ArticlesPath">Path of a file with the articles, relative to the Elasticsearch config directory.</param>
+/// <param name="ArticlesCase">When true, match the articles case-sensitively.</param>
 public sealed record ElisionFilterDefinition(
 	IReadOnlyList<string>? Articles = null,
 	string? ArticlesPath = null,
@@ -489,6 +547,7 @@ public sealed record ElisionFilterDefinition(
 }
 
 /// <summary>A snowball token filter definition.</summary>
+/// <param name="Language">The Snowball language, such as <c>English</c> or <c>German2</c>. The filter is deprecated in Elasticsearch; prefer the stemmer filter.</param>
 public sealed record SnowballFilterDefinition(string Language) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -523,6 +582,9 @@ public sealed record PorterStemFilterDefinition : ITokenFilterDefinition
 }
 
 /// <summary>A keep_words token filter definition.</summary>
+/// <param name="KeepWords">The only words that are kept.</param>
+/// <param name="KeepWordsPath">Path of a file with the words, relative to the Elasticsearch config directory.</param>
+/// <param name="KeepWordsCase">When true, match the words case-sensitively.</param>
 public sealed record KeepWordsFilterDefinition(
 	IReadOnlyList<string>? KeepWords = null,
 	string? KeepWordsPath = null,
@@ -551,6 +613,8 @@ public sealed record KeepWordsFilterDefinition(
 }
 
 /// <summary>A keep_types token filter definition.</summary>
+/// <param name="Types">The token types to keep or drop, such as <c>&lt;NUM&gt;</c> or <c>&lt;ALPHANUM&gt;</c>.</param>
+/// <param name="Mode"><c>include</c> keeps only tokens of these types; <c>exclude</c> drops them.</param>
 public sealed record KeepTypesFilterDefinition(IReadOnlyList<string> Types, string Mode = "include") : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -570,6 +634,8 @@ public sealed record KeepTypesFilterDefinition(IReadOnlyList<string> Types, stri
 }
 
 /// <summary>A multiplexer token filter definition.</summary>
+/// <param name="Filters">Comma-separated filter chains; every token passes through each chain, and the results are emitted at the same position.</param>
+/// <param name="PreserveOriginal">Also emit the original token. Elasticsearch defaults to true.</param>
 public sealed record MultiplexerFilterDefinition(IReadOnlyList<string> Filters, bool PreserveOriginal = true) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -589,6 +655,8 @@ public sealed record MultiplexerFilterDefinition(IReadOnlyList<string> Filters, 
 }
 
 /// <summary>A condition token filter definition.</summary>
+/// <param name="Filter">The token filters applied to a token when the script is true.</param>
+/// <param name="Script">A Painless predicate script; the filters apply when it returns true.</param>
 public sealed record ConditionFilterDefinition(IReadOnlyList<string> Filter, string Script) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -605,6 +673,7 @@ public sealed record ConditionFilterDefinition(IReadOnlyList<string> Filter, str
 }
 
 /// <summary>A predicate_token_filter token filter definition.</summary>
+/// <param name="Script">A Painless predicate script; tokens for which it returns false are removed.</param>
 public sealed record PredicateTokenFilterDefinition(string Script) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -620,6 +689,9 @@ public sealed record PredicateTokenFilterDefinition(string Script) : ITokenFilte
 }
 
 /// <summary>A hunspell token filter definition.</summary>
+/// <param name="Locale">The dictionary locale (such as <c>en_US</c>), as installed in the Elasticsearch hunspell directory.</param>
+/// <param name="Dedup">When true, remove duplicate stems. Elasticsearch defaults to true.</param>
+/// <param name="LongestOnly">When true, keep only the longest stem. Elasticsearch defaults to false.</param>
 public sealed record HunspellFilterDefinition(string Locale, bool Dedup = true, bool LongestOnly = false) : ITokenFilterDefinition
 {
 	/// <inheritdoc/>
@@ -642,6 +714,10 @@ public sealed record HunspellFilterDefinition(string Locale, bool Dedup = true, 
 }
 
 /// <summary>A common_grams token filter definition.</summary>
+/// <param name="CommonWords">The common words to build bigrams with.</param>
+/// <param name="CommonWordsPath">Path of a file with the common words, relative to the Elasticsearch config directory.</param>
+/// <param name="IgnoreCase">When true, match the common words regardless of case.</param>
+/// <param name="QueryMode">Sent as <c>query_mode</c>; <c>"true"</c> makes the filter keep only the bigrams, which is what a search-time analyzer wants. Null leaves the Elasticsearch default (<c>false</c>).</param>
 public sealed record CommonGramsFilterDefinition(
 	IReadOnlyList<string>? CommonWords = null,
 	string? CommonWordsPath = null,

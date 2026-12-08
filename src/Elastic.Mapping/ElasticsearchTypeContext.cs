@@ -36,7 +36,7 @@ namespace Elastic.Mapping;
 /// <param name="MappedType">The CLR type this context maps.</param>
 /// <param name="IndexSettings">
 /// Additional index settings (for example <c>index.default_pipeline</c>) written to the settings component template, from
-/// the <c>IndexSettings</c> of <c>IConfigureElasticsearch&lt;TDocument&gt;</c>. A setting here replaces one of the same name that the bootstrap
+/// the <c>IndexSettings</c> of <c>IConfigureElasticsearch&lt;TDocument&gt;</c> (net8.0 and later; not a cref because the interface does not exist on netstandard2.0). A setting here replaces one of the same name that the bootstrap
 /// sets itself, such as <c>index.lifecycle.name</c>.
 /// </param>
 /// <param name="IndexPatternUseBatchDate">

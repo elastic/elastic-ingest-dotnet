@@ -17,6 +17,13 @@ public interface IFieldDefinition
 }
 
 /// <summary>A text field definition.</summary>
+/// <param name="Analyzer">The analyzer used at index time, and at search time unless a search analyzer is set. Null leaves the field mapping default (<c>standard</c>).</param>
+/// <param name="SearchAnalyzer">The analyzer used at search time. Null: the same as <c>Analyzer</c>.</param>
+/// <param name="Norms">Whether length normalization data is stored for scoring. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="CopyTo">The field the value is also copied into, for example to search several fields as one.</param>
+/// <param name="TermVector">The term vector detail to store, for example <c>with_positions_offsets</c> (needed by the fast vector highlighter).</param>
+/// <param name="MultiFields">Sub-fields that index the same value another way, by sub-field name.</param>
 public sealed record TextFieldDefinition(
 	string? Analyzer = null,
 	string? SearchAnalyzer = null,
@@ -69,6 +76,12 @@ public sealed record TextFieldDefinition(
 }
 
 /// <summary>A keyword field definition.</summary>
+/// <param name="Normalizer">The name of a normalizer applied before indexing and at query time (for example to lowercase).</param>
+/// <param name="IgnoreAbove">Values longer than this many characters are not indexed. Null leaves the Elasticsearch default (no limit).</param>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="CopyTo">The field the value is also copied into, for example to search several fields as one.</param>
+/// <param name="MultiFields">Sub-fields that index the same value another way, by sub-field name.</param>
 public sealed record KeywordFieldDefinition(
 	string? Normalizer = null,
 	int? IgnoreAbove = null,
@@ -117,6 +130,9 @@ public sealed record KeywordFieldDefinition(
 }
 
 /// <summary>A date field definition.</summary>
+/// <param name="Format">The accepted date formats, separated by <c>||</c> (for example <c>strict_date_optional_time||epoch_millis</c>). Null leaves the Elasticsearch default.</param>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record DateFieldDefinition(string? Format = null, bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -144,6 +160,8 @@ public sealed record DateFieldDefinition(string? Format = null, bool? DocValues 
 }
 
 /// <summary>A long field definition.</summary>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record LongFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -168,6 +186,8 @@ public sealed record LongFieldDefinition(bool? DocValues = null, bool? Index = n
 }
 
 /// <summary>An integer field definition.</summary>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record IntegerFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -192,6 +212,8 @@ public sealed record IntegerFieldDefinition(bool? DocValues = null, bool? Index 
 }
 
 /// <summary>A short field definition.</summary>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record ShortFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -216,6 +238,8 @@ public sealed record ShortFieldDefinition(bool? DocValues = null, bool? Index = 
 }
 
 /// <summary>A byte field definition.</summary>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record ByteFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -240,6 +264,8 @@ public sealed record ByteFieldDefinition(bool? DocValues = null, bool? Index = n
 }
 
 /// <summary>A double field definition.</summary>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record DoubleFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -264,6 +290,8 @@ public sealed record DoubleFieldDefinition(bool? DocValues = null, bool? Index =
 }
 
 /// <summary>A float field definition.</summary>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record FloatFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -288,6 +316,8 @@ public sealed record FloatFieldDefinition(bool? DocValues = null, bool? Index = 
 }
 
 /// <summary>A boolean field definition.</summary>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record BooleanFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -312,6 +342,8 @@ public sealed record BooleanFieldDefinition(bool? DocValues = null, bool? Index 
 }
 
 /// <summary>An IP field definition.</summary>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record IpFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -336,6 +368,8 @@ public sealed record IpFieldDefinition(bool? DocValues = null, bool? Index = nul
 }
 
 /// <summary>A geo_point field definition.</summary>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record GeoPointFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -360,6 +394,8 @@ public sealed record GeoPointFieldDefinition(bool? DocValues = null, bool? Index
 }
 
 /// <summary>A geo_shape field definition.</summary>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record GeoShapeFieldDefinition(bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -384,6 +420,9 @@ public sealed record GeoShapeFieldDefinition(bool? DocValues = null, bool? Index
 }
 
 /// <summary>A nested field definition.</summary>
+/// <param name="IncludeInParent">When true, the nested fields are also added to the parent document as flat fields.</param>
+/// <param name="IncludeInRoot">When true, the nested fields are also added to the root document as flat fields.</param>
+/// <param name="Properties">The sub-fields, by name.</param>
 public sealed record NestedFieldDefinition(
 	bool? IncludeInParent = null,
 	bool? IncludeInRoot = null,
@@ -420,6 +459,8 @@ public sealed record NestedFieldDefinition(
 }
 
 /// <summary>An object field definition.</summary>
+/// <param name="Enabled">When false, the object is kept in <c>_source</c> but its content is neither parsed nor indexed.</param>
+/// <param name="Properties">The sub-fields, by name.</param>
 public sealed record ObjectFieldDefinition(bool? Enabled = null, IReadOnlyDictionary<string, IFieldDefinition>? Properties = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -449,6 +490,8 @@ public sealed record ObjectFieldDefinition(bool? Enabled = null, IReadOnlyDictio
 }
 
 /// <summary>A completion field definition.</summary>
+/// <param name="Analyzer">The analyzer used when indexing inputs. Null: <c>simple</c>.</param>
+/// <param name="SearchAnalyzer">The analyzer used on the search text. Null: the same as <c>Analyzer</c>.</param>
 public sealed record CompletionFieldDefinition(string? Analyzer = null, string? SearchAnalyzer = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -473,6 +516,9 @@ public sealed record CompletionFieldDefinition(string? Analyzer = null, string? 
 }
 
 /// <summary>A dense_vector field definition.</summary>
+/// <param name="Dims">The number of dimensions every vector has.</param>
+/// <param name="Similarity">The similarity for kNN search: <c>cosine</c>, <c>dot_product</c>, <c>l2_norm</c> or <c>max_inner_product</c>. Null leaves the Elasticsearch default.</param>
+/// <param name="Index">Whether the vectors are indexed for kNN search. Null leaves the Elasticsearch default.</param>
 public sealed record DenseVectorFieldDefinition(int Dims, string? Similarity = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -498,6 +544,7 @@ public sealed record DenseVectorFieldDefinition(int Dims, string? Similarity = n
 }
 
 /// <summary>A semantic_text field definition.</summary>
+/// <param name="InferenceId">The ID of the inference endpoint that creates the embeddings. Null leaves the Elasticsearch default.</param>
 public sealed record SemanticTextFieldDefinition(string? InferenceId = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -519,6 +566,10 @@ public sealed record SemanticTextFieldDefinition(string? InferenceId = null) : I
 }
 
 /// <summary>A search_as_you_type field definition.</summary>
+/// <param name="Analyzer">The analyzer used at index time, and at search time unless a search analyzer is set. Null leaves the field mapping default (<c>standard</c>).</param>
+/// <param name="SearchAnalyzer">The analyzer used at search time. Null: the same as <c>Analyzer</c>.</param>
+/// <param name="MaxShingleSize">The largest shingle subfield (2 to 4). Elasticsearch defaults to 3.</param>
+/// <param name="IndexOptions">What is stored in the index: <c>docs</c>, <c>freqs</c>, <c>positions</c> or <c>offsets</c>.</param>
 public sealed record SearchAsYouTypeFieldDefinition(
 	string? Analyzer = null,
 	string? SearchAnalyzer = null,
@@ -554,6 +605,10 @@ public sealed record SearchAsYouTypeFieldDefinition(
 }
 
 /// <summary>A flattened field definition.</summary>
+/// <param name="DepthLimit">The deepest nesting of inner objects allowed. Elasticsearch defaults to 20.</param>
+/// <param name="IgnoreAbove">Leaf values longer than this many characters are not indexed.</param>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record FlattenedFieldDefinition(int? DepthLimit = null, int? IgnoreAbove = null, bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -584,6 +639,8 @@ public sealed record FlattenedFieldDefinition(int? DepthLimit = null, int? Ignor
 }
 
 /// <summary>A binary field definition.</summary>
+/// <param name="DocValues">Whether the value is stored column-wise. Null leaves the Elasticsearch default (<c>false</c> for binary).</param>
+/// <param name="Store">Whether the value is stored separately from <c>_source</c>. Null leaves the Elasticsearch default (<c>false</c>).</param>
 public sealed record BinaryFieldDefinition(bool? DocValues = null, bool? Store = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -608,6 +665,10 @@ public sealed record BinaryFieldDefinition(bool? DocValues = null, bool? Store =
 }
 
 /// <summary>A range field definition (integer_range, long_range, float_range, double_range, date_range, ip_range).</summary>
+/// <param name="RangeType">The range type: <c>integer_range</c>, <c>float_range</c>, <c>long_range</c>, <c>double_range</c>, <c>date_range</c> or <c>ip_range</c>.</param>
+/// <param name="Coerce">Whether strings and fractions are converted to the range type. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record RangeFieldDefinition(string RangeType, bool? Coerce = null, bool? DocValues = null, bool? Index = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -635,6 +696,7 @@ public sealed record RangeFieldDefinition(string RangeType, bool? Coerce = null,
 }
 
 /// <summary>An alias field definition.</summary>
+/// <param name="Path">The dotted path of the field the alias points to.</param>
 public sealed record AliasFieldDefinition(string Path) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -650,6 +712,7 @@ public sealed record AliasFieldDefinition(string Path) : IFieldDefinition
 }
 
 /// <summary>A join field definition.</summary>
+/// <param name="Relations">The parent-child relations: parent name to the names of its children.</param>
 public sealed record JoinFieldDefinition(IReadOnlyDictionary<string, IReadOnlyList<string>> Relations) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -685,6 +748,7 @@ public sealed record PercolatorFieldDefinition : IFieldDefinition
 }
 
 /// <summary>A rank_feature field definition.</summary>
+/// <param name="PositiveScoreImpact">When false, a higher value lowers the relevance score. Elasticsearch defaults to true.</param>
 public sealed record RankFeatureFieldDefinition(bool? PositiveScoreImpact = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -734,6 +798,7 @@ public sealed record HistogramFieldDefinition : IFieldDefinition
 }
 
 /// <summary>A constant_keyword field definition.</summary>
+/// <param name="Value">The value every document has. Null: the value of the first document indexed.</param>
 public sealed record ConstantKeywordFieldDefinition(string? Value = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -755,6 +820,7 @@ public sealed record ConstantKeywordFieldDefinition(string? Value = null) : IFie
 }
 
 /// <summary>A wildcard field definition.</summary>
+/// <param name="IgnoreAbove">Values longer than this many characters are not indexed. Elasticsearch defaults to 2147483647 (no limit).</param>
 public sealed record WildcardFieldDefinition(int? IgnoreAbove = null) : IFieldDefinition
 {
 	/// <inheritdoc/>
@@ -776,6 +842,10 @@ public sealed record WildcardFieldDefinition(int? IgnoreAbove = null) : IFieldDe
 }
 
 /// <summary>A token_count field definition.</summary>
+/// <param name="Analyzer">The analyzer whose tokens are counted.</param>
+/// <param name="EnablePositionIncrements">Whether position increments (for example of removed stop words) are counted. Elasticsearch defaults to true.</param>
+/// <param name="DocValues">Whether the field is stored column-wise for sorting, aggregations and scripts. Null leaves the Elasticsearch default (<c>true</c>).</param>
+/// <param name="Index">Whether the field is searchable. Null leaves the Elasticsearch default (<c>true</c>).</param>
 public sealed record TokenCountFieldDefinition(
 	string? Analyzer = null,
 	bool? EnablePositionIncrements = null,
@@ -825,6 +895,9 @@ public sealed record VersionFieldDefinition : IFieldDefinition
 }
 
 /// <summary>A raw field definition with an arbitrary type and additional properties.</summary>
+/// <param name="FieldType">The Elasticsearch field type, written as is.</param>
+/// <param name="AdditionalProperties">The remaining mapping properties, merged into the field object.</param>
+/// <param name="MultiFields">Sub-fields that index the same value another way, by sub-field name.</param>
 public sealed record RawFieldDefinition(
 	string FieldType,
 	JsonObject? AdditionalProperties = null,
