@@ -331,4 +331,38 @@ public class ChannelDefectTests
 
 		counts.Should().Equal([5, 2], "five items were sent first and two of them again; the sum is what was exported");
 	}
+
+	// a writer blocked by back pressure wakes when the reader makes room, and does not wait for a poll of the clock
+	[Test]
+	public async Task ABlockedWriterIsWokenWhenRoomIsMadeWithoutTheClockMoving()
+	{
+		var time = new RecordingTimeProvider();
+		var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+		var options = ScriptedChannel.Opts(inbound: 4, outbound: 1, concurrency: 1, lifetime: TimeSpan.FromHours(1), time: time);
+		using var channel = new ScriptedChannel(options, async (_, _, _) =>
+		{
+			await release.Task.ConfigureAwait(false);
+			return new Response();
+		});
+
+		// the export is held, so the reader fills up behind it until the writers are held back
+		var written = 0;
+		var deadline = Stopwatch.StartNew();
+		while (channel.InflightEvents < channel.Options.BufferOptions.InboundBufferMaxSize - channel.DrainSize && deadline.Elapsed < Wait)
+		{
+			if (channel.TryWrite(new Item(written)))
+				written++;
+			await Task.Delay(1).ConfigureAwait(false);
+		}
+		channel.InflightEvents.Should().BeGreaterThanOrEqualTo(channel.Options.BufferOptions.InboundBufferMaxSize - channel.DrainSize);
+
+		var blocked = channel.WaitToWriteAsync(new Item(written), CancellationToken.None);
+		await Task.Delay(100).ConfigureAwait(false);
+		blocked.IsCompleted.Should().BeFalse("no room was made and the fake clock did not move");
+
+		release.SetResult(true);
+
+		// the clock is never advanced: only the reader making room can wake the writer
+		(await blocked.WaitAsync(Wait).ConfigureAwait(false)).Should().BeTrue();
+	}
 }
