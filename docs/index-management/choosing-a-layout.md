@@ -37,6 +37,53 @@ flowchart TD
 | **Wired stream** | Serverless or Streams, ECS or OTel shaped logs, no templates of your own | Elasticsearch owns templates, routing and retention; bootstrap does nothing | [Wired streams](wired-streams.md), [ECS and OTel endpoints](ecs-and-otel-endpoints.md) |
 | **Classic stream** | You want Kibana Streams on top of data streams you own | A data stream that Kibana shows as a classic stream | [Streams](streams.md) |
 
+### How each one is declared
+
+The layout is the attribute on the mapping context. The document type and the channel code stay the same.
+
+::::{tab-set}
+:group: layout
+:::{tab-item} Index
+:sync: index
+```csharp
+[ElasticsearchMappingContext]
+[Index<Product>(Name = "products")]
+public static partial class MyContext;
+```
+:::
+:::{tab-item} Data stream
+:sync: data-stream
+```csharp
+[ElasticsearchMappingContext]
+[DataStream<LogEntry>(Type = "logs", Dataset = "myapp", Namespace = "production")]
+public static partial class MyContext;
+```
+:::
+:::{tab-item} TSDB
+:sync: tsdb
+```csharp
+[ElasticsearchMappingContext]
+[DataStream<MetricEvent>(
+    Type = "metrics",
+    Dataset = "myapp",
+    Namespace = "production",
+    DataStreamMode = DataStreamMode.Tsdb)]
+public static partial class MetricsContext;
+```
+:::
+:::{tab-item} Wired stream
+:sync: wired
+```csharp
+[ElasticsearchMappingContext]
+[WiredStream<LogEntry>(
+    Type = "logs",
+    Dataset = "myapp",
+    IngestEndpoint = WiredStreamIngestEndpoint.LogsEcs)]
+public static partial class WiredContext;
+```
+:::
+::::
+
 ## Then choose how it rotates and expires
 
 Rotation and retention are separate from the layout. For an index behind aliases:

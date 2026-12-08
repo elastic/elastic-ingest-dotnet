@@ -6,22 +6,25 @@ navigation_title: Getting started
 
 `Elastic.Ingest.Elasticsearch` gives you a production-ready, buffered ingestion pipeline for Elasticsearch. It batches documents into `_bulk` requests, retries failures, applies backpressure, and auto-configures index templates -- from a simple mapping declaration on your document type.
 
-## Install
+## Set up a channel
+
+:::::{stepper}
+::::{step} Install
 
 ```shell
 dotnet add package Elastic.Ingest.Elasticsearch
 ```
 
 This pulls in `Elastic.Mapping` (source-generated mapping contexts) and `Elastic.Channels` (buffered channel infrastructure) as transitive dependencies. [Install and packages](install-and-packages.md) says which package you need, which frameworks they target, and what to know about C# 11 and AOT.
-
-## Define a document type
+::::
+::::{step} Define a document type
 
 Use `Elastic.Mapping` attributes to describe your document's Elasticsearch mapping:
 
 ```csharp
 public class Product
 {
-    [Id]
+    [Id] // <1>
     [Keyword]
     public string Sku { get; set; }
 
@@ -33,14 +36,16 @@ public class Product
 }
 ```
 
+1. The `[Id]` field becomes the Elasticsearch `_id`, which enables upserts.
+
 | Attribute | What it does |
 |-----------|-------------|
 | `[Id]` | Uses this field as the Elasticsearch `_id` (enables upserts) |
 | `[Keyword]` | Maps to a keyword field (exact match, aggregations) |
 | `[Text]` | Maps to a text field (full-text search) |
 | `[Timestamp]` | Marks the timestamp field (required for data streams, used for date-based index naming) |
-
-## Create a mapping context
+::::
+::::{step} Create a mapping context
 
 The mapping context is a source-generated class that tells the channel what to create in Elasticsearch:
 
@@ -55,8 +60,8 @@ public static partial class MyContext;
 For data streams, use `[DataStream<T>]`. For serverless wired streams, use `[WiredStream<T>]`. For runtime-parameterized index names, use `NameTemplate` -- see [templated index names](templated-index-names.md).
 
 See [mapping context](mapping-context.md) for the full attribute reference and how each option drives strategy selection.
-
-## Create and use a channel
+::::
+::::{step} Create and use a channel
 
 ```csharp
 var transport = new DistributedTransport(
@@ -76,6 +81,8 @@ foreach (var product in products)
 // Wait for all buffered documents to be sent
 await channel.WaitForDrainAsync(TimeSpan.FromSeconds(30), ctx);
 ```
+::::
+:::::
 
 ## What the channel inferred
 

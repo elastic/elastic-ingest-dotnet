@@ -54,17 +54,27 @@ No template JSON, no bulk request assembly. From `[Index<Product>]` the channel 
 
 ## How the pieces connect
 
-```
-  Elastic.Mapping                Elastic.Ingest.Elasticsearch          Elasticsearch
-  ──────────────                 ────────────────────────────          ──────────────
-  Document attributes     →     IngestChannelOptions               →  Component templates
-  [Index<>] declaration          ↓                                    Index templates
-  [DataStream<>]               IngestChannel                       →  _bulk API
-  [WiredStream<>]                ↓
-                               Resolved from the mapping context:
-                                 • Target     → index / data stream / wired stream
-                                 • Bootstrap  → templates, ILM, lifecycle (a step plan)
-                                 • Alias      → read and write aliases
+```mermaid
+flowchart LR
+  subgraph mapping["Elastic.Mapping"]
+    attrs["Field attributes on the document"]
+    decl["Index, DataStream or WiredStream attribute on the context"]
+  end
+  subgraph ingest["Elastic.Ingest.Elasticsearch"]
+    opts["IngestChannelOptions"]
+    chan["IngestChannel"]
+    resolved["Resolved from the mapping context:<br/>Target: index, data stream or wired stream<br/>Bootstrap: templates, ILM, lifecycle (a step plan)<br/>Alias: read and write aliases"]
+  end
+  subgraph es["Elasticsearch"]
+    templates["Component and index templates"]
+    bulk["_bulk API"]
+  end
+  attrs --> opts
+  decl --> opts
+  opts --> chan
+  chan --> resolved
+  opts --> templates
+  chan --> bulk
 ```
 
 The attributes on your document class describe the fields. The `[Index<T>]`, `[DataStream<T>]` or `[WiredStream<T>]` attribute on the mapping context says where the documents go. The channel reads that context and resolves the rest.
@@ -84,13 +94,55 @@ The attributes on your document class describe the fields. The `[Index<T>]`, `[D
 
 The documentation is a path. Read it top to bottom, or jump to the part you need.
 
-1. **[Get started](getting-started/index.md)**: install, define a document, create your first channel.
-2. **[Write documents](channels/index.md)**: buffering, configuration, failure handling, and sending without a channel.
-3. **[Describe your data](mapping/index.md)**: field attributes, analysis, dynamic templates and how the mapping deploys.
-4. **[Choose where documents go](index-management/index.md)**: indices, rollover, data streams, Streams, TSDB and LogsDB.
-5. **[Keep an index in sync](concepts/index.md)**: targets, steps, workflows, and the helpers behind them.
-6. **[Enrich with AI](ai-enrichment.md)**: add LLM-generated fields after indexing.
-7. **[Recipes](use-cases/index.md)**: end-to-end guides for common ingestion patterns.
-8. **[Operate and tune](operate/index.md)**: performance, troubleshooting and testing.
-9. **[How it works](architecture/index.md)**: the design of the channel, its state machines and its trade-offs.
-10. **[Reference](reference/index.md)**: migration to 1.0, glossary, custom steps and serialization.
+::::{card-group}
+:::{link-card}
+title: Get started
+link: /getting-started/index.md
+description: Install, define a document, create your first channel.
+:::
+:::{link-card}
+title: Write documents
+link: /channels/index.md
+description: Buffering, configuration, failure handling, and sending without a channel.
+:::
+:::{link-card}
+title: Describe your data
+link: /mapping/index.md
+description: Field attributes, analysis, dynamic templates and how the mapping deploys.
+:::
+:::{link-card}
+title: Choose where documents go
+link: /index-management/index.md
+description: Indices, rollover, data streams, Streams, TSDB and LogsDB.
+:::
+:::{link-card}
+title: Keep an index in sync
+link: /concepts/index.md
+description: Targets, steps, workflows, and the helpers behind them.
+:::
+:::{link-card}
+title: Enrich with AI
+link: /ai-enrichment.md
+description: Add LLM-generated fields after indexing.
+:::
+:::{link-card}
+title: Recipes
+link: /use-cases/index.md
+description: End-to-end guides for common ingestion patterns.
+:::
+:::{link-card}
+title: Operate and tune
+link: /operate/index.md
+description: Performance, troubleshooting and testing.
+:::
+:::{link-card}
+title: How it works
+link: /architecture/index.md
+description: The design of the channel, its state machines and its trade-offs.
+:::
+:::{link-card}
+title: Reference
+link: /reference/index.md
+description: Migration to 1.0, glossary, custom steps and serialization.
+:::
+::::

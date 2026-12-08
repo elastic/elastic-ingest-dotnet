@@ -10,8 +10,10 @@ The channel writes where its type context says. The context comes from the mappi
 
 ## DataStreamChannel -> IngestChannel
 
-**Before:**
-
+::::{tab-set}
+:group: port
+:::{tab-item} Before (0.x)
+:sync: before
 ```csharp
 var channel = new DataStreamChannel<LogEvent>(
     new DataStreamChannelOptions<LogEvent>(transport)
@@ -20,9 +22,9 @@ var channel = new DataStreamChannel<LogEvent>(
     }
 );
 ```
-
-**After:**
-
+:::
+:::{tab-item} After (1.0)
+:sync: after
 ```csharp
 [ElasticsearchMappingContext]
 [DataStream<LogEvent>(Type = "logs", Dataset = "myapp", Namespace = "default")]
@@ -31,13 +33,17 @@ public static partial class LogContext;
 var options = new IngestChannelOptions<LogEvent>(transport, LogContext.LogEvent.Context);
 using var channel = new IngestChannel<LogEvent>(options);
 ```
+:::
+::::
 
 The channel creates the data stream templates during bootstrap.
 
 ## IndexChannel and CatalogIndexChannel -> IngestChannel
 
-**Before:**
-
+::::{tab-set}
+:group: port
+:::{tab-item} Before (0.x)
+:sync: before
 ```csharp
 var channel = new IndexChannel<Product>(
     new IndexChannelOptions<Product>(transport)
@@ -48,9 +54,9 @@ var channel = new IndexChannel<Product>(
     }
 );
 ```
-
-**After:**
-
+:::
+:::{tab-item} After (1.0)
+:sync: after
 ```csharp
 [ElasticsearchMappingContext]
 [Index<Product>(Name = "products", DatePattern = "yyyy.MM.dd")]
@@ -59,6 +65,8 @@ public static partial class ProductContext;
 var options = new IngestChannelOptions<Product>(transport, ProductContext.Product.Context);
 using var channel = new IngestChannel<Product>(options);
 ```
+:::
+::::
 
 | Was | Is |
 |---|---|

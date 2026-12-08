@@ -1,0 +1,1571 @@
+assembly Elastic.Mapping
+using System: Action<,>, Action<>, Attribute, AttributeUsageAttribute, Func<,>, Func<>, Type
+using struct System: DateTimeOffset
+using interface System: IEquatable<>
+using System.Collections.Generic: Dictionary<,>, IReadOnlyCollection<>, IReadOnlyDictionary<,>, IReadOnlyList<>
+using struct System.Collections.Generic: KeyValuePair<,>
+using System.Diagnostics.CodeAnalysis: RequiresUnreferencedCodeAttribute
+using System.Reflection: MemberInfo, PropertyInfo
+using System.Text: StringBuilder
+using struct System.Text.Json: JsonElement
+using System.Text.Json.Nodes: JsonNode, JsonObject
+using System.Text.Json.Serialization: JsonIgnoreAttribute, JsonPropertyNameAttribute
+
+namespace Elastic.Mapping
+  [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+  sealed class AiEnrichmentAttribute<TDocument> : Attribute where TDocument : class
+    AiEnrichmentAttribute()
+    string? IndexVariant { get; init; }
+    string? LookupIndexName { get; init; }
+    string? MatchField { get; init; }
+    string? Role { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class AiFieldAttribute : Attribute
+    AiFieldAttribute(string description)
+    string Description { get; }
+    int MaxItems { get; init; }
+    int MinItems { get; init; }
+
+  class AiIndexActor
+    AiIndexActor()
+    [Flattened]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("metadata")]
+    Dictionary<string, object?>? Metadata { get; set; }
+    [Keyword]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("uri")]
+    string? Uri { get; set; }
+
+  abstract class AiIndexDocument
+    protected AiIndexDocument()
+    [Flattened]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("attributes")]
+    virtual Dictionary<string, object?>? Attributes { get; set; }
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("content")]
+    virtual string? Content { get; set; }
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("description")]
+    virtual string? Description { get; set; }
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("expires_at")]
+    virtual DateTimeOffset? ExpiresAt { get; set; }
+    [Object]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("governance")]
+    virtual AiIndexGovernance? Governance { get; set; }
+    [Id]
+    [Keyword]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("id")]
+    virtual string? Id { get; set; }
+    [Object]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("references")]
+    virtual AiIndexReference[]? References { get; set; }
+    [Keyword(Normalizer = "lowercase")]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("tags")]
+    virtual string[]? Tags { get; set; }
+    [JsonPropertyName("@timestamp")]
+    virtual DateTimeOffset Timestamp { get; set; }
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("title")]
+    virtual string? Title { get; set; }
+    [Keyword(Normalizer = "lowercase")]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("type")]
+    virtual string? Type { get; set; }
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("updated_at")]
+    virtual DateTimeOffset? UpdatedAt { get; set; }
+    void StampProvenance(AiIndexActor actor, DateTimeOffset at)
+
+  class AiIndexGovernance
+    AiIndexGovernance()
+    [Object]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("lifecycle")]
+    AiIndexLifecycle? Lifecycle { get; set; }
+    [Object]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("provenance")]
+    AiIndexProvenance? Provenance { get; set; }
+
+  class AiIndexLifecycle
+    AiIndexLifecycle()
+    [Keyword]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("status")]
+    string? Status { get; set; }
+
+  static class AiIndexMapping
+    const string BaseMappingJson = "{\n  \"properties\": {\n    \"@timestamp\": { \"type\": \"date\" },\n    \"id\": { \"type\": \"keyword\" },\n    \"type\": { \"type\": \"keyword\", \"normalizer\": \"lowercase\" },\n    \"title\": {\n      \"type\": \"text\",\n      \"fields\": { \"semantic\": { \"type\": \"semantic_text\" } }\n    },\n    \"description\": {\n      \"type\": \"text\",\n      \"fields\": { \"semantic\": { \"type\": \"semantic_text\" } }\n    },\n    \"content\": {\n      \"type\": \"text\",\n      \"fields\": { \"semantic\": { \"type\": \"semantic_text\" } }\n    },\n    \"tags\": { \"type\": \"keyword\", \"normalizer\": \"lowercase\" },\n    \"attributes\": { \"type\": \"flattened\" },\n    \"updated_at\": { \"type\": \"date\" },\n    \"expires_at\": { \"type\": \"date\" },\n    \"references\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"uri\": { \"type\": \"keyword\" },\n        \"relation\": { \"type\": \"keyword\" },\n        \"description\": { \"type\": \"text\" }\n      }\n    },\n    \"governance\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"provenance\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"created_by\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"uri\": { \"type\": \"keyword\" },\n                \"metadata\": { \"type\": \"flattened\" }\n              }\n            },\n            \"updated_by\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"uri\": { \"type\": \"keyword\" },\n                \"metadata\": { \"type\": \"flattened\" }\n              }\n            }\n          }\n        },\n        \"lifecycle\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"status\": { \"type\": \"keyword\" }\n          }\n        }\n      }\n    }\n  }\n}"
+    const string CustomComponentTemplate = "ai-index@custom"
+    const string MappingsComponentTemplate = "ai-index@mappings"
+    const int TemplatePriority = 501
+    static string MergeInto(string mappingsJson)
+
+  class AiIndexProvenance
+    AiIndexProvenance()
+    [Object]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("created_by")]
+    AiIndexActor? CreatedBy { get; set; }
+    [Object]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("updated_by")]
+    AiIndexActor? UpdatedBy { get; set; }
+
+  class AiIndexReference
+    AiIndexReference()
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("description")]
+    string? Description { get; set; }
+    [Keyword]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("relation")]
+    string? Relation { get; set; }
+    [Keyword]
+    [JsonIgnore(Condition = (JsonIgnoreCondition)3)]
+    [JsonPropertyName("uri")]
+    string? Uri { get; set; }
+
+  sealed class AiInfrastructure
+    AiInfrastructure(string lookupIndexName, string lookupIndexMapping, string matchField, string fieldsHash, string enrichPolicyName, string enrichPolicyBody, string pipelineName, string pipelineBody)
+    string EnrichPolicyBody { get; }
+    string EnrichPolicyName { get; }
+    string FieldsHash { get; }
+    string LookupIndexMapping { get; }
+    string LookupIndexName { get; }
+    string MatchField { get; }
+    string PipelineBody { get; }
+    string PipelineName { get; }
+    static AiInfrastructure FromProvider(IAiEnrichmentProvider provider)
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class AiInputAttribute : Attribute
+    AiInputAttribute()
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class BatchIndexDateAttribute : Attribute
+    BatchIndexDateAttribute()
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class BinaryAttribute : Attribute
+    BinaryAttribute()
+    bool DocValues { get; init; }
+    bool Store { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class BooleanAttribute : Attribute
+    BooleanAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class ByteAttribute : Attribute
+    ByteAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class CompletionAttribute : Attribute
+    CompletionAttribute()
+    string? Analyzer { get; init; }
+    string? SearchAnalyzer { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class ContentHashAttribute : Attribute
+    ContentHashAttribute()
+
+  [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
+  sealed class DataStreamAttribute<T> : Attribute where T : class
+    DataStreamAttribute()
+    bool AiIndex { get; init; }
+    Type? Configuration { get; init; }
+    DataStreamMode DataStreamMode { get; init; }
+    required string Dataset { get; init; }
+    string? MappingVersion { get; init; }
+    bool MappingVersionFromAssembly { get; init; }
+    string? Namespace { get; init; }
+    required string Type { get; init; }
+    string? Variant { get; init; }
+
+  enum DataStreamMode
+    Default = 0
+    LogsDb = 1
+    Tsdb = 2
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class DateAttribute : Attribute
+    DateAttribute()
+    bool DocValues { get; init; }
+    string? Format { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class DateNanosAttribute : Attribute
+    DateNanosAttribute()
+    bool DocValues { get; init; }
+    string? Format { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class DenseVectorAttribute : Attribute
+    DenseVectorAttribute()
+    required int Dims { get; init; }
+    string? Similarity { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class DoubleAttribute : Attribute
+    DoubleAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+  sealed class ElasticsearchMappingContextAttribute : Attribute
+    ElasticsearchMappingContextAttribute()
+    Type? JsonContext { get; init; }
+
+  record ElasticsearchTypeContext : IEquatable<ElasticsearchTypeContext>
+    protected ElasticsearchTypeContext(ElasticsearchTypeContext original)
+    ElasticsearchTypeContext(Func<string> GetSettingsJson, Func<string> GetMappingsJson, Func<string> GetIndexJson, string Hash, string SettingsHash, string MappingsHash, IndexStrategy? IndexStrategy, SearchStrategy? SearchStrategy, EntityTarget EntityTarget)
+    const int HashVersion = 1
+    IAiEnrichmentProvider? AiEnrichmentProvider { get; init; }
+    bool AiIndex { get; init; }
+    string? BatchIndexDateFieldName { get; init; }
+    Func<AnalysisBuilder, AnalysisBuilder>? ConfigureAnalysis { get; init; }
+    string? ContentHashFieldName { get; init; }
+    DataStreamMode DataStreamMode { get; init; }
+    static string DefaultNamespaceFallback { get; set; }
+    EntityTarget EntityTarget { get; init; }
+    protected virtual Type EqualityContract { get; }
+    Func<object, string?>? GetContentHash { get; init; }
+    Func<object, string?>? GetId { get; init; }
+    Func<string> GetIndexJson { get; init; }
+    Func<string> GetMappingsJson { get; init; }
+    Func<string> GetSettingsJson { get; init; }
+    Func<object, DateTimeOffset?>? GetTimestamp { get; init; }
+    string Hash { get; init; }
+    bool IndexPatternUseBatchDate { get; init; }
+    IReadOnlyDictionary<string, string>? IndexSettings { get; init; }
+    IndexStrategy? IndexStrategy { get; init; }
+    string? LastUpdatedFieldName { get; init; }
+    Type? MappedType { get; init; }
+    string? MappingVersion { get; init; }
+    string MappingsHash { get; init; }
+    SearchStrategy? SearchStrategy { get; init; }
+    Action<object, DateTimeOffset>? SetBatchIndexDate { get; init; }
+    Action<object, DateTimeOffset>? SetLastUpdated { get; init; }
+    string SettingsHash { get; init; }
+    WiredStreamIngestEndpoint WiredStreamIngestEndpoint { get; init; }
+    virtual ElasticsearchTypeContext <Clone>$()
+    static string BuildFullSettingsJson(string baseSettingsJson, Func<AnalysisBuilder, AnalysisBuilder>? configureAnalysis, IReadOnlyDictionary<string, string>? indexSettings)
+    static string ComputeHash(string content)
+    void Deconstruct(out Func<string> GetSettingsJson, out Func<string> GetMappingsJson, out Func<string> GetIndexJson, out string Hash, out string SettingsHash, out string MappingsHash, out IndexStrategy? IndexStrategy, out SearchStrategy? SearchStrategy, out EntityTarget EntityTarget)
+    virtual bool Equals(ElasticsearchTypeContext? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    protected virtual bool PrintMembers(StringBuilder builder)
+    string ResolveAliasFormat()
+    string ResolveDataStreamName()
+    static string ResolveDefaultNamespace()
+    string ResolveIndexFormat(DateTimeOffset? batchTimestamp = default)
+    string ResolveIndexName(DateTimeOffset timestamp)
+    string ResolveReadTarget()
+    string ResolveSearchPattern()
+    string ResolveTemplateName()
+    string ResolveWiredStreamBulkPathPrefix()
+    string ResolveWriteAlias()
+    override string ToString()
+    ElasticsearchTypeContext WithEnvironmentNamespace()
+    ElasticsearchTypeContext WithIndexName(string writeTarget)
+    ElasticsearchTypeContext WithNamespace(string ns)
+    static bool operator ==(ElasticsearchTypeContext? left, ElasticsearchTypeContext? right)
+    static bool operator !=(ElasticsearchTypeContext? left, ElasticsearchTypeContext? right)
+
+  enum EntityTarget
+    Index = 0
+    DataStream = 1
+    WiredStream = 2
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class FlattenedAttribute : Attribute
+    FlattenedAttribute()
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class FloatAttribute : Attribute
+    FloatAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class GeoPointAttribute : Attribute
+    GeoPointAttribute()
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class GeoShapeAttribute : Attribute
+    GeoShapeAttribute()
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class HalfFloatAttribute : Attribute
+    HalfFloatAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+
+  interface IAiEnrichmentProvider
+    string EnrichPolicyBody { get; }
+    string EnrichPolicyName { get; }
+    string[] EnrichmentFields { get; }
+    string EsqlPromptExpression { get; }
+    IReadOnlyList<KeyValuePair<string, string>> EsqlPromptParams { get; }
+    IReadOnlyDictionary<string, string> FieldPromptHashFieldNames { get; }
+    IReadOnlyDictionary<string, string> FieldPromptHashes { get; }
+    string FieldsHash { get; }
+    string LookupIndexMapping { get; }
+    string LookupIndexName { get; }
+    string MatchField { get; }
+    string PipelineBody { get; }
+    string PipelineName { get; }
+    string[] RequiredSourceFields { get; }
+    string? BuildPrompt(JsonElement source, IReadOnlyCollection<string> staleFields)
+    AiInfrastructure CreateInfrastructure(string lookupIndexName)
+    string? ParseResponse(string llmResponse, IReadOnlyCollection<string> enrichedFields)
+
+  interface IConfigureElasticsearch<TDocument> where TDocument : class
+    IReadOnlyDictionary<string, string>? IndexSettings { get; }
+    AnalysisBuilder ConfigureAnalysis(AnalysisBuilder analysis)
+    MappingsBuilder<TDocument> ConfigureMappings(MappingsBuilder<TDocument> mappings)
+
+  interface IElasticsearchMappingContext
+    IReadOnlyDictionary<Type, TypeFieldMetadata> All { get; }
+
+  interface IStaticMappingResolver<T> where T : class
+    string? BatchIndexDateFieldName { get; }
+    ElasticsearchTypeContext Context { get; }
+    string? LastUpdatedFieldName { get; }
+    Action<T, DateTimeOffset>? SetBatchIndexDate { get; }
+    Action<T, DateTimeOffset>? SetLastUpdated { get; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class IdAttribute : Attribute
+    IdAttribute()
+
+  [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
+  sealed class IndexAttribute<T> : Attribute where T : class
+    IndexAttribute()
+    bool AiIndex { get; init; }
+    Type? Configuration { get; init; }
+    string? DatePattern { get; init; }
+    bool Dynamic { get; init; }
+    string? MappingVersion { get; init; }
+    bool MappingVersionFromAssembly { get; init; }
+    string? Name { get; init; }
+    string? NameTemplate { get; init; }
+    string? ReadAlias { get; init; }
+    string? RefreshInterval { get; init; }
+    int Replicas { get; init; }
+    int Shards { get; init; }
+    string? Variant { get; init; }
+    string? WriteAlias { get; init; }
+
+  sealed class IndexStrategy
+    IndexStrategy()
+    string? DataStreamName { get; init; }
+    string? Dataset { get; init; }
+    string? DatePattern { get; init; }
+    string? Namespace { get; init; }
+    string? Type { get; init; }
+    string? WriteTarget { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class IntegerAttribute : Attribute
+    IntegerAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class IpAttribute : Attribute
+    IpAttribute()
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class KeywordAttribute : Attribute
+    KeywordAttribute()
+    bool DocValues { get; init; }
+    int IgnoreAbove { get; init; }
+    bool Index { get; init; }
+    string? Normalizer { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class LastUpdatedAttribute : Attribute
+    LastUpdatedAttribute()
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class LongAttribute : Attribute
+    LongAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+
+  enum MetadataSource
+    Context = 0
+    Attributes = 1
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class NestedAttribute : Attribute
+    NestedAttribute()
+    bool IncludeInParent { get; init; }
+    bool IncludeInRoot { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class ObjectAttribute : Attribute
+    ObjectAttribute()
+    bool Enabled { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class ScaledFloatAttribute : Attribute
+    ScaledFloatAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+    double ScalingFactor { get; init; }
+
+  sealed class SearchStrategy
+    SearchStrategy()
+    string? Pattern { get; init; }
+    string? ReadAlias { get; init; }
+    string GetSearchTarget()
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class SemanticTextAttribute : Attribute
+    SemanticTextAttribute()
+    string? InferenceId { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class ShortAttribute : Attribute
+    ShortAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class TextAttribute : Attribute
+    TextAttribute()
+    string? Analyzer { get; init; }
+    bool Index { get; init; }
+    bool Norms { get; init; }
+    string? SearchAnalyzer { get; init; }
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class TimestampAttribute : Attribute
+    TimestampAttribute()
+
+  sealed record TypeFieldMetadata : IEquatable<TypeFieldMetadata>
+    TypeFieldMetadata(IReadOnlyDictionary<string, string> PropertyToField, IReadOnlyCollection<string> IgnoredProperties, Func<Dictionary<string, PropertyInfo>>? GetPropertyMapFunc)
+    Func<Dictionary<string, PropertyInfo>>? GetPropertyMapFunc { get; init; }
+    IReadOnlyCollection<string> IgnoredProperties { get; init; }
+    IReadOnlyDictionary<string, string> PropertyToField { get; init; }
+    MetadataSource Source { get; init; }
+    IReadOnlyCollection<string>? TextFields { get; init; }
+    TypeFieldMetadata <Clone>$()
+    void Deconstruct(out IReadOnlyDictionary<string, string> PropertyToField, out IReadOnlyCollection<string> IgnoredProperties, out Func<Dictionary<string, PropertyInfo>>? GetPropertyMapFunc)
+    bool Equals(TypeFieldMetadata? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    override string ToString()
+    static bool operator ==(TypeFieldMetadata? left, TypeFieldMetadata? right)
+    static bool operator !=(TypeFieldMetadata? left, TypeFieldMetadata? right)
+
+  class TypeFieldMetadataResolver
+    TypeFieldMetadataResolver(IElasticsearchMappingContext? context = null)
+    [RequiresUnreferencedCode("Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.")]
+    Dictionary<string, PropertyInfo>? GetGeneratedPropertyMap(Type type)
+    [RequiresUnreferencedCode("Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.")]
+    MetadataSource? GetResolutionSource(Type type)
+    [RequiresUnreferencedCode("Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.")]
+    TypeFieldMetadata? GetTypeMetadata(Type? type)
+    [RequiresUnreferencedCode("Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.")]
+    bool IsIgnored(MemberInfo member)
+    [RequiresUnreferencedCode("Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.")]
+    bool IsTextField(MemberInfo member)
+    [RequiresUnreferencedCode("Types that are not in the mapping context are discovered with reflection over their public properties. Register the type in an [ElasticsearchMappingContext] to avoid it.")]
+    string Resolve(MemberInfo member)
+
+  [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+  sealed class UnsignedLongAttribute : Attribute
+    UnsignedLongAttribute()
+    bool DocValues { get; init; }
+    bool Index { get; init; }
+
+  [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
+  sealed class WiredStreamAttribute<T> : Attribute where T : class
+    WiredStreamAttribute()
+    Type? Configuration { get; init; }
+    required string Dataset { get; init; }
+    WiredStreamIngestEndpoint IngestEndpoint { get; init; }
+    string? Namespace { get; init; }
+    required string Type { get; init; }
+    string? Variant { get; init; }
+
+  enum WiredStreamIngestEndpoint
+    Logs = 0
+    LogsEcs = 1
+    LogsOtel = 2
+
+  static class WiredStreamIngestEndpointExtensions
+    static string ToBulkPathPrefix(this WiredStreamIngestEndpoint endpoint)
+
+namespace Elastic.Mapping.Analysis
+  sealed class AnalysisBuilder
+    AnalysisBuilder()
+    bool HasConfiguration { get; }
+    AnalysisBuilder Analyzer(string name, Func<AnalyzerBuilder, AnalyzerBuilder> configure)
+    AnalysisSettings Build()
+    AnalysisBuilder CharFilter(string name, Func<CharFilterBuilder, CharFilterBuilder> configure)
+    AnalysisBuilder Merge(ElasticsearchTypeContext context)
+    AnalysisBuilder Merge<TOther>(IStaticMappingResolver<TOther> resolver) where TOther : class
+    AnalysisBuilder Normalizer(string name, Func<NormalizerBuilder, NormalizerBuilder> configure)
+    AnalysisBuilder TokenFilter(string name, Func<TokenFilterBuilder, TokenFilterBuilder> configure)
+    AnalysisBuilder Tokenizer(string name, Func<TokenizerBuilder, TokenizerBuilder> configure)
+
+  sealed class AnalysisSettings
+    IReadOnlyDictionary<string, IAnalyzerDefinition> Analyzers { get; }
+    IReadOnlyDictionary<string, ICharFilterDefinition> CharFilters { get; }
+    static AnalysisSettings Empty { get; }
+    bool HasConfiguration { get; }
+    IReadOnlyDictionary<string, INormalizerDefinition> Normalizers { get; }
+    IReadOnlyDictionary<string, ITokenFilterDefinition> TokenFilters { get; }
+    IReadOnlyDictionary<string, ITokenizerDefinition> Tokenizers { get; }
+    string MergeIntoSettings(string settingsJson)
+    JsonObject ToJson()
+    string ToJsonString(bool indented = false)
+
+  class AnalyzersAccessor
+    AnalyzersAccessor()
+    string Fingerprint { get; }
+    string Keyword { get; }
+    AnalyzersAccessor.LanguageAnalyzers Language { get; }
+    string Pattern { get; }
+    string Simple { get; }
+    string Standard { get; }
+    string Stop { get; }
+    string Whitespace { get; }
+    class LanguageAnalyzers
+      LanguageAnalyzers()
+      string Arabic { get; }
+      string Armenian { get; }
+      string Basque { get; }
+      string Bengali { get; }
+      string Brazilian { get; }
+      string Bulgarian { get; }
+      string Catalan { get; }
+      string Cjk { get; }
+      string Czech { get; }
+      string Danish { get; }
+      string Dutch { get; }
+      string English { get; }
+      string Estonian { get; }
+      string Finnish { get; }
+      string French { get; }
+      string Galician { get; }
+      string German { get; }
+      string Greek { get; }
+      string Hindi { get; }
+      string Hungarian { get; }
+      string Indonesian { get; }
+      string Irish { get; }
+      string Italian { get; }
+      string Latvian { get; }
+      string Lithuanian { get; }
+      string Norwegian { get; }
+      string Persian { get; }
+      string Portuguese { get; }
+      string Romanian { get; }
+      string Russian { get; }
+      string Sorani { get; }
+      string Spanish { get; }
+      string Swedish { get; }
+      string Thai { get; }
+      string Turkish { get; }
+
+  static class BuiltInAnalysis
+    static class Analyzers
+      const string Fingerprint = "fingerprint"
+      const string Keyword = "keyword"
+      const string Pattern = "pattern"
+      const string Simple = "simple"
+      const string Standard = "standard"
+      const string Stop = "stop"
+      const string Whitespace = "whitespace"
+      static class Language
+        const string Arabic = "arabic"
+        const string Armenian = "armenian"
+        const string Basque = "basque"
+        const string Bengali = "bengali"
+        const string Brazilian = "brazilian"
+        const string Bulgarian = "bulgarian"
+        const string Catalan = "catalan"
+        const string Cjk = "cjk"
+        const string Czech = "czech"
+        const string Danish = "danish"
+        const string Dutch = "dutch"
+        const string English = "english"
+        const string Estonian = "estonian"
+        const string Finnish = "finnish"
+        const string French = "french"
+        const string Galician = "galician"
+        const string German = "german"
+        const string Greek = "greek"
+        const string Hindi = "hindi"
+        const string Hungarian = "hungarian"
+        const string Indonesian = "indonesian"
+        const string Irish = "irish"
+        const string Italian = "italian"
+        const string Latvian = "latvian"
+        const string Lithuanian = "lithuanian"
+        const string Norwegian = "norwegian"
+        const string Persian = "persian"
+        const string Portuguese = "portuguese"
+        const string Romanian = "romanian"
+        const string Russian = "russian"
+        const string Sorani = "sorani"
+        const string Spanish = "spanish"
+        const string Swedish = "swedish"
+        const string Thai = "thai"
+        const string Turkish = "turkish"
+    static class CharFilters
+      const string HtmlStrip = "html_strip"
+      const string IcuNormalizer = "icu_normalizer"
+      const string Mapping = "mapping"
+      const string PatternReplace = "pattern_replace"
+    static class StemmerLanguages
+      const string Arabic = "arabic"
+      const string Armenian = "armenian"
+      const string Basque = "basque"
+      const string Bengali = "bengali"
+      const string Brazilian = "brazilian"
+      const string Bulgarian = "bulgarian"
+      const string Catalan = "catalan"
+      const string Czech = "czech"
+      const string Danish = "danish"
+      const string Dutch = "dutch"
+      const string DutchKp = "dutch_kp"
+      const string English = "english"
+      const string Estonian = "estonian"
+      const string Finnish = "finnish"
+      const string French = "french"
+      const string Galician = "galician"
+      const string German = "german"
+      const string German2 = "german2"
+      const string Greek = "greek"
+      const string Hindi = "hindi"
+      const string Hungarian = "hungarian"
+      const string Indonesian = "indonesian"
+      const string Irish = "irish"
+      const string Italian = "italian"
+      const string Latvian = "latvian"
+      const string LightBengali = "light_bengali"
+      const string LightEnglish = "light_english"
+      const string LightFinnish = "light_finnish"
+      const string LightFrench = "light_french"
+      const string LightGerman = "light_german"
+      const string LightHungarian = "light_hungarian"
+      const string LightItalian = "light_italian"
+      const string LightNorwegian = "light_norwegian"
+      const string LightNynorsk = "light_nynorsk"
+      const string LightPortuguese = "light_portuguese"
+      const string LightRussian = "light_russian"
+      const string LightSpanish = "light_spanish"
+      const string LightSwedish = "light_swedish"
+      const string Lithuanian = "lithuanian"
+      const string Lovins = "lovins"
+      const string MinimalEnglish = "minimal_english"
+      const string MinimalFrench = "minimal_french"
+      const string MinimalGalician = "minimal_galician"
+      const string MinimalGerman = "minimal_german"
+      const string MinimalNorwegian = "minimal_norwegian"
+      const string MinimalNynorsk = "minimal_nynorsk"
+      const string MinimalPortuguese = "minimal_portuguese"
+      const string Norwegian = "norwegian"
+      const string Porter2 = "porter2"
+      const string Portuguese = "portuguese"
+      const string PortugueseRslp = "portuguese_rslp"
+      const string PossessiveEnglish = "possessive_english"
+      const string Romanian = "romanian"
+      const string Russian = "russian"
+      const string Sorani = "sorani"
+      const string Spanish = "spanish"
+      const string Swedish = "swedish"
+      const string Turkish = "turkish"
+    static class StopWords
+      const string Arabic = "_arabic_"
+      const string Armenian = "_armenian_"
+      const string Basque = "_basque_"
+      const string Bengali = "_bengali_"
+      const string Brazilian = "_brazilian_"
+      const string Bulgarian = "_bulgarian_"
+      const string Catalan = "_catalan_"
+      const string Cjk = "_cjk_"
+      const string Czech = "_czech_"
+      const string Danish = "_danish_"
+      const string Dutch = "_dutch_"
+      const string English = "_english_"
+      const string Estonian = "_estonian_"
+      const string Finnish = "_finnish_"
+      const string French = "_french_"
+      const string Galician = "_galician_"
+      const string German = "_german_"
+      const string Greek = "_greek_"
+      const string Hindi = "_hindi_"
+      const string Hungarian = "_hungarian_"
+      const string Indonesian = "_indonesian_"
+      const string Irish = "_irish_"
+      const string Italian = "_italian_"
+      const string Latvian = "_latvian_"
+      const string Lithuanian = "_lithuanian_"
+      const string None = "_none_"
+      const string Norwegian = "_norwegian_"
+      const string Persian = "_persian_"
+      const string Portuguese = "_portuguese_"
+      const string Romanian = "_romanian_"
+      const string Russian = "_russian_"
+      const string Sorani = "_sorani_"
+      const string Spanish = "_spanish_"
+      const string Swedish = "_swedish_"
+      const string Thai = "_thai_"
+      const string Turkish = "_turkish_"
+    static class TokenFilters
+      const string Apostrophe = "apostrophe"
+      const string AsciiFolding = "asciifolding"
+      const string CjkBigram = "cjk_bigram"
+      const string CjkWidth = "cjk_width"
+      const string Classic = "classic"
+      const string CommonGrams = "common_grams"
+      const string Condition = "condition"
+      const string DecimalDigit = "decimal_digit"
+      const string DelimitedPayload = "delimited_payload"
+      const string EdgeNGram = "edge_ngram"
+      const string Elision = "elision"
+      const string Fingerprint = "fingerprint"
+      const string FlattenGraph = "flatten_graph"
+      const string Hunspell = "hunspell"
+      const string IcuCollation = "icu_collation"
+      const string IcuFolding = "icu_folding"
+      const string IcuNormalizer = "icu_normalizer"
+      const string IcuTransform = "icu_transform"
+      const string KStem = "kstem"
+      const string KeepTypes = "keep_types"
+      const string KeepWords = "keep"
+      const string KeywordMarker = "keyword_marker"
+      const string Length = "length"
+      const string Lowercase = "lowercase"
+      const string MinHash = "min_hash"
+      const string Multiplexer = "multiplexer"
+      const string NGram = "ngram"
+      const string PatternCapture = "pattern_capture"
+      const string PatternReplace = "pattern_replace"
+      const string Phonetic = "phonetic"
+      const string PorterStem = "porter_stem"
+      const string PredicateTokenFilter = "predicate_token_filter"
+      const string RemoveDuplicates = "remove_duplicates"
+      const string Reverse = "reverse"
+      const string Shingle = "shingle"
+      const string Snowball = "snowball"
+      const string Stemmer = "stemmer"
+      const string StemmerOverride = "stemmer_override"
+      const string Stop = "stop"
+      const string Synonym = "synonym"
+      const string SynonymGraph = "synonym_graph"
+      const string Trim = "trim"
+      const string Truncate = "truncate"
+      const string Unique = "unique"
+      const string Uppercase = "uppercase"
+      const string WordDelimiter = "word_delimiter"
+      const string WordDelimiterGraph = "word_delimiter_graph"
+    static class Tokenizers
+      const string CharGroup = "char_group"
+      const string Classic = "classic"
+      const string EdgeNGram = "edge_ngram"
+      const string Keyword = "keyword"
+      const string Letter = "letter"
+      const string Lowercase = "lowercase"
+      const string NGram = "ngram"
+      const string PathHierarchy = "path_hierarchy"
+      const string Pattern = "pattern"
+      const string SimplePattern = "simple_pattern"
+      const string SimplePatternSplit = "simple_pattern_split"
+      const string Standard = "standard"
+      const string Thai = "thai"
+      const string UaxUrlEmail = "uax_url_email"
+      const string Whitespace = "whitespace"
+
+  class CharFiltersAccessor
+    CharFiltersAccessor()
+    string HtmlStrip { get; }
+    string IcuNormalizer { get; }
+    string Mapping { get; }
+    string PatternReplace { get; }
+
+  class NormalizersAccessor
+    NormalizersAccessor()
+
+  class TokenFiltersAccessor
+    TokenFiltersAccessor()
+    string Apostrophe { get; }
+    string AsciiFolding { get; }
+    string CjkBigram { get; }
+    string CjkWidth { get; }
+    string Classic { get; }
+    string CommonGrams { get; }
+    string Condition { get; }
+    string DecimalDigit { get; }
+    string DelimitedPayload { get; }
+    string EdgeNGram { get; }
+    string Elision { get; }
+    string Fingerprint { get; }
+    string FlattenGraph { get; }
+    string Hunspell { get; }
+    string IcuCollation { get; }
+    string IcuFolding { get; }
+    string IcuNormalizer { get; }
+    string IcuTransform { get; }
+    string KStem { get; }
+    string KeepTypes { get; }
+    string KeepWords { get; }
+    string KeywordMarker { get; }
+    string Length { get; }
+    string Lowercase { get; }
+    string MinHash { get; }
+    string Multiplexer { get; }
+    string NGram { get; }
+    string PatternCapture { get; }
+    string PatternReplace { get; }
+    string Phonetic { get; }
+    string PorterStem { get; }
+    string PredicateTokenFilter { get; }
+    string RemoveDuplicates { get; }
+    string Reverse { get; }
+    string Shingle { get; }
+    string Snowball { get; }
+    string Stemmer { get; }
+    string StemmerOverride { get; }
+    string Stop { get; }
+    string Synonym { get; }
+    string SynonymGraph { get; }
+    string Trim { get; }
+    string Truncate { get; }
+    string Unique { get; }
+    string Uppercase { get; }
+    string WordDelimiter { get; }
+    string WordDelimiterGraph { get; }
+
+  class TokenizersAccessor
+    TokenizersAccessor()
+    string CharGroup { get; }
+    string Classic { get; }
+    string EdgeNGram { get; }
+    string Keyword { get; }
+    string Letter { get; }
+    string Lowercase { get; }
+    string NGram { get; }
+    string PathHierarchy { get; }
+    string Pattern { get; }
+    string SimplePattern { get; }
+    string SimplePatternSplit { get; }
+    string Standard { get; }
+    string Thai { get; }
+    string UaxUrlEmail { get; }
+    string Whitespace { get; }
+
+namespace Elastic.Mapping.Analysis.Builders
+  sealed class AnalyzerBuilder
+    AnalyzerBuilder()
+    CustomAnalyzerBuilder Custom()
+    FingerprintAnalyzerBuilder Fingerprint()
+    AnalyzerBuilder Keyword()
+    AnalyzerBuilder Language(string language)
+    PatternAnalyzerBuilder Pattern()
+    AnalyzerBuilder Simple()
+    StandardAnalyzerBuilder Standard()
+    AnalyzerBuilder Whitespace()
+
+  sealed class AsciiFoldingFilterBuilder
+    AsciiFoldingFilterBuilder PreserveOriginal(bool preserve = true)
+    static implicit operator TokenFilterBuilder(AsciiFoldingFilterBuilder builder)
+
+  sealed class CharFilterBuilder
+    CharFilterBuilder()
+    HtmlStripCharFilterBuilder HtmlStrip()
+    IcuNormalizerCharFilterBuilder IcuNormalizer()
+    KuromojiIterationMarkCharFilterBuilder KuromojiIterationMark()
+    MappingCharFilterBuilder Mapping()
+    PatternReplaceCharFilterBuilder PatternReplace()
+
+  sealed class CharGroupTokenizerBuilder
+    CharGroupTokenizerBuilder MaxTokenLength(int maxTokenLength)
+    CharGroupTokenizerBuilder TokenizeOnChars(params string[] chars)
+    static implicit operator TokenizerBuilder(CharGroupTokenizerBuilder builder)
+
+  sealed class CommonGramsFilterBuilder
+    CommonGramsFilterBuilder CommonWords(params string[] words)
+    CommonGramsFilterBuilder CommonWordsPath(string path)
+    CommonGramsFilterBuilder IgnoreCase(bool ignoreCase = true)
+    CommonGramsFilterBuilder QueryMode(string mode)
+    static implicit operator TokenFilterBuilder(CommonGramsFilterBuilder builder)
+
+  sealed class ConditionFilterBuilder
+    ConditionFilterBuilder Filter(params string[] filters)
+    ConditionFilterBuilder Script(string script)
+    static implicit operator TokenFilterBuilder(ConditionFilterBuilder builder)
+
+  sealed class CustomAnalyzerBuilder
+    CustomAnalyzerBuilder CharFilter(string charFilter)
+    CustomAnalyzerBuilder CharFilters(params string[] charFilters)
+    CustomAnalyzerBuilder Filter(string filter)
+    CustomAnalyzerBuilder Filters(params string[] filters)
+    CustomAnalyzerBuilder Tokenizer(string tokenizer)
+    static implicit operator AnalyzerBuilder(CustomAnalyzerBuilder builder)
+
+  sealed class CustomNormalizerBuilder
+    CustomNormalizerBuilder CharFilter(string charFilter)
+    CustomNormalizerBuilder CharFilters(params string[] charFilters)
+    CustomNormalizerBuilder Filter(string filter)
+    CustomNormalizerBuilder Filters(params string[] filters)
+    static implicit operator NormalizerBuilder(CustomNormalizerBuilder builder)
+
+  sealed class EdgeNGramFilterBuilder
+    EdgeNGramFilterBuilder MaxGram(int maxGram)
+    EdgeNGramFilterBuilder MinGram(int minGram)
+    EdgeNGramFilterBuilder PreserveOriginal(bool preserve = true)
+    EdgeNGramFilterBuilder Side(string side)
+    static implicit operator TokenFilterBuilder(EdgeNGramFilterBuilder builder)
+
+  sealed class EdgeNGramTokenizerBuilder
+    EdgeNGramTokenizerBuilder MaxGram(int maxGram)
+    EdgeNGramTokenizerBuilder MinGram(int minGram)
+    EdgeNGramTokenizerBuilder TokenChars(params string[] tokenChars)
+    static implicit operator TokenizerBuilder(EdgeNGramTokenizerBuilder builder)
+
+  sealed class ElisionFilterBuilder
+    ElisionFilterBuilder Articles(params string[] articles)
+    ElisionFilterBuilder ArticlesCase(bool caseSensitive = true)
+    ElisionFilterBuilder ArticlesPath(string path)
+    static implicit operator TokenFilterBuilder(ElisionFilterBuilder builder)
+
+  sealed class FingerprintAnalyzerBuilder
+    FingerprintAnalyzerBuilder MaxOutputSize(int maxOutputSize)
+    FingerprintAnalyzerBuilder Separator(char separator)
+    FingerprintAnalyzerBuilder Stopwords(string stopwords)
+    static implicit operator AnalyzerBuilder(FingerprintAnalyzerBuilder builder)
+
+  sealed class HtmlStripCharFilterBuilder
+    HtmlStripCharFilterBuilder EscapedTags(params string[] tags)
+    static implicit operator CharFilterBuilder(HtmlStripCharFilterBuilder builder)
+
+  sealed class HunspellFilterBuilder
+    HunspellFilterBuilder Dedup(bool dedup)
+    HunspellFilterBuilder Locale(string locale)
+    HunspellFilterBuilder LongestOnly(bool longestOnly = true)
+    static implicit operator TokenFilterBuilder(HunspellFilterBuilder builder)
+
+  sealed class IcuNormalizerCharFilterBuilder
+    IcuNormalizerCharFilterBuilder Mode(string mode)
+    IcuNormalizerCharFilterBuilder Name(string name)
+    static implicit operator CharFilterBuilder(IcuNormalizerCharFilterBuilder builder)
+
+  sealed class KeepTypesFilterBuilder
+    KeepTypesFilterBuilder Mode(string mode)
+    KeepTypesFilterBuilder Types(params string[] types)
+    static implicit operator TokenFilterBuilder(KeepTypesFilterBuilder builder)
+
+  sealed class KeepWordsFilterBuilder
+    KeepWordsFilterBuilder KeepWords(params string[] words)
+    KeepWordsFilterBuilder KeepWordsCase(bool caseSensitive = true)
+    KeepWordsFilterBuilder KeepWordsPath(string path)
+    static implicit operator TokenFilterBuilder(KeepWordsFilterBuilder builder)
+
+  sealed class KeywordTokenizerBuilder
+    KeywordTokenizerBuilder BufferSize(int bufferSize)
+    static implicit operator TokenizerBuilder(KeywordTokenizerBuilder builder)
+
+  sealed class KuromojiIterationMarkCharFilterBuilder
+    KuromojiIterationMarkCharFilterBuilder NormalizeKana(bool normalize)
+    KuromojiIterationMarkCharFilterBuilder NormalizeKanji(bool normalize)
+    static implicit operator CharFilterBuilder(KuromojiIterationMarkCharFilterBuilder builder)
+
+  sealed class LengthFilterBuilder
+    LengthFilterBuilder Max(int max)
+    LengthFilterBuilder Min(int min)
+    static implicit operator TokenFilterBuilder(LengthFilterBuilder builder)
+
+  sealed class LowercaseFilterBuilder
+    LowercaseFilterBuilder Language(string language)
+    static implicit operator TokenFilterBuilder(LowercaseFilterBuilder builder)
+
+  sealed class MappingCharFilterBuilder
+    MappingCharFilterBuilder Mappings(params string[] mappings)
+    MappingCharFilterBuilder MappingsPath(string path)
+    static implicit operator CharFilterBuilder(MappingCharFilterBuilder builder)
+
+  sealed class MultiplexerFilterBuilder
+    MultiplexerFilterBuilder Filters(params string[] filters)
+    MultiplexerFilterBuilder PreserveOriginal(bool preserve)
+    static implicit operator TokenFilterBuilder(MultiplexerFilterBuilder builder)
+
+  sealed class NGramFilterBuilder
+    NGramFilterBuilder MaxGram(int maxGram)
+    NGramFilterBuilder MinGram(int minGram)
+    NGramFilterBuilder PreserveOriginal(bool preserve = true)
+    static implicit operator TokenFilterBuilder(NGramFilterBuilder builder)
+
+  sealed class NGramTokenizerBuilder
+    NGramTokenizerBuilder MaxGram(int maxGram)
+    NGramTokenizerBuilder MinGram(int minGram)
+    NGramTokenizerBuilder TokenChars(params string[] tokenChars)
+    static implicit operator TokenizerBuilder(NGramTokenizerBuilder builder)
+
+  sealed class NormalizerBuilder
+    NormalizerBuilder()
+    CustomNormalizerBuilder Custom()
+    NormalizerBuilder Lowercase()
+
+  sealed class PathHierarchyTokenizerBuilder
+    PathHierarchyTokenizerBuilder Delimiter(char delimiter)
+    PathHierarchyTokenizerBuilder Replacement(char replacement)
+    PathHierarchyTokenizerBuilder Reverse(bool reverse = true)
+    PathHierarchyTokenizerBuilder Skip(int skip)
+    static implicit operator TokenizerBuilder(PathHierarchyTokenizerBuilder builder)
+
+  sealed class PatternAnalyzerBuilder
+    PatternAnalyzerBuilder Lowercase(bool lowercase)
+    PatternAnalyzerBuilder PatternValue(string pattern)
+    PatternAnalyzerBuilder Stopwords(string stopwords)
+    static implicit operator AnalyzerBuilder(PatternAnalyzerBuilder builder)
+
+  sealed class PatternCaptureFilterBuilder
+    PatternCaptureFilterBuilder Pattern(string pattern)
+    PatternCaptureFilterBuilder Patterns(params string[] patterns)
+    PatternCaptureFilterBuilder PreserveOriginal(bool preserve)
+    static implicit operator TokenFilterBuilder(PatternCaptureFilterBuilder builder)
+
+  sealed class PatternReplaceCharFilterBuilder
+    PatternReplaceCharFilterBuilder Flags(string flags)
+    PatternReplaceCharFilterBuilder Pattern(string pattern)
+    PatternReplaceCharFilterBuilder Replacement(string replacement)
+    static implicit operator CharFilterBuilder(PatternReplaceCharFilterBuilder builder)
+
+  sealed class PatternReplaceFilterBuilder
+    PatternReplaceFilterBuilder All(bool all)
+    PatternReplaceFilterBuilder Flags(string flags)
+    PatternReplaceFilterBuilder Pattern(string pattern)
+    PatternReplaceFilterBuilder Replacement(string replacement)
+    static implicit operator TokenFilterBuilder(PatternReplaceFilterBuilder builder)
+
+  sealed class PatternTokenizerBuilder
+    PatternTokenizerBuilder Flags(string flags)
+    PatternTokenizerBuilder Group(int group)
+    PatternTokenizerBuilder PatternValue(string pattern)
+    static implicit operator TokenizerBuilder(PatternTokenizerBuilder builder)
+
+  sealed class ShingleFilterBuilder
+    ShingleFilterBuilder FillerToken(string token)
+    ShingleFilterBuilder MaxShingleSize(int size)
+    ShingleFilterBuilder MinShingleSize(int size)
+    ShingleFilterBuilder OutputUnigrams(bool output)
+    ShingleFilterBuilder OutputUnigramsIfNoShingles(bool output = true)
+    ShingleFilterBuilder TokenSeparator(string separator)
+    static implicit operator TokenFilterBuilder(ShingleFilterBuilder builder)
+
+  sealed class StandardAnalyzerBuilder
+    StandardAnalyzerBuilder MaxTokenLength(int maxTokenLength)
+    StandardAnalyzerBuilder Stopwords(string stopwords)
+    static implicit operator AnalyzerBuilder(StandardAnalyzerBuilder builder)
+
+  sealed class StandardTokenizerBuilder
+    StandardTokenizerBuilder MaxTokenLength(int maxTokenLength)
+    static implicit operator TokenizerBuilder(StandardTokenizerBuilder builder)
+
+  sealed class StemmerFilterBuilder
+    StemmerFilterBuilder Language(string language)
+    static implicit operator TokenFilterBuilder(StemmerFilterBuilder builder)
+
+  sealed class StemmerOverrideFilterBuilder
+    StemmerOverrideFilterBuilder Rules(params string[] rules)
+    StemmerOverrideFilterBuilder RulesPath(string path)
+    static implicit operator TokenFilterBuilder(StemmerOverrideFilterBuilder builder)
+
+  sealed class StopFilterBuilder
+    StopFilterBuilder IgnoreCase(bool ignoreCase = true)
+    StopFilterBuilder RemoveTrailing(bool removeTrailing)
+    StopFilterBuilder Stopwords(string stopwords)
+    StopFilterBuilder StopwordsList(params string[] stopwords)
+    static implicit operator TokenFilterBuilder(StopFilterBuilder builder)
+
+  sealed class SynonymFilterBuilder
+    SynonymFilterBuilder Expand(bool expand)
+    SynonymFilterBuilder Lenient(bool lenient = true)
+    SynonymFilterBuilder Synonyms(params string[] synonyms)
+    SynonymFilterBuilder SynonymsPath(string path)
+    SynonymFilterBuilder SynonymsSet(string synonymsSet)
+    SynonymFilterBuilder Updateable(bool updateable = true)
+    static implicit operator TokenFilterBuilder(SynonymFilterBuilder builder)
+
+  sealed class SynonymGraphFilterBuilder
+    SynonymGraphFilterBuilder Expand(bool expand)
+    SynonymGraphFilterBuilder Lenient(bool lenient = true)
+    SynonymGraphFilterBuilder Synonyms(params string[] synonyms)
+    SynonymGraphFilterBuilder SynonymsPath(string path)
+    SynonymGraphFilterBuilder SynonymsSet(string synonymsSet)
+    SynonymGraphFilterBuilder Updateable(bool updateable = true)
+    static implicit operator TokenFilterBuilder(SynonymGraphFilterBuilder builder)
+
+  sealed class TokenFilterBuilder
+    TokenFilterBuilder()
+    AsciiFoldingFilterBuilder AsciiFolding()
+    CommonGramsFilterBuilder CommonGrams()
+    ConditionFilterBuilder Condition()
+    EdgeNGramFilterBuilder EdgeNGram()
+    ElisionFilterBuilder Elision()
+    HunspellFilterBuilder Hunspell()
+    TokenFilterBuilder KStem()
+    KeepTypesFilterBuilder KeepTypes()
+    KeepWordsFilterBuilder KeepWords()
+    LengthFilterBuilder Length()
+    LowercaseFilterBuilder Lowercase()
+    MultiplexerFilterBuilder Multiplexer()
+    NGramFilterBuilder NGram()
+    PatternCaptureFilterBuilder PatternCapture()
+    PatternReplaceFilterBuilder PatternReplace()
+    TokenFilterBuilder PorterStem()
+    TokenFilterBuilder PredicateTokenFilter(string script)
+    TokenFilterBuilder Reverse()
+    ShingleFilterBuilder Shingle()
+    TokenFilterBuilder Snowball(string language)
+    StemmerFilterBuilder Stemmer()
+    StemmerOverrideFilterBuilder StemmerOverride()
+    StopFilterBuilder Stop()
+    SynonymFilterBuilder Synonym()
+    SynonymGraphFilterBuilder SynonymGraph()
+    TokenFilterBuilder Trim()
+    TruncateFilterBuilder Truncate()
+    UniqueFilterBuilder Unique()
+    TokenFilterBuilder Uppercase()
+    WordDelimiterGraphFilterBuilder WordDelimiterGraph()
+
+  sealed class TokenizerBuilder
+    TokenizerBuilder()
+    CharGroupTokenizerBuilder CharGroup()
+    EdgeNGramTokenizerBuilder EdgeNGram()
+    KeywordTokenizerBuilder Keyword()
+    NGramTokenizerBuilder NGram()
+    PathHierarchyTokenizerBuilder PathHierarchy()
+    PatternTokenizerBuilder Pattern()
+    TokenizerBuilder SimplePattern(string pattern)
+    TokenizerBuilder SimplePatternSplit(string pattern)
+    StandardTokenizerBuilder Standard()
+    UaxUrlEmailTokenizerBuilder UaxUrlEmail()
+    WhitespaceTokenizerBuilder Whitespace()
+
+  sealed class TruncateFilterBuilder
+    TruncateFilterBuilder Length(int length)
+    static implicit operator TokenFilterBuilder(TruncateFilterBuilder builder)
+
+  sealed class UaxUrlEmailTokenizerBuilder
+    UaxUrlEmailTokenizerBuilder MaxTokenLength(int maxTokenLength)
+    static implicit operator TokenizerBuilder(UaxUrlEmailTokenizerBuilder builder)
+
+  sealed class UniqueFilterBuilder
+    UniqueFilterBuilder OnlyOnSamePosition(bool only = true)
+    static implicit operator TokenFilterBuilder(UniqueFilterBuilder builder)
+
+  sealed class WhitespaceTokenizerBuilder
+    WhitespaceTokenizerBuilder MaxTokenLength(int maxTokenLength)
+    static implicit operator TokenizerBuilder(WhitespaceTokenizerBuilder builder)
+
+  sealed class WordDelimiterGraphFilterBuilder
+    WordDelimiterGraphFilterBuilder CatenateAll(bool catenate = true)
+    WordDelimiterGraphFilterBuilder CatenateNumbers(bool catenate = true)
+    WordDelimiterGraphFilterBuilder CatenateWords(bool catenate = true)
+    WordDelimiterGraphFilterBuilder GenerateNumberParts(bool generate)
+    WordDelimiterGraphFilterBuilder GenerateWordParts(bool generate)
+    WordDelimiterGraphFilterBuilder PreserveOriginal(bool preserve = true)
+    WordDelimiterGraphFilterBuilder ProtectedWords(params string[] words)
+    WordDelimiterGraphFilterBuilder SplitOnCaseChange(bool split)
+    WordDelimiterGraphFilterBuilder SplitOnNumerics(bool split)
+    WordDelimiterGraphFilterBuilder StemEnglishPossessive(bool stem)
+    WordDelimiterGraphFilterBuilder TypeTable(params string[] types)
+    static implicit operator TokenFilterBuilder(WordDelimiterGraphFilterBuilder builder)
+
+namespace Elastic.Mapping.Analysis.Definitions
+  interface IAnalyzerDefinition
+    JsonObject ToJson()
+
+  interface ICharFilterDefinition
+    JsonObject ToJson()
+
+  interface INormalizerDefinition
+    JsonObject ToJson()
+
+  interface ITokenFilterDefinition
+    JsonObject ToJson()
+
+  interface ITokenizerDefinition
+    JsonObject ToJson()
+
+namespace Elastic.Mapping.Mappings
+  enum FieldContainer
+    Auto = 0
+    Field = 1
+    Property = 2
+
+  sealed class MappingOverrides
+    IReadOnlyList<DynamicTemplateDefinition> DynamicTemplates { get; }
+    static MappingOverrides Empty { get; }
+    IReadOnlyDictionary<string, IFieldDefinition> Fields { get; }
+    bool HasConfiguration { get; }
+    IReadOnlyDictionary<string, RuntimeFieldDefinition> RuntimeFields { get; }
+    string MergeIntoMappings(string mappingsJson)
+
+  abstract class MappingsBuilderBase<TSelf> where TSelf : MappingsBuilderBase<TSelf>
+    protected MappingsBuilderBase()
+    bool HasConfiguration { get; }
+    TSelf AddDynamicTemplate(string name, Func<DynamicTemplateBuilder, DynamicTemplateBuilder> configure)
+    TSelf AddField(string name, Func<FieldBuilder, FieldBuilder> configure)
+    protected TSelf AddFieldDirect(string path, Action<FieldBuilder> action, FieldContainer container = FieldContainer.Auto)
+    protected TSelf AddMergeSource(string mappingsJson)
+    TSelf AddProperty(string name, Func<FieldBuilder, FieldBuilder> configure)
+    protected TSelf AddPropertyField(string path, Func<FieldBuilder, FieldBuilder> configure)
+    TSelf AddRuntimeField(string name, Func<RuntimeFieldBuilder, RuntimeFieldBuilder> configure)
+    MappingOverrides Build()
+    protected void MergeNestedFields(IReadOnlyList<(string Path, IFieldDefinition Definition)> fields)
+
+  sealed class MappingsBuilder<TDocument> : MappingsBuilderBase<MappingsBuilder<TDocument>> where TDocument : class
+    MappingsBuilder()
+    MappingsBuilder<TDocument> AddFieldDirect(string path, Action<FieldBuilder> action)
+    MappingsBuilder<TDocument> AddPropertyField(string path, Func<FieldBuilder, FieldBuilder> configure)
+    MappingsBuilder<TDocument> Merge<TOther>(ElasticsearchTypeContext context, Func<MappingsBuilder<TOther>, MappingsBuilder<TOther>> configure) where TOther : class
+    MappingsBuilder<TDocument> Merge(ElasticsearchTypeContext context)
+    MappingsBuilder<TDocument> Merge<TOther>(IStaticMappingResolver<TOther> resolver, Func<MappingsBuilder<TOther>, MappingsBuilder<TOther>> configure) where TOther : class
+    MappingsBuilder<TDocument> Merge<TOther>(IStaticMappingResolver<TOther> resolver) where TOther : class
+    void MergeNestedFields(IReadOnlyList<(string Path, IFieldDefinition Definition)> fields)
+
+namespace Elastic.Mapping.Mappings.Builders
+  sealed class BinaryFieldBuilder
+    BinaryFieldBuilder DocValues(bool docValues)
+    BinaryFieldBuilder Store(bool store)
+    static implicit operator FieldBuilder(BinaryFieldBuilder builder)
+
+  sealed class BooleanFieldBuilder
+    BooleanFieldBuilder DocValues(bool docValues)
+    BooleanFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(BooleanFieldBuilder builder)
+
+  sealed class ByteFieldBuilder
+    ByteFieldBuilder DocValues(bool docValues)
+    ByteFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(ByteFieldBuilder builder)
+
+  sealed class CompletionFieldBuilder
+    CompletionFieldBuilder Analyzer(string analyzer)
+    CompletionFieldBuilder SearchAnalyzer(string searchAnalyzer)
+    static implicit operator FieldBuilder(CompletionFieldBuilder builder)
+
+  sealed class CompletionMultiFieldBuilder
+    CompletionMultiFieldBuilder Analyzer(string analyzer)
+    CompletionMultiFieldBuilder SearchAnalyzer(string searchAnalyzer)
+    static implicit operator MultiFieldBuilder(CompletionMultiFieldBuilder builder)
+
+  sealed class ConstantKeywordFieldBuilder
+    ConstantKeywordFieldBuilder Value(string value)
+    static implicit operator FieldBuilder(ConstantKeywordFieldBuilder builder)
+
+  sealed class ConstantKeywordMultiFieldBuilder
+    ConstantKeywordMultiFieldBuilder Value(string value)
+    static implicit operator MultiFieldBuilder(ConstantKeywordMultiFieldBuilder builder)
+
+  sealed class DateFieldBuilder
+    DateFieldBuilder DocValues(bool docValues)
+    DateFieldBuilder Format(string format)
+    DateFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(DateFieldBuilder builder)
+
+  sealed class DenseVectorFieldBuilder
+    DenseVectorFieldBuilder Dims(int dims)
+    DenseVectorFieldBuilder Index(bool index)
+    DenseVectorFieldBuilder Similarity(string similarity)
+    static implicit operator FieldBuilder(DenseVectorFieldBuilder builder)
+
+  sealed class DenseVectorMultiFieldBuilder
+    DenseVectorMultiFieldBuilder Dims(int dims)
+    DenseVectorMultiFieldBuilder Index(bool index)
+    DenseVectorMultiFieldBuilder Similarity(string similarity)
+    static implicit operator MultiFieldBuilder(DenseVectorMultiFieldBuilder builder)
+
+  sealed class DoubleFieldBuilder
+    DoubleFieldBuilder DocValues(bool docValues)
+    DoubleFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(DoubleFieldBuilder builder)
+
+  sealed class DynamicTemplateBuilder
+    DynamicTemplateBuilder Mapping(Func<FieldBuilder, FieldBuilder> configure)
+    DynamicTemplateBuilder Match(string match)
+    DynamicTemplateBuilder MatchMappingType(string mappingType)
+    DynamicTemplateBuilder MatchPattern(string matchPattern)
+    DynamicTemplateBuilder PathMatch(string pathMatch)
+    DynamicTemplateBuilder PathUnmatch(string pathUnmatch)
+    DynamicTemplateBuilder Unmatch(string unmatch)
+
+  sealed class FieldBuilder
+    FieldBuilder()
+    FieldBuilder Alias(string path)
+    BinaryFieldBuilder Binary()
+    BooleanFieldBuilder Boolean()
+    ByteFieldBuilder Byte()
+    CompletionFieldBuilder Completion()
+    ConstantKeywordFieldBuilder ConstantKeyword()
+    DateFieldBuilder Date()
+    DenseVectorFieldBuilder DenseVector()
+    DoubleFieldBuilder Double()
+    FlattenedFieldBuilder Flattened()
+    FloatFieldBuilder Float()
+    GeoPointFieldBuilder GeoPoint()
+    GeoShapeFieldBuilder GeoShape()
+    IFieldDefinition GetDefinition()
+    FieldBuilder Histogram()
+    IntegerFieldBuilder Integer()
+    IpFieldBuilder Ip()
+    KeywordFieldBuilder Keyword()
+    LongFieldBuilder Long()
+    NestedFieldBuilder Nested()
+    ObjectFieldBuilder Object()
+    FieldBuilder Percolator()
+    RangeFieldBuilder Range(string rangeType)
+    RankFeatureFieldBuilder RankFeature()
+    FieldBuilder RankFeatures()
+    RawFieldBuilder Raw(string type)
+    SearchAsYouTypeFieldBuilder SearchAsYouType()
+    SemanticTextFieldBuilder SemanticText()
+    ShortFieldBuilder Short()
+    TextFieldBuilder Text()
+    TokenCountFieldBuilder TokenCount()
+    FieldBuilder Version()
+    WildcardFieldBuilder Wildcard()
+
+  sealed class FlattenedFieldBuilder
+    FlattenedFieldBuilder DepthLimit(int limit)
+    FlattenedFieldBuilder DocValues(bool docValues)
+    FlattenedFieldBuilder IgnoreAbove(int ignoreAbove)
+    FlattenedFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(FlattenedFieldBuilder builder)
+
+  sealed class FloatFieldBuilder
+    FloatFieldBuilder DocValues(bool docValues)
+    FloatFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(FloatFieldBuilder builder)
+
+  sealed class GeoPointFieldBuilder
+    GeoPointFieldBuilder DocValues(bool docValues)
+    GeoPointFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(GeoPointFieldBuilder builder)
+
+  sealed class GeoShapeFieldBuilder
+    GeoShapeFieldBuilder DocValues(bool docValues)
+    GeoShapeFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(GeoShapeFieldBuilder builder)
+
+  sealed class IntegerFieldBuilder
+    IntegerFieldBuilder DocValues(bool docValues)
+    IntegerFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(IntegerFieldBuilder builder)
+
+  sealed class IpFieldBuilder
+    IpFieldBuilder DocValues(bool docValues)
+    IpFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(IpFieldBuilder builder)
+
+  sealed class KeywordFieldBuilder
+    KeywordFieldBuilder Clear()
+    KeywordFieldBuilder CopyTo(string copyTo)
+    KeywordFieldBuilder DocValues(bool docValues)
+    KeywordFieldBuilder IgnoreAbove(int ignoreAbove)
+    KeywordFieldBuilder Index(bool index)
+    KeywordFieldBuilder MultiField(string name, Func<MultiFieldBuilder, MultiFieldBuilder> configure)
+    KeywordFieldBuilder Normalizer(string normalizer)
+    static implicit operator FieldBuilder(KeywordFieldBuilder builder)
+
+  sealed class KeywordMultiFieldBuilder
+    KeywordMultiFieldBuilder IgnoreAbove(int ignoreAbove)
+    KeywordMultiFieldBuilder Normalizer(string normalizer)
+    static implicit operator MultiFieldBuilder(KeywordMultiFieldBuilder builder)
+
+  sealed class LongFieldBuilder
+    LongFieldBuilder DocValues(bool docValues)
+    LongFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(LongFieldBuilder builder)
+
+  sealed class MultiFieldBuilder
+    MultiFieldBuilder()
+    CompletionMultiFieldBuilder Completion()
+    ConstantKeywordMultiFieldBuilder ConstantKeyword()
+    DenseVectorMultiFieldBuilder DenseVector()
+    IFieldDefinition GetDefinition()
+    KeywordMultiFieldBuilder Keyword()
+    RawMultiFieldBuilder Raw(string type)
+    SearchAsYouTypeMultiFieldBuilder SearchAsYouType()
+    SemanticTextMultiFieldBuilder SemanticText()
+    TextMultiFieldBuilder Text()
+    TokenCountMultiFieldBuilder TokenCount()
+    WildcardMultiFieldBuilder Wildcard()
+
+  sealed class NestedFieldBuilder
+    NestedFieldBuilder IncludeInParent(bool include = true)
+    NestedFieldBuilder IncludeInRoot(bool include = true)
+    static implicit operator FieldBuilder(NestedFieldBuilder builder)
+
+  sealed class ObjectFieldBuilder
+    ObjectFieldBuilder Enabled(bool enabled)
+    static implicit operator FieldBuilder(ObjectFieldBuilder builder)
+
+  sealed class RangeFieldBuilder
+    RangeFieldBuilder Coerce(bool coerce)
+    RangeFieldBuilder DocValues(bool docValues)
+    RangeFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(RangeFieldBuilder builder)
+
+  sealed class RankFeatureFieldBuilder
+    RankFeatureFieldBuilder PositiveScoreImpact(bool positive)
+    static implicit operator FieldBuilder(RankFeatureFieldBuilder builder)
+
+  sealed class RawFieldBuilder
+    RawFieldBuilder MultiField(string name, Func<MultiFieldBuilder, MultiFieldBuilder> configure)
+    RawFieldBuilder Properties(JsonObject properties)
+    RawFieldBuilder Set(string key, bool value)
+    RawFieldBuilder Set(string key, int value)
+    RawFieldBuilder Set(string key, string value)
+    RawFieldBuilder Set(string key, JsonNode? value)
+    static implicit operator FieldBuilder(RawFieldBuilder builder)
+
+  sealed class RawMultiFieldBuilder
+    RawMultiFieldBuilder Properties(JsonObject properties)
+    RawMultiFieldBuilder Set(string key, bool value)
+    RawMultiFieldBuilder Set(string key, int value)
+    RawMultiFieldBuilder Set(string key, string value)
+    RawMultiFieldBuilder Set(string key, JsonNode? value)
+    static implicit operator MultiFieldBuilder(RawMultiFieldBuilder builder)
+
+  sealed class RuntimeFieldBuilder
+    RuntimeFieldBuilder()
+    RuntimeFieldBuilder Boolean()
+    RuntimeFieldBuilder Date()
+    RuntimeFieldBuilder Double()
+    RuntimeFieldBuilder GeoPoint()
+    RuntimeFieldBuilder Ip()
+    RuntimeFieldBuilder Keyword()
+    RuntimeFieldBuilder Long()
+    RuntimeFieldBuilder Script(string script)
+
+  sealed class SearchAsYouTypeFieldBuilder
+    SearchAsYouTypeFieldBuilder Analyzer(string analyzer)
+    SearchAsYouTypeFieldBuilder IndexOptions(string indexOptions)
+    SearchAsYouTypeFieldBuilder MaxShingleSize(int size)
+    SearchAsYouTypeFieldBuilder SearchAnalyzer(string searchAnalyzer)
+    static implicit operator FieldBuilder(SearchAsYouTypeFieldBuilder builder)
+
+  sealed class SearchAsYouTypeMultiFieldBuilder
+    SearchAsYouTypeMultiFieldBuilder Analyzer(string analyzer)
+    SearchAsYouTypeMultiFieldBuilder IndexOptions(string indexOptions)
+    SearchAsYouTypeMultiFieldBuilder MaxShingleSize(int size)
+    SearchAsYouTypeMultiFieldBuilder SearchAnalyzer(string searchAnalyzer)
+    static implicit operator MultiFieldBuilder(SearchAsYouTypeMultiFieldBuilder builder)
+
+  sealed class SemanticTextFieldBuilder
+    SemanticTextFieldBuilder InferenceId(string inferenceId)
+    static implicit operator FieldBuilder(SemanticTextFieldBuilder builder)
+
+  sealed class SemanticTextMultiFieldBuilder
+    SemanticTextMultiFieldBuilder InferenceId(string inferenceId)
+    static implicit operator MultiFieldBuilder(SemanticTextMultiFieldBuilder builder)
+
+  sealed class ShortFieldBuilder
+    ShortFieldBuilder DocValues(bool docValues)
+    ShortFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(ShortFieldBuilder builder)
+
+  sealed class TextFieldBuilder
+    TextFieldBuilder Analyzer(string analyzer)
+    TextFieldBuilder Clear()
+    TextFieldBuilder CopyTo(string copyTo)
+    TextFieldBuilder Index(bool index)
+    TextFieldBuilder MultiField(string name, Func<MultiFieldBuilder, MultiFieldBuilder> configure)
+    TextFieldBuilder Norms(bool norms)
+    TextFieldBuilder SearchAnalyzer(string searchAnalyzer)
+    TextFieldBuilder TermVector(string termVector)
+    static implicit operator FieldBuilder(TextFieldBuilder builder)
+
+  sealed class TextMultiFieldBuilder
+    TextMultiFieldBuilder Analyzer(string analyzer)
+    TextMultiFieldBuilder SearchAnalyzer(string searchAnalyzer)
+    TextMultiFieldBuilder TermVector(string termVector)
+    static implicit operator MultiFieldBuilder(TextMultiFieldBuilder builder)
+
+  sealed class TokenCountFieldBuilder
+    TokenCountFieldBuilder Analyzer(string analyzer)
+    TokenCountFieldBuilder DocValues(bool docValues)
+    TokenCountFieldBuilder EnablePositionIncrements(bool enable)
+    TokenCountFieldBuilder Index(bool index)
+    static implicit operator FieldBuilder(TokenCountFieldBuilder builder)
+
+  sealed class TokenCountMultiFieldBuilder
+    TokenCountMultiFieldBuilder Analyzer(string analyzer)
+    TokenCountMultiFieldBuilder DocValues(bool docValues)
+    TokenCountMultiFieldBuilder EnablePositionIncrements(bool enable)
+    TokenCountMultiFieldBuilder Index(bool index)
+    static implicit operator MultiFieldBuilder(TokenCountMultiFieldBuilder builder)
+
+  sealed class WildcardFieldBuilder
+    WildcardFieldBuilder IgnoreAbove(int ignoreAbove)
+    static implicit operator FieldBuilder(WildcardFieldBuilder builder)
+
+  sealed class WildcardMultiFieldBuilder
+    WildcardMultiFieldBuilder IgnoreAbove(int ignoreAbove)
+    static implicit operator MultiFieldBuilder(WildcardMultiFieldBuilder builder)
+
+namespace Elastic.Mapping.Mappings.Definitions
+  sealed record DynamicTemplateDefinition : IEquatable<DynamicTemplateDefinition>
+    DynamicTemplateDefinition(string Name, string? Match = null, string? Unmatch = null, string? PathMatch = null, string? PathUnmatch = null, string? MatchMappingType = null, string? MatchPattern = null, IFieldDefinition? Mapping = null)
+    IFieldDefinition? Mapping { get; init; }
+    string? Match { get; init; }
+    string? MatchMappingType { get; init; }
+    string? MatchPattern { get; init; }
+    string Name { get; init; }
+    string? PathMatch { get; init; }
+    string? PathUnmatch { get; init; }
+    string? Unmatch { get; init; }
+    DynamicTemplateDefinition <Clone>$()
+    void Deconstruct(out string Name, out string? Match, out string? Unmatch, out string? PathMatch, out string? PathUnmatch, out string? MatchMappingType, out string? MatchPattern, out IFieldDefinition? Mapping)
+    bool Equals(DynamicTemplateDefinition? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    JsonObject ToJson()
+    override string ToString()
+    static bool operator ==(DynamicTemplateDefinition? left, DynamicTemplateDefinition? right)
+    static bool operator !=(DynamicTemplateDefinition? left, DynamicTemplateDefinition? right)
+
+  interface IFieldDefinition
+    string Type { get; }
+    JsonObject ToJson()
+
+  sealed record RuntimeFieldDefinition : IEquatable<RuntimeFieldDefinition>
+    RuntimeFieldDefinition(string RuntimeType, string Script)
+    string RuntimeType { get; init; }
+    string Script { get; init; }
+    RuntimeFieldDefinition <Clone>$()
+    void Deconstruct(out string RuntimeType, out string Script)
+    bool Equals(RuntimeFieldDefinition? other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    JsonObject ToJson()
+    override string ToString()
+    static bool operator ==(RuntimeFieldDefinition? left, RuntimeFieldDefinition? right)
+    static bool operator !=(RuntimeFieldDefinition? left, RuntimeFieldDefinition? right)
