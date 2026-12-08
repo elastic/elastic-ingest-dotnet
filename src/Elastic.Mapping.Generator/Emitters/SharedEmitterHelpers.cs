@@ -26,6 +26,42 @@ internal static class SharedEmitterHelpers
 		sb.AppendLine();
 	}
 
+	/// <summary>
+	/// Writes <paramref name="emitBody"/> wrapped in a <c>partial</c> declaration of each type that contains the context,
+	/// outermost first, indenting the body one level per type.
+	/// </summary>
+	public static void EmitInContainingTypes(StringBuilder sb, EquatableArray<ContainingTypeModel> containingTypes, Action<StringBuilder> emitBody)
+	{
+		if (containingTypes.Length == 0)
+		{
+			emitBody(sb);
+			return;
+		}
+
+		var body = new StringBuilder();
+		emitBody(body);
+
+		var indent = string.Empty;
+		foreach (var containing in containingTypes)
+		{
+			sb.AppendLine($"{indent}partial {containing.Keyword} {containing.Name}");
+			sb.AppendLine($"{indent}{{");
+			indent += "\t";
+		}
+
+		foreach (var line in body.ToString().Split('\n'))
+		{
+			var text = line.TrimEnd('\r');
+			if (text.Length == 0)
+				sb.AppendLine();
+			else
+				sb.AppendLine(indent + text);
+		}
+
+		for (var i = containingTypes.Length - 1; i >= 0; i--)
+			sb.AppendLine($"{new string('\t', i)}}}");
+	}
+
 	public static string GenerateSettingsJson(TypeMappingModel model)
 	{
 		var sb = new StringBuilder();

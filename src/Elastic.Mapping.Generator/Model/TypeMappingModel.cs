@@ -21,7 +21,9 @@ internal sealed record TypeMappingModel(
 	AnalysisComponentsModel AnalysisComponents,
 	bool HasConfigureAnalysis,
 	bool HasConfigureMappings,
-	string? MappingsBuilderTypeName
+	string? MappingsBuilderTypeName,
+	/// <summary>False when the type, or a type that contains it, is not public: the extension methods generated for it cannot be public either.</summary>
+	bool IsPublic = true
 )
 {
 	public string FullTypeName => ContainingTypes.Length > 0 ? $"{string.Join(".", ContainingTypes)}.{TypeName}" : TypeName;
@@ -82,5 +84,20 @@ internal sealed record IngestPropertyModel(
 	string? BatchIndexDatePropertyName,
 	string? BatchIndexDateFieldName,
 	string? LastUpdatedPropertyName,
-	string? LastUpdatedFieldName
-);
+	string? LastUpdatedFieldName,
+	string? BatchIndexDatePropertyType = null,
+	string? LastUpdatedPropertyType = null,
+	/// <summary>True when the [Id] property is a value type that is not nullable (an int, a Guid): <c>?.ToString()</c> does not compile on it.</summary>
+	bool IdIsNonNullableValueType = false,
+	bool ContentHashIsNonNullableValueType = false
+)
+{
+	/// <summary>The properties the generator assigns a date to, with attribute name, property name and type. A [Timestamp] of another type is read as no timestamp.</summary>
+	public IEnumerable<(string Attribute, string Property, string Type)> DateProperties()
+	{
+		if (BatchIndexDatePropertyName != null && BatchIndexDatePropertyType != null)
+			yield return ("BatchIndexDate", BatchIndexDatePropertyName, BatchIndexDatePropertyType);
+		if (LastUpdatedPropertyName != null && LastUpdatedPropertyType != null)
+			yield return ("LastUpdated", LastUpdatedPropertyName, LastUpdatedPropertyType);
+	}
+}

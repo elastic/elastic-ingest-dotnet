@@ -58,12 +58,12 @@ internal static class ContextEmitter
 			sb.AppendLine();
 		}
 
-		EmitContextClass(sb, model);
+		SharedEmitterHelpers.EmitInContainingTypes(sb, model.ContainingTypes, inner => EmitContextClass(inner, model));
 	}
 
 	private static void EmitContextClass(StringBuilder sb, ContextMappingModel model)
 	{
-		sb.AppendLine($"static partial class {model.ContextTypeName}");
+		sb.AppendLine($"static partial class {model.ContextClassName}");
 		sb.AppendLine("{");
 
 		// Emit nested resolver classes
@@ -77,7 +77,7 @@ internal static class ContextEmitter
 		foreach (var reg in model.TypeRegistrations)
 		{
 			sb.AppendLine($"\t/// <summary>Elasticsearch resolver for {reg.ResolverName}.</summary>");
-			sb.AppendLine($"\tpublic static {reg.ResolverName}Resolver {reg.ResolverName} {{ get; }} = new();");
+			sb.AppendLine($"\t{(reg.TypeModel.IsPublic ? "public" : "internal")} static {reg.ResolverName}Resolver {reg.ResolverName} {{ get; }} = new();");
 			sb.AppendLine();
 		}
 
@@ -153,7 +153,10 @@ internal static class ContextEmitter
 		var templated = IsTemplated(reg);
 
 		sb.AppendLine($"{indent}/// <summary>Generated Elasticsearch resolver for {reg.ResolverName}.</summary>");
-		sb.AppendLine($"{indent}public sealed class {reg.ResolverName}Resolver : global::Elastic.Mapping.IStaticMappingResolver<global::{typeFqn}>");
+		// the resolver exposes the document type in its members, so it cannot be more accessible than the type
+		sb.AppendLine(
+			$"{indent}{(typeModel.IsPublic ? "public" : "internal")} sealed class {reg.ResolverName}Resolver : global::Elastic.Mapping.IStaticMappingResolver<global::{typeFqn}>"
+		);
 		sb.AppendLine($"{indent}{{");
 
 		// Config override field for DI
@@ -223,8 +226,16 @@ internal static class ContextEmitter
 			$"{indent}\t\tWiredStreamIngestEndpoint: global::Elastic.Mapping.WiredStreamIngestEndpoint.{reg.EntityConfig.WiredStreamIngestEndpoint},"
 		);
 
-		EmitAccessorDelegate(sb, reg.IngestProperties.IdPropertyName, typeFqn, "GetId", false, indent + "\t\t");
-		EmitAccessorDelegate(sb, reg.IngestProperties.ContentHashPropertyName, typeFqn, "GetContentHash", false, indent + "\t\t");
+		EmitAccessorDelegate(sb, reg.IngestProperties.IdPropertyName, reg.IngestProperties.IdIsNonNullableValueType, typeFqn, "GetId", false, indent + "\t\t");
+		EmitAccessorDelegate(
+			sb,
+			reg.IngestProperties.ContentHashPropertyName,
+			reg.IngestProperties.ContentHashIsNonNullableValueType,
+			typeFqn,
+			"GetContentHash",
+			false,
+			indent + "\t\t"
+		);
 
 		if (reg.IngestProperties.ContentHashFieldName != null)
 			sb.AppendLine($"{indent}\t\tContentHashFieldName: \"{reg.IngestProperties.ContentHashFieldName}\",");
@@ -248,8 +259,22 @@ internal static class ContextEmitter
 			sb.AppendLine($"{indent}\t\tIndexSettings: null,");
 
 		// Batch tracking setters
-		EmitBatchTrackingSetterDelegate(sb, reg.IngestProperties.BatchIndexDatePropertyName, typeFqn, "SetBatchIndexDate", indent + "\t\t");
-		EmitBatchTrackingSetterDelegate(sb, reg.IngestProperties.LastUpdatedPropertyName, typeFqn, "SetLastUpdated", indent + "\t\t");
+		EmitBatchTrackingSetterDelegate(
+			sb,
+			reg.IngestProperties.BatchIndexDatePropertyName,
+			reg.IngestProperties.BatchIndexDatePropertyType,
+			typeFqn,
+			"SetBatchIndexDate",
+			indent + "\t\t"
+		);
+		EmitBatchTrackingSetterDelegate(
+			sb,
+			reg.IngestProperties.LastUpdatedPropertyName,
+			reg.IngestProperties.LastUpdatedPropertyType,
+			typeFqn,
+			"SetLastUpdated",
+			indent + "\t\t"
+		);
 
 		if (reg.IngestProperties.BatchIndexDateFieldName != null)
 			sb.AppendLine($"{indent}\t\tBatchIndexDateFieldName: \"{reg.IngestProperties.BatchIndexDateFieldName}\",");
@@ -442,6 +467,9 @@ internal static class ContextEmitter
 		sb.AppendLine();
 	}
 
+	/// <summary>A DateTime property takes the UTC time of the stamp: a DateTimeOffset converts to it only explicitly.</summary>
+	private static string StampValue(string? propertyType) => propertyType is "System.DateTime" or "System.DateTime?" ? "val.UtcDateTime" : "val";
+
 	private static void EmitBatchTrackingMembers(StringBuilder sb, TypeRegistration reg, string typeFqn, string indent)
 	{
 		var ingest = reg.IngestProperties;
@@ -451,7 +479,7 @@ internal static class ContextEmitter
 		{
 			sb.AppendLine($"{indent}/// <inheritdoc />");
 			sb.AppendLine($"{indent}public global::System.Action<global::{typeFqn}, global::System.DateTimeOffset>? SetBatchIndexDate {{ get; }} =");
-			sb.AppendLine($"{indent}\tstatic (obj, val) => obj.{ingest.BatchIndexDatePropertyName} = val;");
+			sb.AppendLine($"{indent}\tstatic (obj, val) => obj.{ingest.BatchIndexDatePropertyName} = {StampValue(ingest.BatchIndexDatePropertyType)};");
 		}
 		else
 		{
@@ -464,7 +492,7 @@ internal static class ContextEmitter
 		{
 			sb.AppendLine($"{indent}/// <inheritdoc />");
 			sb.AppendLine($"{indent}public global::System.Action<global::{typeFqn}, global::System.DateTimeOffset>? SetLastUpdated {{ get; }} =");
-			sb.AppendLine($"{indent}\tstatic (obj, val) => obj.{ingest.LastUpdatedPropertyName} = val;");
+			sb.AppendLine($"{indent}\tstatic (obj, val) => obj.{ingest.LastUpdatedPropertyName} = {StampValue(ingest.LastUpdatedPropertyType)};");
 		}
 		else
 		{
@@ -485,20 +513,41 @@ internal static class ContextEmitter
 			sb.AppendLine($"{indent}/// <inheritdoc />\n{indent}public string? LastUpdatedFieldName => null;");
 	}
 
-	private static void EmitBatchTrackingSetterDelegate(StringBuilder sb, string? propertyName, string typeFqn, string paramName, string indent)
+	private static void EmitBatchTrackingSetterDelegate(
+		StringBuilder sb,
+		string? propertyName,
+		string? propertyType,
+		string typeFqn,
+		string paramName,
+		string indent
+	)
 	{
 		if (propertyName != null)
-			sb.AppendLine($"{indent}{paramName}: static (obj, val) => ((global::{typeFqn})obj).{propertyName} = val,");
+		{
+			sb.AppendLine($"{indent}{paramName}: static (obj, val) => ((global::{typeFqn})obj).{propertyName} = {StampValue(propertyType)},");
+		}
 		else
 			sb.AppendLine($"{indent}{paramName}: null,");
 	}
 
-	private static void EmitAccessorDelegate(StringBuilder sb, string? propertyName, string typeFqn, string paramName, bool isLast, string indent)
+	private static void EmitAccessorDelegate(
+		StringBuilder sb,
+		string? propertyName,
+		bool isNonNullableValueType,
+		string typeFqn,
+		string paramName,
+		bool isLast,
+		string indent
+	)
 	{
 		if (propertyName != null)
 		{
 			var comma = isLast ? "" : ",";
-			sb.AppendLine($"{indent}{paramName}: static (obj) => ((global::{typeFqn})obj).{propertyName}?.ToString(){comma}");
+			// ?. does not compile on an int or a Guid; their text must not depend on the culture of the process
+			var read = isNonNullableValueType
+				? $"global::System.Convert.ToString(((global::{typeFqn})obj).{propertyName}, global::System.Globalization.CultureInfo.InvariantCulture)"
+				: $"((global::{typeFqn})obj).{propertyName}?.ToString()";
+			sb.AppendLine($"{indent}{paramName}: static (obj) => {read}{comma}");
 		}
 		else
 		{
@@ -515,10 +564,16 @@ internal static class ContextEmitter
 			{
 				sb.AppendLine($"{indent}GetTimestamp: static (obj) => ((global::{typeFqn})obj).{propertyName},");
 			}
-			else if (propertyType == "System.DateTime" || propertyType == "System.DateTime?")
+			else if (propertyType == "System.DateTime")
 			{
 				sb.AppendLine(
 					$"{indent}GetTimestamp: static (obj) => {{ var v = ((global::{typeFqn})obj).{propertyName}; return new global::System.DateTimeOffset(v); }},"
+				);
+			}
+			else if (propertyType == "System.DateTime?")
+			{
+				sb.AppendLine(
+					$"{indent}GetTimestamp: static (obj) => {{ var v = ((global::{typeFqn})obj).{propertyName}; return v.HasValue ? new global::System.DateTimeOffset(v.Value) : (global::System.DateTimeOffset?)null; }},"
 				);
 			}
 			else

@@ -33,4 +33,64 @@ internal static class MappingDiagnostics
 		DiagnosticSeverity.Error,
 		isEnabledByDefault: true
 	);
+
+	/// <summary>EMAP003: the mapping context, or a type that contains it, is not <c>partial</c>.</summary>
+	public static readonly DiagnosticDescriptor ContextMustBePartial = new(
+		"EMAP003",
+		"A mapping context must be partial",
+		"'{0}' must be declared partial: the generator adds the mappings to it",
+		"Elastic.Mapping",
+		DiagnosticSeverity.Error,
+		isEnabledByDefault: true
+	);
+
+	/// <summary>EMAP004: the mapping context is not a class.</summary>
+	public static readonly DiagnosticDescriptor ContextMustBeClass = new(
+		"EMAP004",
+		"A mapping context must be a class",
+		"'{0}' is a {1}: declare the mapping context as a static partial class",
+		"Elastic.Mapping",
+		DiagnosticSeverity.Error,
+		isEnabledByDefault: true
+	);
+
+	/// <summary>EMAP005: a name or value the generator copies into C# and JSON text contains a character that cannot be written there as it is.</summary>
+	public static readonly DiagnosticDescriptor UnsupportedCharacter = new(
+		"EMAP005",
+		"A mapping name contains a character that cannot be generated",
+		"'{0}' is not a valid {1}: a quote, a backslash or a control character cannot be written into the generated code",
+		"Elastic.Mapping",
+		DiagnosticSeverity.Error,
+		isEnabledByDefault: true
+	);
+
+	/// <summary>EMAP006: a document type is registered twice in one context without telling the registrations apart.</summary>
+	public static readonly DiagnosticDescriptor DuplicateRegistration = new(
+		"EMAP006",
+		"A document type is registered twice in a mapping context",
+		"'{0}' is registered more than once in '{1}': set a different Variant on each registration",
+		"Elastic.Mapping",
+		DiagnosticSeverity.Error,
+		isEnabledByDefault: true
+	);
+
+	/// <summary>EMAP007: a [Timestamp], [LastUpdated] or [BatchIndexDate] property that is not a date.</summary>
+	public static readonly DiagnosticDescriptor UnsupportedDatePropertyType = new(
+		"EMAP007",
+		"Unsupported type for a date property",
+		"[{0}] property '{1}' is a '{2}': it must be a DateTimeOffset or a DateTime (nullable or not)",
+		"Elastic.Mapping",
+		DiagnosticSeverity.Error,
+		isEnabledByDefault: true
+	);
+
+	/// <summary>EMAP008: the project's language version is older than the generated code needs.</summary>
+	public static readonly DiagnosticDescriptor LanguageVersionTooLow = new(
+		"EMAP008",
+		"Elastic.Mapping needs C# 11",
+		"The code generated for mapping context '{0}' needs C# 11 or later, this project uses C# {1}: set <LangVersion>11.0</LangVersion> or later",
+		"Elastic.Mapping",
+		DiagnosticSeverity.Error,
+		isEnabledByDefault: true
+	);
 }
