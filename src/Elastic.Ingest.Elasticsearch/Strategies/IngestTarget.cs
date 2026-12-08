@@ -45,8 +45,8 @@ public sealed class IngestTarget<TDocument>
 		_header(document, channelHash, hashUpdate);
 }
 
-/// <summary>Creates <see cref="IngestTarget{TDocument}"/> instances.</summary>
-public static class IngestTarget
+/// <summary>Says where documents go: creates the <see cref="IngestTarget{TDocument}"/> of an index, a data stream or a wired stream.</summary>
+public static class IngestTo
 {
 	private static readonly BulkAction FixedCreate = BulkAction.Create();
 
@@ -54,23 +54,23 @@ public static class IngestTarget
 	/// <typeparam name="TDocument">The type of the documents written to the target.</typeparam>
 	/// <param name="dataStreamName">The data stream name, e.g. <c>logs-nginx.access-production</c>.</param>
 	/// <param name="baseBulkPathAndQuery">The bulk path and query string without the target.</param>
-	public static IngestTarget<TDocument> ForDataStream<TDocument>(string dataStreamName, string baseBulkPathAndQuery) =>
+	public static IngestTarget<TDocument> DataStream<TDocument>(string dataStreamName, string baseBulkPathAndQuery) =>
 		new($"{dataStreamName}/{baseBulkPathAndQuery}", dataStreamName, static (_, _, _) => FixedCreate);
 
 	/// <summary>Writes <c>create</c> operations to a wired stream, through the bulk path of its ingest endpoint.</summary>
 	/// <typeparam name="TDocument">The type of the documents written to the target.</typeparam>
 	/// <param name="baseBulkPathAndQuery">The bulk path and query string without the target.</param>
 	/// <param name="endpoint">The ingest endpoint of the stream.</param>
-	public static IngestTarget<TDocument> ForWiredStream<TDocument>(
+	public static IngestTarget<TDocument> WiredStream<TDocument>(
 		string baseBulkPathAndQuery,
 		WiredStreamIngestEndpoint endpoint = WiredStreamIngestEndpoint.Logs
-	) => ForWiredStream<TDocument>(baseBulkPathAndQuery, endpoint.ToBulkPathPrefix());
+	) => WiredStream<TDocument>(baseBulkPathAndQuery, endpoint.ToBulkPathPrefix());
 
 	/// <summary>Writes <c>create</c> operations to a wired stream, through the bulk path with the given prefix.</summary>
 	/// <typeparam name="TDocument">The type of the documents written to the target.</typeparam>
 	/// <param name="baseBulkPathAndQuery">The bulk path and query string without the target.</param>
 	/// <param name="bulkPathPrefix">The prefix of the bulk path.</param>
-	public static IngestTarget<TDocument> ForWiredStream<TDocument>(string baseBulkPathAndQuery, string bulkPathPrefix) =>
+	public static IngestTarget<TDocument> WiredStream<TDocument>(string baseBulkPathAndQuery, string bulkPathPrefix) =>
 		new($"{bulkPathPrefix}/{baseBulkPathAndQuery}", bulkPathPrefix, static (_, _, _) => FixedCreate);
 
 	/// <summary>
@@ -81,7 +81,7 @@ public static class IngestTarget
 	/// <param name="typeContext">The type context of the documents.</param>
 	/// <param name="indexFormat">The index name, or a format with the timestamp of a document as its argument.</param>
 	/// <param name="baseBulkPathAndQuery">The bulk path and query string without the target.</param>
-	public static IngestTarget<TDocument> ForIndex<TDocument>(ElasticsearchTypeContext typeContext, string indexFormat, string baseBulkPathAndQuery)
+	public static IngestTarget<TDocument> Index<TDocument>(ElasticsearchTypeContext typeContext, string indexFormat, string baseBulkPathAndQuery)
 	{
 		var url = baseBulkPathAndQuery;
 		var skipIndexName = false;

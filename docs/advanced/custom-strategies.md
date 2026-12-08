@@ -8,7 +8,7 @@ All strategy interfaces can be implemented to customize channel behavior. Before
 
 ## Composing with factory methods
 
-The `IngestStrategies` and `BootstrapPlans` factories cover most use cases. You can extend them by passing a custom bootstrap plan that includes your own steps alongside the built-in ones:
+The `IngestStrategy` and `BootstrapPlans` factories cover most use cases. You can extend them by passing a custom bootstrap plan that includes your own steps alongside the built-in ones:
 
 ```csharp
 var bootstrap = StepPlan.Create(BootstrapKeys.Available,
@@ -17,7 +17,7 @@ var bootstrap = StepPlan.Create(BootstrapKeys.Available,
     new ComponentTemplateStep(),        // built-in
     new DataStreamTemplateStep()        // built-in
 ]);
-var strategy = IngestStrategies.DataStream<LogEntry>(context, bootstrap);
+var strategy = IngestStrategy.DataStream<LogEntry>(context, bootstrap);
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, context);
 ```
 
@@ -49,7 +49,7 @@ public class CustomPipelineStep : BootstrapStep
 
 ## Where documents go
 
-There is no interface to implement for the per-document bulk action. An `IngestTarget<T>` is data, created by `IngestTarget.ForIndex`, `ForDataStream` and `ForWiredStream`. The id, the content hash and the timestamp of a document come from `[Id]`, `[ContentHash]` and `[Timestamp]` on the document type, through the `ElasticsearchTypeContext`. See [ingest targets](../concepts/targets.md).
+There is no interface to implement for the per-document bulk action. An `IngestTarget<T>` is data, created by `IngestTo.Index`, `ForDataStream` and `ForWiredStream`. The id, the content hash and the timestamp of a document come from `[Id]`, `[ContentHash]` and `[Timestamp]` on the document type, through the `ElasticsearchTypeContext`. See [ingest targets](../concepts/targets.md).
 
 ## Key patterns
 

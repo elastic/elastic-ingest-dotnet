@@ -114,7 +114,7 @@ public class MappingPatchTests(IngestionCluster cluster) : IntegrationTestBase(c
 	{
 		await CreateV1IndexAsync();
 
-		var strategy = IngestStrategies.Index<ProductCatalogV2>(
+		var strategy = IngestStrategy.Index<ProductCatalogV2>(
 			TestMappingContext.ProductCatalogV2.Context, BootstrapPlans.Index(patchExistingMappings: false));
 		var channel = new IngestChannel<ProductCatalogV2>(
 			new IngestChannelOptions<ProductCatalogV2>(Transport, strategy));

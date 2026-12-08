@@ -433,9 +433,9 @@ public class ElasticMappingTests
 	[Test]
 	public void V2ServerMetricsEventSettingsJsonDiffersFromV1()
 	{
-		var v1Settings = IngestStrategies.DataStream<ServerMetricsEvent>(
+		var v1Settings = IngestStrategy.DataStream<ServerMetricsEvent>(
 			TestMappingContext.ServerMetricsEvent.Context).GetMappingSettings!();
-		var v2Settings = IngestStrategies.DataStream<ServerMetricsEventV2>(
+		var v2Settings = IngestStrategy.DataStream<ServerMetricsEventV2>(
 			TestMappingContext.ServerMetricsEventV2.Context).GetMappingSettings!();
 
 		v2Settings.Should().NotBe(v1Settings,
@@ -446,9 +446,9 @@ public class ElasticMappingTests
 	[Test]
 	public void V2ProductCatalogSettingsJsonDiffersFromV1()
 	{
-		var v1Settings = IngestStrategies.Index<ProductCatalog>(
+		var v1Settings = IngestStrategy.Index<ProductCatalog>(
 			TestMappingContext.ProductCatalog.Context).GetMappingSettings!();
-		var v2Settings = IngestStrategies.Index<ProductCatalogV2>(
+		var v2Settings = IngestStrategy.Index<ProductCatalogV2>(
 			TestMappingContext.ProductCatalogV2.Context).GetMappingSettings!();
 
 		v2Settings.Should().NotBe(v1Settings,
@@ -459,9 +459,9 @@ public class ElasticMappingTests
 	[Test]
 	public void V2CatalogSettingsJsonDiffersFromV1Catalog()
 	{
-		var v1Settings = IngestStrategies.Index<ProductCatalog>(
+		var v1Settings = IngestStrategy.Index<ProductCatalog>(
 			TestMappingContext.ProductCatalogCatalog.Context).GetMappingSettings!();
-		var v2Settings = IngestStrategies.Index<ProductCatalogV2>(
+		var v2Settings = IngestStrategy.Index<ProductCatalogV2>(
 			TestMappingContext.ProductCatalogV2Catalog.Context).GetMappingSettings!();
 
 		v2Settings.Should().NotBe(v1Settings,

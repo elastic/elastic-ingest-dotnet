@@ -56,7 +56,7 @@ public static partial class MetricsContext;
 ## Channel setup
 
 ```csharp
-var strategy = IngestStrategies.DataStream<MetricEvent>(MetricsContext.MetricEvent.Context, "90d");
+var strategy = IngestStrategy.DataStream<MetricEvent>(MetricsContext.MetricEvent.Context, "90d");
 var options = new IngestChannelOptions<MetricEvent>(transport, strategy, MetricsContext.MetricEvent.Context);
 using var channel = new IngestChannel<MetricEvent>(options);
 
@@ -68,7 +68,7 @@ await channel.BootstrapElasticsearchAsync(BootstrapMethod.Failure);
 For continuous metrics collection, tune the buffer for throughput:
 
 ```csharp
-var strategy = IngestStrategies.DataStream<MetricEvent>(MetricsContext.MetricEvent.Context, "90d");
+var strategy = IngestStrategy.DataStream<MetricEvent>(MetricsContext.MetricEvent.Context, "90d");
 var options = new IngestChannelOptions<MetricEvent>(transport, strategy, MetricsContext.MetricEvent.Context)
 {
     BufferOptions = new BufferOptions

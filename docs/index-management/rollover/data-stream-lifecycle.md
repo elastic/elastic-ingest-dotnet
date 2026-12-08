@@ -8,10 +8,10 @@ Data stream lifecycle (DSL) is a serverless-compatible alternative to ILM. It em
 
 ## Quick setup
 
-Use the `IngestStrategies.DataStream` factory with a retention period:
+Use the `IngestStrategy.DataStream` factory with a retention period:
 
 ```csharp
-var strategy = IngestStrategies.DataStream<LogEntry>(LoggingContext.LogEntry.Context, "30d");
+var strategy = IngestStrategy.DataStream<LogEntry>(LoggingContext.LogEntry.Context, "30d");
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
 using var channel = new IngestChannel<LogEntry>(options);
 
@@ -32,7 +32,7 @@ This produces an index template with:
 For manual bootstrap plan composition, use `BootstrapPlans.DataStream` with a retention argument:
 
 ```csharp
-var strategy = IngestStrategies.DataStream<LogEntry>(
+var strategy = IngestStrategy.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context,
     BootstrapPlans.DataStream("30d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);

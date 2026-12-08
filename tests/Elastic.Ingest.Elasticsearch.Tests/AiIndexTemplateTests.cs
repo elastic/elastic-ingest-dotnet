@@ -139,7 +139,7 @@ public class AiIndexTemplateTests
 			MappedType: typeof(TestDocument),
 			AiIndex: aiIndex
 		);
-		var real = IngestStrategies.ForContext<TestDocument>(typeContext);
+		var real = IngestStrategy.Context<TestDocument>(typeContext);
 		var recording = new RecordingStep();
 		var strategy = new IngestStrategy<TestDocument>(
 			real.TemplateName, real.TemplateWildcard, StepPlan.Create(BootstrapKeys.Available, [recording]), real.Target, real.AliasStrategy);

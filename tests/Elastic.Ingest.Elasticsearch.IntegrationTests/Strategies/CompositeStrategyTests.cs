@@ -12,10 +12,10 @@ using TUnit.Core;
 namespace Elastic.Ingest.Elasticsearch.IntegrationTests.Strategies;
 
 /*
- * Tests: IngestStrategies factory composition from ElasticsearchTypeContext
+ * Tests: IngestStrategy factory composition from ElasticsearchTypeContext
  *
- * No Elasticsearch cluster required — verifies that IngestStrategies.ForContext<>(),
- * IngestStrategies.DataStream<>(), and IngestStrategies.Index<>() correctly compose:
+ * No Elasticsearch cluster required — verifies that IngestStrategy.Context<>(),
+ * IngestStrategy.DataStream<>(), and IngestStrategy.Index<>() correctly compose:
  *
  *   IIngestStrategy<TEvent>
  *   ├── IngestTarget                (data stream / index / wired stream)
@@ -37,7 +37,7 @@ public class CompositeStrategyTests
 	public void ForContextServerMetricsEventSelectsDataStreamStrategy()
 	{
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
-		var strategy = IngestStrategies.ForContext<ServerMetricsEvent>(ctx);
+		var strategy = IngestStrategy.Context<ServerMetricsEvent>(ctx);
 
 		strategy.Target.RefreshTargets.Should().Be(ctx.ResolveDataStreamName());
 		strategy.Bootstrap.Steps.Should().NotBeEmpty();
@@ -48,7 +48,7 @@ public class CompositeStrategyTests
 	public void ForContextProductCatalogSelectsIndexStrategy()
 	{
 		var ctx = TestMappingContext.ProductCatalog.Context;
-		var strategy = IngestStrategies.ForContext<ProductCatalog>(ctx);
+		var strategy = IngestStrategy.Context<ProductCatalog>(ctx);
 
 		strategy.Target.BulkUrl.Should().Contain("_bulk");
 		strategy.Bootstrap.Steps.Should().NotBeEmpty();
@@ -59,7 +59,7 @@ public class CompositeStrategyTests
 	public void ForContextProductCatalogCatalogSelectsIndexWithAlias()
 	{
 		var ctx = TestMappingContext.ProductCatalogCatalog.Context;
-		var strategy = IngestStrategies.ForContext<ProductCatalog>(ctx);
+		var strategy = IngestStrategy.Context<ProductCatalog>(ctx);
 
 		strategy.Target.BulkUrl.Should().Contain("_bulk");
 		strategy.AliasStrategy.Should().BeOfType<LatestAndSearchAliasStrategy>(
@@ -70,7 +70,7 @@ public class CompositeStrategyTests
 	public void ForContextHashableArticleSelectsIndexWithHashReuse()
 	{
 		var ctx = TestMappingContext.HashableArticle.Context;
-		var strategy = IngestStrategies.ForContext<HashableArticle>(ctx);
+		var strategy = IngestStrategy.Context<HashableArticle>(ctx);
 
 		strategy.Target.BulkUrl.Should().Contain("_bulk");
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
@@ -80,7 +80,7 @@ public class CompositeStrategyTests
 	public void ForContextSemanticArticleSelectsIndexStrategy()
 	{
 		var ctx = TestMappingContext.SemanticArticle.Context;
-		var strategy = IngestStrategies.ForContext<SemanticArticle>(ctx);
+		var strategy = IngestStrategy.Context<SemanticArticle>(ctx);
 
 		strategy.Target.BulkUrl.Should().Contain("_bulk");
 		strategy.AliasStrategy.Should().BeOfType<NoAliasStrategy>();
@@ -92,7 +92,7 @@ public class CompositeStrategyTests
 	public void DataStreamFactoryResolvesCorrectTemplateName()
 	{
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
-		var strategy = IngestStrategies.DataStream<ServerMetricsEvent>(ctx);
+		var strategy = IngestStrategy.DataStream<ServerMetricsEvent>(ctx);
 
 		strategy.TemplateName.Should().Be("logs-srvmetrics");
 		strategy.TemplateWildcard.Should().Be("logs-srvmetrics-*");
@@ -102,7 +102,7 @@ public class CompositeStrategyTests
 	public void DataStreamFactoryWithRetentionHasTheDataStreamTemplateStep()
 	{
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
-		var strategy = IngestStrategies.DataStream<ServerMetricsEvent>(ctx, "30d");
+		var strategy = IngestStrategy.DataStream<ServerMetricsEvent>(ctx, "30d");
 
 		strategy.Bootstrap.Steps.Should().Contain(s => s is DataStreamTemplateStep);
 	}
@@ -111,7 +111,7 @@ public class CompositeStrategyTests
 	public void DataStreamFactoryDefaultBootstrapHasComponentAndDataStreamTemplateSteps()
 	{
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
-		var strategy = IngestStrategies.DataStream<ServerMetricsEvent>(ctx);
+		var strategy = IngestStrategy.DataStream<ServerMetricsEvent>(ctx);
 
 		var bootstrap = strategy.Bootstrap;
 		bootstrap.Steps.Should().HaveCount(2);
@@ -124,7 +124,7 @@ public class CompositeStrategyTests
 	{
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
 		var custom = BootstrapPlans.DataStreamWithIlm("my-policy");
-		var strategy = IngestStrategies.DataStream<ServerMetricsEvent>(ctx, custom);
+		var strategy = IngestStrategy.DataStream<ServerMetricsEvent>(ctx, custom);
 
 		strategy.Bootstrap.Should().BeSameAs(custom);
 	}
@@ -133,7 +133,7 @@ public class CompositeStrategyTests
 	public void IndexFactoryResolvesCorrectTemplateName()
 	{
 		var ctx = TestMappingContext.ProductCatalog.Context;
-		var strategy = IngestStrategies.Index<ProductCatalog>(ctx);
+		var strategy = IngestStrategy.Index<ProductCatalog>(ctx);
 
 		strategy.TemplateName.Should().Be("idx-products-template");
 		strategy.TemplateWildcard.Should().Be("idx-products*",
@@ -144,7 +144,7 @@ public class CompositeStrategyTests
 	public void IndexFactoryDefaultBootstrapHasComponentAndIndexTemplateSteps()
 	{
 		var ctx = TestMappingContext.ProductCatalog.Context;
-		var strategy = IngestStrategies.Index<ProductCatalog>(ctx);
+		var strategy = IngestStrategy.Index<ProductCatalog>(ctx);
 
 		var bootstrap = strategy.Bootstrap;
 		bootstrap.Steps.Should().HaveCount(3);
@@ -158,7 +158,7 @@ public class CompositeStrategyTests
 	{
 		var ctx = TestMappingContext.ProductCatalog.Context;
 		var custom = BootstrapPlans.IndexWithIlm("7-day-policy");
-		var strategy = IngestStrategies.Index<ProductCatalog>(ctx, custom);
+		var strategy = IngestStrategy.Index<ProductCatalog>(ctx, custom);
 
 		var bootstrap = strategy.Bootstrap;
 		bootstrap.Steps.Should().Contain(s => s is IlmPolicyStep);
@@ -172,7 +172,7 @@ public class CompositeStrategyTests
 	public void CatalogVariantResolvesCorrectTemplateName()
 	{
 		var ctx = TestMappingContext.ProductCatalogCatalog.Context;
-		var strategy = IngestStrategies.Index<ProductCatalog>(ctx);
+		var strategy = IngestStrategy.Index<ProductCatalog>(ctx);
 
 		strategy.TemplateName.Should().Be("cat-products-template");
 		strategy.TemplateWildcard.Should().Be("cat-products-*");
@@ -184,7 +184,7 @@ public class CompositeStrategyTests
 	public void StrategyPropagatesGetMappingsJsonFromContext()
 	{
 		var ctx = TestMappingContext.ProductCatalog.Context;
-		var strategy = IngestStrategies.Index<ProductCatalog>(ctx);
+		var strategy = IngestStrategy.Index<ProductCatalog>(ctx);
 
 		strategy.GetMappingsJson.Should().NotBeNull();
 		strategy.GetMappingsJson!().Should().Contain("\"sku\"");
@@ -195,7 +195,7 @@ public class CompositeStrategyTests
 	public void StrategyPropagatesGetMappingSettingsWithAnalysisAndNormalizer()
 	{
 		var ctx = TestMappingContext.ProductCatalog.Context;
-		var strategy = IngestStrategies.Index<ProductCatalog>(ctx);
+		var strategy = IngestStrategy.Index<ProductCatalog>(ctx);
 
 		strategy.GetMappingSettings.Should().NotBeNull();
 		var settings = strategy.GetMappingSettings!();
@@ -210,7 +210,7 @@ public class CompositeStrategyTests
 	public void HashableArticleStrategyPropagatesHtmlContentAnalysis()
 	{
 		var ctx = TestMappingContext.HashableArticle.Context;
-		var strategy = IngestStrategies.Index<HashableArticle>(ctx);
+		var strategy = IngestStrategy.Index<HashableArticle>(ctx);
 
 		strategy.GetMappingsJson.Should().NotBeNull();
 		strategy.GetMappingsJson!().Should().Contain("\"html_content\"");
@@ -225,7 +225,7 @@ public class CompositeStrategyTests
 	public void SemanticArticleStrategyPropagatesSemanticContentAnalysis()
 	{
 		var ctx = TestMappingContext.SemanticArticle.Context;
-		var strategy = IngestStrategies.Index<SemanticArticle>(ctx);
+		var strategy = IngestStrategy.Index<SemanticArticle>(ctx);
 
 		strategy.GetMappingsJson.Should().NotBeNull();
 		strategy.GetMappingsJson!().Should().Contain("\"semantic_content\"");
@@ -240,7 +240,7 @@ public class CompositeStrategyTests
 	public void DataStreamStrategyPropagatesDataStreamType()
 	{
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
-		var strategy = IngestStrategies.DataStream<ServerMetricsEvent>(ctx);
+		var strategy = IngestStrategy.DataStream<ServerMetricsEvent>(ctx);
 
 		strategy.DataStreamType.Should().Be("logs");
 	}
@@ -250,8 +250,8 @@ public class CompositeStrategyTests
 	[Test]
 	public void V2IndexResolvesToSameTemplateNameAsV1()
 	{
-		var v1 = IngestStrategies.Index<ProductCatalog>(TestMappingContext.ProductCatalog.Context);
-		var v2 = IngestStrategies.Index<ProductCatalogV2>(TestMappingContext.ProductCatalogV2.Context);
+		var v1 = IngestStrategy.Index<ProductCatalog>(TestMappingContext.ProductCatalog.Context);
+		var v2 = IngestStrategy.Index<ProductCatalogV2>(TestMappingContext.ProductCatalogV2.Context);
 
 		v2.TemplateName.Should().Be(v1.TemplateName,
 			"V2 targets the same index so template name must match");
@@ -261,8 +261,8 @@ public class CompositeStrategyTests
 	[Test]
 	public void V2DataStreamResolvesToSameTemplateNameAsV1()
 	{
-		var v1 = IngestStrategies.DataStream<ServerMetricsEvent>(TestMappingContext.ServerMetricsEvent.Context);
-		var v2 = IngestStrategies.DataStream<ServerMetricsEventV2>(TestMappingContext.ServerMetricsEventV2.Context);
+		var v1 = IngestStrategy.DataStream<ServerMetricsEvent>(TestMappingContext.ServerMetricsEvent.Context);
+		var v2 = IngestStrategy.DataStream<ServerMetricsEventV2>(TestMappingContext.ServerMetricsEventV2.Context);
 
 		v2.TemplateName.Should().Be(v1.TemplateName,
 			"V2 targets the same data stream so template name must match");
@@ -272,8 +272,8 @@ public class CompositeStrategyTests
 	[Test]
 	public void V2CatalogResolvesToSameTemplateNameAsV1Catalog()
 	{
-		var v1 = IngestStrategies.Index<ProductCatalog>(TestMappingContext.ProductCatalogCatalog.Context);
-		var v2 = IngestStrategies.Index<ProductCatalogV2>(TestMappingContext.ProductCatalogV2Catalog.Context);
+		var v1 = IngestStrategy.Index<ProductCatalog>(TestMappingContext.ProductCatalogCatalog.Context);
+		var v2 = IngestStrategy.Index<ProductCatalogV2>(TestMappingContext.ProductCatalogV2Catalog.Context);
 
 		v2.TemplateName.Should().Be(v1.TemplateName);
 		v2.TemplateWildcard.Should().Be(v1.TemplateWildcard);
@@ -282,9 +282,9 @@ public class CompositeStrategyTests
 	[Test]
 	public void V2SettingsJsonDiffersFromV1()
 	{
-		var v1Settings = IngestStrategies.Index<ProductCatalog>(TestMappingContext.ProductCatalog.Context)
+		var v1Settings = IngestStrategy.Index<ProductCatalog>(TestMappingContext.ProductCatalog.Context)
 			.GetMappingSettings!();
-		var v2Settings = IngestStrategies.Index<ProductCatalogV2>(TestMappingContext.ProductCatalogV2.Context)
+		var v2Settings = IngestStrategy.Index<ProductCatalogV2>(TestMappingContext.ProductCatalogV2.Context)
 			.GetMappingSettings!();
 
 		v1Settings.Should().NotBe(v2Settings,

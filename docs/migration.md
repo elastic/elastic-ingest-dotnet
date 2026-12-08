@@ -30,7 +30,7 @@ options.BufferOptions.ExportRetryOnException = e => e is TimeoutException;
 
 Bootstrapping is a plan of steps now, and there is one way to run it.
 
-- `BootstrapStrategies` is `BootstrapPlans`, and what it returns is a `StepPlan` (`IBootstrapStrategy` and `DefaultBootstrapStrategy` are gone). Pass it where you passed the strategy: `IngestStrategies.Index<T>(tc, BootstrapPlans.IndexWithIlm("policy"))`.
+- `BootstrapStrategies` is `BootstrapPlans`, and what it returns is a `StepPlan` (`IBootstrapStrategy` and `DefaultBootstrapStrategy` are gone). Pass it where you passed the strategy: `IngestStrategy.Index<T>(tc, BootstrapPlans.IndexWithIlm("policy"))`.
 - A custom step derives from `BootstrapStep` instead of implementing `IBootstrapStep`. It reads what it needs from the `IngestContext` (`BootstrapKeys.Inputs`, `IsServerless`, `ChannelHash`) and says what it requires and provides, so a plan refuses steps in the wrong order when it is built. See [steps](concepts/steps.md).
 - `BootstrapContext` is `BootstrapInputs`, and the values steps used to set on it (`ChannelHash`, `MappingConflicts`) are keys of the context.
 - `DataStreamLifecycleStep` is gone: the retention is the argument of `DataStreamTemplateStep`, which `BootstrapPlans.DataStream("30d")` passes.
@@ -56,6 +56,7 @@ using var sync = IngestWorkflows.IncrementalSync<Product>(transport, primary, se
 
 ## Source
 
+- The static factory `IngestTarget` is `IngestTo` (`IngestTo.Index`, `IngestTo.DataStream`, `IngestTo.WiredStream`; the `For` is dropped), and `IngestStrategies` is `IngestStrategy` (`IngestStrategy.Context`, `.DataStream`, `.Index`, `.WiredStream`). `IngestTarget<T>`, the data they return, keeps its name.
 - Parameter names changed to match what they override: `ctx` is `cancellationToken` on `WaitToWriteAsync(CancellationToken)`, `events` is `currentBuffer` and `consumedBufferStatistics` is `statistics` on `RetryBuffer`, and the `@event` of `RetryEvent` and `RejectEvent` is `item`. Positional calls are not affected; a call that names the parameter is.
 - `ISyncOrchestrator<T>` is `IIngestRun<T>` (a run is one execution of a workflow), `ISyncOrchestratorContext` is `IIngestRunContext` and `IDeltaSyncOrchestrator<T>` is `IDeltaIngestRun<T>`. `IIngestRun<T>` no longer extends `IBufferedChannel<T>`: it declares `TryWrite`, `WaitToWriteAsync`, `TryWriteMany` and `WaitToWriteManyAsync` itself, and `DiagnosticsListener` is gone (it was always `null` on an orchestrator).
 - `IIngestRun<T>.DrainAllAsync` (`ISyncOrchestrator<T>` in 0.x) returns `Task<bool>` instead of `Task`.

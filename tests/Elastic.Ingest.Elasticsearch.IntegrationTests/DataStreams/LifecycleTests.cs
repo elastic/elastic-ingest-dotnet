@@ -47,7 +47,7 @@ public class LifecycleTests(IngestionCluster cluster) : IntegrationTestBase(clus
 	public async Task RetentionPeriodAppearsInTemplateBody()
 	{
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
-		var strategy = IngestStrategies.DataStream<ServerMetricsEvent>(ctx, "30d");
+		var strategy = IngestStrategy.DataStream<ServerMetricsEvent>(ctx, "30d");
 		var options = new IngestChannelOptions<ServerMetricsEvent>(Transport, strategy, ctx)
 		{
 			BufferOptions = new BufferOptions { OutboundBufferMaxSize = 1 }
@@ -123,7 +123,7 @@ public class LifecycleTests(IngestionCluster cluster) : IntegrationTestBase(clus
 			return; // ILM not available on this cluster (e.g. serverless)
 
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
-		var strategy = IngestStrategies.DataStream<ServerMetricsEvent>(ctx,
+		var strategy = IngestStrategy.DataStream<ServerMetricsEvent>(ctx,
 			BootstrapPlans.DataStreamWithIlm("logs-srvmetrics-policy"));
 		var options = new IngestChannelOptions<ServerMetricsEvent>(Transport, strategy, ctx)
 		{

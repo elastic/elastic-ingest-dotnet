@@ -134,7 +134,7 @@ var options = new IngestChannelOptions<KnowledgeArticle>(transport, ctx);
 using var channel = new IngestChannel<KnowledgeArticle>(options);
 
 // Pass to strategies
-var strategy = IngestStrategies.Index<KnowledgeArticle>(ctx);
+var strategy = IngestStrategy.Index<KnowledgeArticle>(ctx);
 
 // Resolve helpers
 ctx.ResolveIndexName(timestamp)   // time-stamped index name

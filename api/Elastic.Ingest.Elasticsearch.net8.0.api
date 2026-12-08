@@ -969,10 +969,10 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     bool Rollover(RolloverContext context)
     Task<bool> RolloverAsync(RolloverContext context, CancellationToken ctx = default)
 
-  static class IngestStrategies
+  static class IngestStrategy
+    static IIngestStrategy<TEvent> Context<TEvent>(ElasticsearchTypeContext tc, DateTimeOffset? batchTimestamp = default, string? indexNameOverride = null) where TEvent : class
     static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, StepPlan? bootstrap = null) where TEvent : class
     static IIngestStrategy<TEvent> DataStream<TEvent>(ElasticsearchTypeContext tc, string retention) where TEvent : class
-    static IIngestStrategy<TEvent> ForContext<TEvent>(ElasticsearchTypeContext tc, DateTimeOffset? batchTimestamp = default, string? indexNameOverride = null) where TEvent : class
     static IIngestStrategy<TEvent> Index<TEvent>(ElasticsearchTypeContext tc, StepPlan? bootstrap = null, DateTimeOffset? batchTimestamp = default, string? indexNameOverride = null) where TEvent : class
     static IIngestStrategy<TEvent> WiredStream<TEvent>(ElasticsearchTypeContext tc) where TEvent : class
 
@@ -989,16 +989,16 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     string TemplateName { get; }
     string TemplateWildcard { get; }
 
-  static class IngestTarget
-    static IngestTarget<TDocument> ForDataStream<TDocument>(string dataStreamName, string baseBulkPathAndQuery)
-    static IngestTarget<TDocument> ForIndex<TDocument>(ElasticsearchTypeContext typeContext, string indexFormat, string baseBulkPathAndQuery)
-    static IngestTarget<TDocument> ForWiredStream<TDocument>(string baseBulkPathAndQuery, WiredStreamIngestEndpoint endpoint = WiredStreamIngestEndpoint.Logs)
-    static IngestTarget<TDocument> ForWiredStream<TDocument>(string baseBulkPathAndQuery, string bulkPathPrefix)
-
   sealed class IngestTarget<TDocument>
     string BulkUrl { get; }
     string RefreshTargets { get; }
     BulkAction CreateBulkOperationHeader(TDocument document, string channelHash, Func<string, string, HashedBulkUpdate>? hashUpdate = null)
+
+  static class IngestTo
+    static IngestTarget<TDocument> DataStream<TDocument>(string dataStreamName, string baseBulkPathAndQuery)
+    static IngestTarget<TDocument> Index<TDocument>(ElasticsearchTypeContext typeContext, string indexFormat, string baseBulkPathAndQuery)
+    static IngestTarget<TDocument> WiredStream<TDocument>(string baseBulkPathAndQuery, WiredStreamIngestEndpoint endpoint = WiredStreamIngestEndpoint.Logs)
+    static IngestTarget<TDocument> WiredStream<TDocument>(string baseBulkPathAndQuery, string bulkPathPrefix)
 
   class LatestAndSearchAliasStrategy : IAliasStrategy
     LatestAndSearchAliasStrategy(string indexFormat)

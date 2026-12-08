@@ -9,7 +9,7 @@ namespace Elastic.Ingest.Elasticsearch.Strategies;
 
 /// <summary>
 /// Composed strategy that defines all behaviors for an <see cref="IngestChannel{TEvent}"/>.
-/// Use <see cref="IngestStrategies"/> factory methods to create common configurations,
+/// Use <see cref="IngestStrategy"/> factory methods to create common configurations,
 /// or implement directly for full control.
 /// </summary>
 public interface IIngestStrategy<TEvent> where TEvent : class

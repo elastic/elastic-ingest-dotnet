@@ -11,7 +11,7 @@ Index Lifecycle Management (ILM) automates rollover and data retention on self-m
 Use the `BootstrapPlans.DataStreamWithIlm` factory to create a strategy with an ILM policy:
 
 ```csharp
-var strategy = IngestStrategies.DataStream<LogEntry>(
+var strategy = IngestStrategy.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context,
     BootstrapPlans.DataStreamWithIlm("logs-policy", hotMaxAge: "7d", deleteMinAge: "90d"));
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
@@ -25,7 +25,7 @@ The `BootstrapPlans.DataStreamWithIlm` factory creates an `IlmPolicyStep` ordere
 For indices (not data streams), use `BootstrapPlans.IndexWithIlm`:
 
 ```csharp
-var strategy = IngestStrategies.Index<Product>(
+var strategy = IngestStrategy.Index<Product>(
     CatalogContext.Product.Context,
     BootstrapPlans.IndexWithIlm("products-policy", hotMaxAge: "30d", deleteMinAge: "180d"));
 var options = new IngestChannelOptions<Product>(transport, strategy, CatalogContext.Product.Context);
@@ -73,7 +73,7 @@ var bootstrap = StepPlan.Create(BootstrapKeys.Available,
     new ComponentTemplateStep("logs-policy"),
     new DataStreamTemplateStep()
 ]);
-var strategy = IngestStrategies.DataStream<LogEntry>(
+var strategy = IngestStrategy.DataStream<LogEntry>(
     LoggingContext.LogEntry.Context, bootstrap);
 var options = new IngestChannelOptions<LogEntry>(transport, strategy, LoggingContext.LogEntry.Context);
 ```

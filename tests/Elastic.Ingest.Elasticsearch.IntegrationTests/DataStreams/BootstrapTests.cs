@@ -113,7 +113,7 @@ public class BootstrapTests(IngestionCluster cluster) : IntegrationTestBase(clus
 	public async Task WithRetentionBootstrapsLifecycle()
 	{
 		var ctx = TestMappingContext.ServerMetricsEvent.Context;
-		var strategy = IngestStrategies.DataStream<ServerMetricsEvent>(ctx, "30d");
+		var strategy = IngestStrategy.DataStream<ServerMetricsEvent>(ctx, "30d");
 		var options = new IngestChannelOptions<ServerMetricsEvent>(Transport, strategy, ctx)
 		{
 			BufferOptions = new BufferOptions { OutboundBufferMaxSize = 1 }
