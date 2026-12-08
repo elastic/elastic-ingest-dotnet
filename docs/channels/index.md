@@ -32,7 +32,7 @@ await channel.WaitForDrainAsync(TimeSpan.FromSeconds(30), ctx);
 1. **Create**: instantiate with options (and optional `ElasticsearchTypeContext` for auto-configuration)
 2. **Bootstrap**: call `BootstrapElasticsearchAsync` to create templates and indices
 3. **Write**: use `TryWrite` (non-blocking) or `WaitToWriteAsync` (with backpressure) to buffer documents
-4. **Drain**: call `WaitForDrainAsync` to flush all buffered documents
+4. **Drain**: call `WaitForDrainAsync` to flush all buffered documents. It also **completes the channel**: the inbound side is closed, so `TryWrite` and `WaitToWriteAsync` return `false` afterwards and the channel cannot be used for a second run. Drain once, at the end; create a new channel for the next run
 5. **Alias** (optional): call `ApplyAliasesAsync` to swap aliases after indexing
 6. **Rollover** (optional): call `RolloverAsync` to trigger manual index rollover
 7. **Dispose**: the channel implements `IDisposable`
