@@ -429,6 +429,49 @@ flowchart LR
 | `CANCELLED-BACKFILL-STAYS-PENDING` | A backfill that was cancelled or failed is pending again, not swapped. |
 | `RESTART-REDETECTS-PENDING` | A restart finds the backfills that did not swap pending again, and the swapped ones stay swapped. |
 
+## Server task polling
+
+A reindex is polled on the reindex management API (`GET _reindex/{task}`) first. When that does not answer, because the cluster is older or the task is only known to the task API, the poll falls back to `GET _tasks/{task}`, and it stays there: the two answer in different shapes. A poll that says the task completed ends the polling. The monitors poll on the `TimeProvider`, so a test advances them with a fake clock.
+
+<!-- spec:task-poll -->
+```mermaid
+flowchart LR
+  classDef initial stroke:#495057,stroke-width:2px,stroke-dasharray: 3 3;
+  classDef terminal stroke:#0b7285,stroke-width:4px;
+  classDef deadlock stroke:#c92a2a,stroke-width:4px;
+  classDef truncated stroke:#f08c00,stroke-width:4px,stroke-dasharray: 5 5;
+  classDef note stroke:#868e96,stroke-dasharray: 3 3;
+  start((start));
+  start --> n0;
+  class start initial;
+  n0 -->|"ReindexApiAnswers"| n0;
+  n0 -->|"TaskApiAnswers"| n1;
+  n0 -->|"ReindexApiAnswersCompleted, TaskApiAnswersCompleted"| n2;
+  n0["ReindexApi"];
+  n1 -->|"ReindexApiAnswers, TaskApiAnswers"| n1;
+  n1 -->|"ReindexApiAnswersCompleted, TaskApiAnswersCompleted"| n2;
+  n1["TaskApi"];
+  n2["Completed"];
+  class n2 deadlock;
+  info["states: 3<br/>transitions: 8<br/>depth: 1<br/>terminal: 0<br/>deadlock: 1"];
+  class info note;
+  subgraph legend["Legend"]
+    legendTerminal["terminal"];
+    legendDeadlock["deadlock"];
+    legendTruncated["truncated"];
+  end
+  class legendTerminal terminal;
+  class legendDeadlock deadlock;
+  class legendTruncated truncated;
+```
+<!-- /spec:task-poll -->
+
+| Requirement | Says |
+|---|---|
+| `FALLBACK-IS-STICKY` | Once the reindex API did not answer, the task API is asked for the rest of the task. |
+| `COMPLETED-IS-FINAL` | A completed task is not polled again. |
+| `COMPLETION-ENDS-POLLING` | A poll that says the task completed ends the polling, whichever API answered. |
+
 ## Decisions that are not machines
 
 Two rules are pure functions with an exhaustive truth table instead of states:
