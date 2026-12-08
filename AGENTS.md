@@ -7,7 +7,7 @@ then `mise run <task>`. `mise tasks ls` lists them. Each task runs one target of
 | Task | What it does |
 |---|---|
 | `mise run build` | Clean, then build the solution (Release) |
-| `mise run test` | Build, then run the unit tests (Channels, Ingest.Elasticsearch, Mapping). The integration tests are not part of it |
+| `mise run test` | Build, then run the unit tests (Channels, Ingest.Elasticsearch, Mapping, Mapping.Generator). The integration tests are not part of it |
 | `mise run api` | Regenerate `api/*.api`, the committed public API per target framework |
 | `mise run verify-api` | Fail when `api/` does not match the build |
 | `mise run format` | Format the C# code with curb. CI fails a pull request that `mise run format-check` would change |

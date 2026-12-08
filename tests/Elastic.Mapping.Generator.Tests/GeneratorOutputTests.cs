@@ -1,0 +1,113 @@
+// Licensed to Elasticsearch B.V under one or more agreements.
+// Elasticsearch B.V licenses this file to you under the Apache 2.0 License.
+// See the LICENSE file in the project root for more information
+
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+
+namespace Elastic.Mapping.Generator.Tests;
+
+public class GeneratorOutputTests
+{
+	[Test]
+	public void Basic_context_emits_sources_that_compile()
+	{
+		var result = GeneratorHarness.Run(Sources.Basic);
+
+		result.GeneratorDiagnostics.Should().BeEmpty();
+		result.HintNames.Should().Contain("DemoContext.g.cs");
+		result.CompilationErrors.Should().BeEmpty(string.Join("\n", result.CompilationErrors));
+	}
+
+	[Test]
+	public void Two_contexts_emit_separate_files()
+	{
+		var result = GeneratorHarness.Run(Sources.Basic, Sources.Second);
+
+		result.HintNames.Should().Contain(["DemoContext.g.cs", "ShopContext.g.cs"]);
+		result.CompilationErrors.Should().BeEmpty(string.Join("\n", result.CompilationErrors));
+	}
+
+	[Test]
+	public void Output_is_deterministic()
+	{
+		var a = GeneratorHarness.Run(Sources.Basic, Sources.Second);
+		var b = GeneratorHarness.Run(Sources.Second, Sources.Basic);
+
+		a.HintNames.OrderBy(x => x).Should().Equal(b.HintNames.OrderBy(x => x));
+		foreach (var name in a.HintNames)
+			a.Source(name).Should().Be(b.Source(name), name);
+	}
+
+	[Test]
+	public void No_context_attribute_emits_nothing()
+	{
+		var result = GeneratorHarness.Run("namespace Demo; public partial class Plain { }");
+
+		result.HintNames.Should().BeEmpty();
+		result.GeneratorDiagnostics.Should().BeEmpty();
+	}
+
+	[Test]
+	public void Non_partial_context_does_not_throw()
+	{
+		var source = Sources.Basic.Replace("static partial class", "static class");
+		var result = GeneratorHarness.Run(source);
+
+		result.Run.Results.Single().Exception.Should().BeNull();
+		result.HintNames.Should().BeEmpty();
+	}
+
+	[Test]
+	[Arguments("[ElasticsearchMappingContext] public static partial class C;")]
+	[Arguments("[ElasticsearchMappingContext] [Index<Missing>] public static partial class C;")]
+	[Arguments("[ElasticsearchMappingContext(JsonContext = typeof(Nope))] [Index<object>] public static partial class C;")]
+	[Arguments("[ElasticsearchMappingContext] [Index<int>(Name = \"x\")] public static partial class C;")]
+	public void Malformed_input_does_not_throw(string declaration)
+	{
+		var result = GeneratorHarness.Run(Sources.Usings + "namespace Demo;\n" + declaration);
+
+		result.Run.Results.Single().Exception.Should().BeNull();
+	}
+
+	[Test]
+	public void Misuse_reports_EMAP001_and_EMAP002_at_the_call()
+	{
+		var result = GeneratorHarness.Run(Sources.Misuse);
+
+		var diagnostics = result.GeneratorDiagnostics.Where(d => d.Id.StartsWith("EMAP", StringComparison.Ordinal)).OrderBy(d => d.Id).ToList();
+		diagnostics.Select(d => d.Id).Should().Equal("EMAP001", "EMAP002");
+		diagnostics.Should().OnlyContain(d => d.Severity == DiagnosticSeverity.Error);
+		var text = Sources.Misuse;
+		diagnostics.Should().OnlyContain(d => d.Location.GetLineSpan().Path == "/src/File0.cs");
+		text.Substring(diagnostics[0].Location.SourceSpan.Start, diagnostics[0].Location.SourceSpan.Length).Should().Contain("meta.extra");
+		text.Substring(diagnostics[1].Location.SourceSpan.Start, diagnostics[1].Location.SourceSpan.Length).Should().Contain("name.sub");
+	}
+
+	[Test]
+	public void Correct_AddProperty_and_AddField_report_nothing()
+	{
+		var result = GeneratorHarness.Run(Sources.Valid);
+
+		result.GeneratorDiagnostics.Should().BeEmpty();
+		result.CompilationErrors.Should().BeEmpty(string.Join("\n", result.CompilationErrors));
+	}
+
+	[Test]
+	public void Duplicate_ai_enrichment_across_contexts_reports_ELASTIC001()
+	{
+		var result = GeneratorHarness.Run(Sources.DuplicateAi);
+
+		var diagnostic = result.GeneratorDiagnostics.Should().ContainSingle(d => d.Id == "ELASTIC001").Subject;
+		diagnostic.Severity.Should().Be(DiagnosticSeverity.Error);
+		diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture).Should().Contain("Page");
+	}
+
+	[Test]
+	public void Single_ai_enrichment_reports_nothing()
+	{
+		var result = GeneratorHarness.Run(Sources.DuplicateAi.Replace("[AiEnrichment<Page>(Role = \"r\", MatchField = \"url\")]\npublic static partial class ContextB", "public static partial class ContextB"));
+
+		result.GeneratorDiagnostics.Should().BeEmpty();
+	}
+}

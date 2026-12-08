@@ -43,7 +43,8 @@ let private testProjects =
       "tests/Elastic.Ingest.Elasticsearch.Tests"
       "tests/Elastic.Ingest.PublicApi.Tests"
       // unit tests that did not run in CI: the mapping source generator
-      "tests/Elastic.Mapping.Tests" ]
+      "tests/Elastic.Mapping.Tests"
+      "tests/Elastic.Mapping.Generator.Tests" ]
 
 [<EntryPoint>]
 let main argv =
