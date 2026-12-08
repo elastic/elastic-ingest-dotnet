@@ -80,26 +80,26 @@ public sealed class SyncDriver(ModelCluster cluster, SyncKind kind)
 		var requestsBefore = Cluster.Requests.Count;
 
 		ISyncOrchestrator<ModelDocument> orchestrator = Kind == SyncKind.Incremental
-			? new IncrementalSyncOrchestrator<ModelDocument>(Cluster.Transport, primary, secondary)
+			? IngestWorkflows.IncrementalSync<ModelDocument>(Cluster.Transport, primary, secondary, o =>
 			{
-				FixedBatchTimestamp = batch,
-				ForceReindex = forceReindex,
-				ConfigurePrimary = o => o.SerializerContext = ModelContext.Default,
-				ConfigureSecondary = o => o.SerializerContext = ModelContext.Default,
-				OnReindexProgress = (label, _) => progress.Add((label, "reindex")),
-				OnDeleteByQueryProgress = (label, _) => progress.Add((label, "delete-by-query")),
-			}
-			: new DeltaSyncOrchestrator<ModelDocument>(Cluster.Transport, primary, secondary)
+				o.BatchTimestamp = batch;
+				o.ForceReindex = forceReindex;
+				o.ConfigurePrimary = c => c.SerializerContext = ModelContext.Default;
+				o.ConfigureSecondary = c => c.SerializerContext = ModelContext.Default;
+				o.OnReindexProgress = (label, _) => progress.Add((label, "reindex"));
+				o.OnDeleteByQueryProgress = (label, _) => progress.Add((label, "delete-by-query"));
+			})
+			: IngestWorkflows.DeltaSync<ModelDocument>(Cluster.Transport, primary, secondary, o =>
 			{
-				FixedBatchTimestamp = batch,
-				ConfigurePrimary = o => o.SerializerContext = ModelContext.Default,
-				ConfigureSecondary = o => o.SerializerContext = ModelContext.Default,
-				OnReindexProgress = (label, _) => progress.Add((label, "reindex")),
-			};
+				o.BatchTimestamp = batch;
+				o.ConfigurePrimary = c => c.SerializerContext = ModelContext.Default;
+				o.ConfigureSecondary = c => c.SerializerContext = ModelContext.Default;
+				o.OnReindexProgress = (label, _) => progress.Add((label, "reindex"));
+			});
 		using var _ = orchestrator;
 
 		var context = await orchestrator.StartAsync(method);
-		if (orchestrator is DeltaSyncOrchestrator<ModelDocument> delta)
+		if (orchestrator is IDeltaSyncOrchestrator<ModelDocument> delta)
 			await foreach (var step in delta.BackfillRolledOverIndicesAsync())
 				progress.Add((step.Label, "backfill"));
 

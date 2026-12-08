@@ -34,6 +34,12 @@ public interface ISyncOptions<TEvent> where TEvent : class
 	/// </summary>
 	AiIndexActor? Provenance { get; set; }
 
+	/// <summary>
+	/// Pins the batch timestamp of the run, which is stamped on every document and names the index a rollover creates (to the second). Unset it is the
+	/// time the workflow was created. Pin it to make a run deterministic in a test, or to keep two runs that start in the same second apart.
+	/// </summary>
+	DateTimeOffset? BatchTimestamp { get; set; }
+
 	/// <summary>Optional configuration callback for the primary channel options.</summary>
 	Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
 
@@ -81,6 +87,7 @@ internal sealed class IncrementalSyncOptions<TEvent> : IIncrementalSyncOptions<T
 	public string? LastUpdatedField { get; set; }
 	public string? BatchIndexDateField { get; set; }
 	public AiIndexActor? Provenance { get; set; }
+	public DateTimeOffset? BatchTimestamp { get; set; }
 	public Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
 	public Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
 	public Action<string, ReindexProgress>? OnReindexProgress { get; set; }
@@ -95,6 +102,7 @@ internal sealed class DeltaSyncOptions<TEvent> : IDeltaSyncOptions<TEvent> where
 	public string? LastUpdatedField { get; set; }
 	public string? BatchIndexDateField { get; set; }
 	public AiIndexActor? Provenance { get; set; }
+	public DateTimeOffset? BatchTimestamp { get; set; }
 	public Action<IngestChannelOptions<TEvent>>? ConfigurePrimary { get; set; }
 	public Action<IngestChannelOptions<TEvent>>? ConfigureSecondary { get; set; }
 	public Action<string, ReindexProgress>? OnReindexProgress { get; set; }
