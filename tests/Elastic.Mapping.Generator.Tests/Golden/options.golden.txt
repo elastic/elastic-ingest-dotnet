@@ -179,7 +179,7 @@ static partial class TaggedContext
 		public FieldMappings FieldMapping { get; } = new();
 
 		/// <summary>Property names marked with [JsonIgnore].</summary>
-		public global::System.Collections.Generic.IReadOnlySet<string> IgnoredProperties { get; } = new global::System.Collections.Generic.HashSet<string>();
+		public global::System.Collections.Generic.IReadOnlyCollection<string> IgnoredProperties { get; } = new global::System.Collections.Generic.HashSet<string>();
 
 		/// <summary>Gets PropertyInfo lookup keyed by field name (for deserialization).</summary>
 		public global::System.Collections.Generic.Dictionary<string, global::System.Reflection.PropertyInfo> GetPropertyMap() => new()
@@ -193,7 +193,7 @@ static partial class TaggedContext
 		};
 
 		/// <summary>Property names that map to text fields.</summary>
-		public global::System.Collections.Generic.IReadOnlySet<string> TextFields { get; } = new global::System.Collections.Generic.HashSet<string>
+		public global::System.Collections.Generic.IReadOnlyCollection<string> TextFields { get; } = new global::System.Collections.Generic.HashSet<string>
 		{
 			"Body",
 		};

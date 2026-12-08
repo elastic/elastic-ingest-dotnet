@@ -206,7 +206,7 @@ static partial class AlphaContext
 		public FieldMappings FieldMapping { get; } = new();
 
 		/// <summary>Property names marked with [JsonIgnore].</summary>
-		public global::System.Collections.Generic.IReadOnlySet<string> IgnoredProperties { get; } = new global::System.Collections.Generic.HashSet<string>();
+		public global::System.Collections.Generic.IReadOnlyCollection<string> IgnoredProperties { get; } = new global::System.Collections.Generic.HashSet<string>();
 
 		/// <summary>Gets PropertyInfo lookup keyed by field name (for deserialization).</summary>
 		public global::System.Collections.Generic.Dictionary<string, global::System.Reflection.PropertyInfo> GetPropertyMap() => new()
@@ -218,7 +218,7 @@ static partial class AlphaContext
 		};
 
 		/// <summary>Property names that map to text fields.</summary>
-		public global::System.Collections.Generic.IReadOnlySet<string> TextFields { get; } = new global::System.Collections.Generic.HashSet<string>();
+		public global::System.Collections.Generic.IReadOnlyCollection<string> TextFields { get; } = new global::System.Collections.Generic.HashSet<string>();
 
 		/// <summary>Gets type field metadata for this resolver.</summary>
 		public global::Elastic.Mapping.TypeFieldMetadata GetTypeFieldMetadata() => new(
@@ -440,7 +440,7 @@ static partial class BetaContext
 		public FieldMappings FieldMapping { get; } = new();
 
 		/// <summary>Property names marked with [JsonIgnore].</summary>
-		public global::System.Collections.Generic.IReadOnlySet<string> IgnoredProperties { get; } = new global::System.Collections.Generic.HashSet<string>();
+		public global::System.Collections.Generic.IReadOnlyCollection<string> IgnoredProperties { get; } = new global::System.Collections.Generic.HashSet<string>();
 
 		/// <summary>Gets PropertyInfo lookup keyed by field name (for deserialization).</summary>
 		public global::System.Collections.Generic.Dictionary<string, global::System.Reflection.PropertyInfo> GetPropertyMap() => new()
@@ -452,7 +452,7 @@ static partial class BetaContext
 		};
 
 		/// <summary>Property names that map to text fields.</summary>
-		public global::System.Collections.Generic.IReadOnlySet<string> TextFields { get; } = new global::System.Collections.Generic.HashSet<string>();
+		public global::System.Collections.Generic.IReadOnlyCollection<string> TextFields { get; } = new global::System.Collections.Generic.HashSet<string>();
 
 		/// <summary>Gets type field metadata for this resolver.</summary>
 		public global::Elastic.Mapping.TypeFieldMetadata GetTypeFieldMetadata() => new(
