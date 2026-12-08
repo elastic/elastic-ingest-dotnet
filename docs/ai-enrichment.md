@@ -13,36 +13,26 @@ AI enrichment is the last step of the path. It builds on parts you have met befo
 
 ## How it works
 
-```
-                          ┌─────────────────────┐
-                          │  Your indexing code  │
-                          │  (IngestChannel or   │
-                          │   IncrementalSync)   │
-                          └─────────┬───────────┘
-                                    │ TryWrite(doc)
-                                    ▼
-                          ┌─────────────────────┐
-                          │   Target Index       │
-                          │   (ai-docs-secondary)│
-                          └─────────┬───────────┘
-                                    │
-              ┌─────────────────────┼─────────────────────┐
-              │         AiEnrichmentOrchestrator           │
-              │                                            │
-              │  1. Query target for unenriched docs       │
-              │  2. Call LLM for each stale field           │
-              │  3. Upsert results into lookup index       │
-              │  4. Execute enrich policy                  │
-              │  5. _update_by_query with pipeline          │
-              │         to backfill target                 │
-              └──────┬──────────────┬──────────────────────┘
-                     │              │
-                     ▼              ▼
-           ┌──────────────┐  ┌───────────────────┐
-           │ Lookup Index  │  │ Inference Endpoint│
-           │ (persistent   │  │ (_inference/      │
-           │  cache)       │  │  completion/...)   │
-           └──────────────┘  └───────────────────┘
+```mermaid
+flowchart TD
+  code["Your indexing code<br/>(IngestChannel or incremental sync)"]
+  target[("Target index<br/>(ai-docs-secondary)")]
+  subgraph orch["AiEnrichmentOrchestrator"]
+    direction TB
+    s1["1. Query the target for unenriched documents"]
+    s2["2. Run ES|QL COMPLETION queries for the stale fields"]
+    s3["3. Upsert the results into the lookup index"]
+    s4["4. Execute the enrich policy"]
+    s5["5. _update_by_query with the pipeline<br/>to backfill the target"]
+    s1 --> s2 --> s3 --> s4 --> s5
+  end
+  lookup[("Lookup index<br/>(persistent cache)")]
+  inference["Inference endpoint<br/>(used by ES|QL COMPLETION)"]
+  code -->|"TryWrite(doc)"| target
+  target --> s1
+  s2 --> inference
+  s3 --> lookup
+  s5 --> target
 ```
 
 The lookup index survives index rollovers — when your target index is recreated, the orchestrator detects documents still needing enrichment and backfills them from the existing cache without re-calling the LLM.
@@ -79,6 +69,8 @@ The ingest pipeline runs on every document passing through it. It has two proces
 1. **Enrich processor** — executes the enrich policy, joining the lookup row into a temporary `_enrich` field on the document.
 2. **Script processor** — copies each AI field from `_enrich` into the document's top-level fields (only if present), then removes `_enrich`.
 
+:::{dropdown} The generated script
+
 The generated script looks like:
 
 ```painless
@@ -93,6 +85,7 @@ if (e.ai_questions != null) {
 }
 ctx.remove('_enrich');
 ```
+:::
 
 Because each field is copied independently and carries its own prompt hash, the pipeline applies whatever subset of fields exists in the lookup — it doesn't require all fields to be present.
 
@@ -100,29 +93,16 @@ Because each field is copied independently and carries its own prompt hash, the 
 
 `EnrichAsync` is designed to run **after** indexing completes. Your documents are already in the target index, but they don't yet have AI fields. Here's the sequence:
 
-```
-EnrichAsync(targetIndex)
-│
-├─ 1. Query target index for candidates
-│     WHERE ai_summary is missing
-│        OR ai_summary_ph != current hash
-│        OR ai_questions is missing
-│        OR ai_questions_ph != current hash
-│
-├─ 2. For each candidate, call the LLM
-│     Only for the stale fields (not all fields)
-│
-├─ 3. Bulk upsert results into the lookup index
-│     One row per match field value (e.g. per URL)
-│
-├─ 4. Execute the enrich policy
-│     Elasticsearch snapshots the lookup into a fast system index
-│
-└─ 5. _update_by_query with pipeline on the target index
-      Runs the ingest pipeline over every document matching
-      the staleness query — the pipeline joins from the
-      freshly-snapshotted lookup and writes the AI fields
-      directly onto the existing documents
+```mermaid
+flowchart TD
+  start(["EnrichAsync(targetIndex)"])
+  q["1. Query the target index for candidates<br/>a field is missing, or its prompt hash differs from the current hash"]
+  llm["2. For each candidate, run an ES|QL COMPLETION query<br/>only for the stale fields, not all fields"]
+  upsert["3. Bulk upsert the results into the lookup index<br/>one row per match field value, for example per URL"]
+  refresh["Refresh the lookup index"]
+  policy["4. Execute the enrich policy<br/>Elasticsearch snapshots the lookup into a fast system index"]
+  uq["5. _update_by_query with the pipeline on the target index<br/>the pipeline joins from the snapshotted lookup and writes<br/>the AI fields onto the existing documents"]
+  start --> q --> llm --> upsert --> refresh --> policy --> uq
 ```
 
 Step 5 is the key: `_update_by_query` re-processes documents **in place** through the ingest pipeline. It doesn't re-index them from your source data. It reads each matching document from the target index, runs it through the pipeline (which joins from the lookup), and writes it back with the AI fields populated. Documents that already have current enrichments are not matched by the staleness query and are left untouched.
@@ -131,8 +111,8 @@ This means `EnrichAsync` is safe to call repeatedly — it's idempotent. On the 
 
 ## Setup
 
-### 1. Annotate your document
-
+:::::{stepper}
+::::{step} Annotate your document
 Mark input fields (sent to the LLM) with `[AiInput]` and output fields (generated by the LLM) with `[AiField]`:
 
 ```csharp
@@ -165,9 +145,8 @@ public partial class DocumentationPage
     public string[]? AiQuestions { get; set; }
 }
 ```
-
-### 2. Register on your mapping context
-
+::::
+::::{step} Register on your mapping context
 Add an `[AiEnrichment<T>]` attribute alongside your index definitions. The lookup index name is automatically derived from the `WriteAlias` of the first matching `[Index<T>]` — so if your alias contains an environment segment (e.g. `docs-prod-secondary`), the AI cache index will too (`docs-prod-secondary-ai-cache`).
 
 ```csharp
@@ -201,10 +180,11 @@ The generated provider includes:
 - Prompt building (JSON schema constrained, per-field)
 - Response parsing (extracts fields + writes prompt hashes)
 - Lookup index mapping, enrich policy, and ingest pipeline JSON
-
-### 3. Wire up the orchestrator
-
+::::
+::::{step} Wire up the orchestrator
 The `AiEnrichmentOrchestrator` needs an `ITransport` and the generated provider. Use it in two phases: **initialize** before indexing, **enrich** after.
+::::
+:::::
 
 ## Minimal setup with IngestChannel
 
@@ -285,18 +265,18 @@ await enrichment.CleanupOrphanedAsync(secondaryAlias);
 | `MaxEnrichmentsPerRun` | 100 | Hard cap per run. Coverage grows across repeated deploys. |
 | `MaxConcurrency` | 4 | Concurrent LLM inference calls via `SemaphoreSlim`. |
 | `QueryBatchSize` | 50 | Documents fetched per `search_after` page. |
-| `InferenceEndpointId` | `.gp-llm-v2-completion` | Elasticsearch inference endpoint for `_inference/completion`. |
+| `InferenceEndpointId` | `.gp-llm-v2-completion` | Elasticsearch inference endpoint that the ES\|QL `COMPLETION` command uses. |
 
 ## Per-field prompt hashing
 
 Each `[AiField]` description is SHA-256 hashed at compile time. The hash is stored alongside the enriched value in both the lookup index and the target index (as `{field}_ph` fields). When you change a field's description, only that field is regenerated — other fields keep their cached values.
 
-```
-Document in target:  { "ai_summary_ph": "abc123", "ai_questions_ph": "def456" }
-Current hashes:      { "ai_summary": "abc123",    "ai_questions": "xyz789" }
-                                     ✓ current                    ✗ stale
-→ Only ai_questions is sent to the LLM
-```
+| Field | Hash in the target document | Current hash | State |
+|-------|-----------------------------|--------------|-------|
+| `ai_summary` | `abc123` | `abc123` | Current, kept as is |
+| `ai_questions` | `def456` | `xyz789` | Stale, sent to the LLM again |
+
+Only `ai_questions` is sent to the LLM.
 
 This works because the prompt hash travels through the entire pipeline:
 
