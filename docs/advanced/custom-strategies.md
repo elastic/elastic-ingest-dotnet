@@ -49,7 +49,7 @@ public class CustomPipelineStep : BootstrapStep
 
 ## Where documents go
 
-There is no interface to implement for the per-document bulk action. An `IngestTarget<T>` is data, created by `IngestTo.Index`, `ForDataStream` and `ForWiredStream`. The id, the content hash and the timestamp of a document come from `[Id]`, `[ContentHash]` and `[Timestamp]` on the document type, through the `ElasticsearchTypeContext`. See [ingest targets](../concepts/targets.md).
+There is no interface to implement for the per-document bulk action. An `IngestTarget<T>` is data, created by `IngestTarget.Index`, `ForDataStream` and `ForWiredStream`. The id, the content hash and the timestamp of a document come from `[Id]`, `[ContentHash]` and `[Timestamp]` on the document type, through the `ElasticsearchTypeContext`. See [ingest targets](../concepts/targets.md).
 
 ## Key patterns
 

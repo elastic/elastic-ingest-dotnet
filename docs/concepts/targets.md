@@ -19,7 +19,7 @@ public sealed class IngestTarget<TDocument>
 }
 ```
 
-`IngestTo.Index`, `IngestTo.DataStream` and `IngestTo.WiredStream` create one: `IngestTo` says where documents go. `IngestStrategy` (the factory class) then composes a target with a bootstrap plan and the alias and rollover services into the `IIngestStrategy<T>` a channel takes. `IngestStrategy.Context` picks the right one from the `EntityTarget` of the type context. There is no interface to implement: the document id and the content hash come from `[Id]` and `[ContentHash]` on the document type, through the type context.
+`IngestTarget.Index`, `IngestTarget.DataStream` and `IngestTarget.WiredStream` create one. `IngestStrategy` (the factory class) then composes a target with a bootstrap plan and the alias and rollover services into the `IIngestStrategy<T>` a channel takes. `IngestStrategy.Context` picks the right one from the `EntityTarget` of the type context. There is no interface to implement: the document id and the content hash come from `[Id]` and `[ContentHash]` on the document type, through the type context.
 
 `BulkAction` is a small struct (`Index`, `Create`, `Update`, `Delete`, `ScriptedHashUpsert`, plus `WithRequireAlias` and `WithDynamicTemplates`), so returning one per document does not allocate. The `BulkOperationHeader` classes still work: they convert implicitly to `BulkAction`.
 

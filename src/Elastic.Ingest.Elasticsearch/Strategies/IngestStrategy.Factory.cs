@@ -37,7 +37,7 @@ public static class IngestStrategy
 		new IngestStrategy<TEvent>(
 			tc,
 			bootstrap ?? BootstrapPlans.DataStream(),
-			IngestTo.DataStream<TEvent>(tc.ResolveDataStreamName(), DefaultBulkPathAndQuery),
+			IngestTarget.DataStream<TEvent>(tc.ResolveDataStreamName(), DefaultBulkPathAndQuery),
 			new NoAliasStrategy()
 		);
 
@@ -75,7 +75,7 @@ public static class IngestStrategy
 			indexFormat = tc.ResolveIndexFormat(batchDate);
 		}
 
-		var target = IngestTo.Index<TEvent>(tc, indexFormat, DefaultBulkPathAndQuery);
+		var target = IngestTarget.Index<TEvent>(tc, indexFormat, DefaultBulkPathAndQuery);
 		var resolveAliasStrategy = ResolveAliasStrategy(tc);
 
 		return new IngestStrategy<TEvent>(tc, bootstrap, target, resolveAliasStrategy);
@@ -89,7 +89,7 @@ public static class IngestStrategy
 		new IngestStrategy<TEvent>(
 			tc,
 			BootstrapPlans.None(),
-			IngestTo.WiredStream<TEvent>(DefaultBulkPathAndQuery, tc.WiredStreamIngestEndpoint),
+			IngestTarget.WiredStream<TEvent>(DefaultBulkPathAndQuery, tc.WiredStreamIngestEndpoint),
 			new NoAliasStrategy()
 		);
 

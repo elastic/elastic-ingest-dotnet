@@ -38,7 +38,7 @@ public class IngestTargetTests
 	public void ADataStreamTargetCreatesEveryDocumentWithoutAnIndexName() =>
 		Gen.Select(OptionalText, OptionalText, Gen.String[Gen.Char.AlphaNumeric, 0, 8]).Sample((id, hash, channelHash) =>
 		{
-			var target = IngestTo.DataStream<Doc>("logs-app-default", Bulk);
+			var target = IngestTarget.DataStream<Doc>("logs-app-default", Bulk);
 
 			target.BulkUrl.Should().Be($"logs-app-default/{Bulk}");
 			target.RefreshTargets.Should().Be("logs-app-default");
@@ -54,7 +54,7 @@ public class IngestTargetTests
 	[Arguments(WiredStreamIngestEndpoint.LogsOtel, "logs.otel")]
 	public void AWiredStreamTargetWritesThroughTheBulkPathOfItsEndpoint(WiredStreamIngestEndpoint endpoint, string prefix)
 	{
-		var target = IngestTo.WiredStream<Doc>(Bulk, endpoint);
+		var target = IngestTarget.WiredStream<Doc>(Bulk, endpoint);
 
 		target.BulkUrl.Should().Be($"{prefix}/{Bulk}");
 		target.RefreshTargets.Should().Be(prefix);
@@ -65,7 +65,7 @@ public class IngestTargetTests
 	public void AnIndexTargetIndexesADocumentWithAnIdAndCreatesOneWithout() =>
 		Gen.Select(OptionalText, Gen.Bool).Sample((id, hasId) =>
 		{
-			var target = IngestTo.Index<Doc>(Context(hasId, withHash: false), "docs", Bulk);
+			var target = IngestTarget.Index<Doc>(Context(hasId, withHash: false), "docs", Bulk);
 
 			target.BulkUrl.Should().Be($"docs/{Bulk}", "a fixed index name goes into the URL");
 			target.RefreshTargets.Should().Be("docs");
@@ -86,7 +86,7 @@ public class IngestTargetTests
 	[Test]
 	public void AnIndexTargetWithAFormatPutsTheIndexNameOnTheOperationAndRefreshesAWildcard()
 	{
-		var target = IngestTo.Index<Doc>(Context(withId: true, withHash: false), "docs-{0:yyyy.MM.dd}", Bulk);
+		var target = IngestTarget.Index<Doc>(Context(withId: true, withHash: false), "docs-{0:yyyy.MM.dd}", Bulk);
 
 		target.BulkUrl.Should().Be(Bulk);
 		target.RefreshTargets.Should().Be("docs-*");
@@ -98,7 +98,7 @@ public class IngestTargetTests
 	public void ADocumentWithAContentHashIsWrittenWithTheScriptedHashUpsertOfTheCombinedHash() =>
 		Gen.Select(Gen.String[Gen.Char.AlphaNumeric, 1, 8], Gen.String[Gen.Char.AlphaNumeric, 1, 8], Gen.String[Gen.Char.AlphaNumeric, 1, 8]).Sample((id, hash, channelHash) =>
 		{
-			var target = IngestTo.Index<Doc>(Context(withId: true, withHash: true), "docs", Bulk);
+			var target = IngestTarget.Index<Doc>(Context(withId: true, withHash: true), "docs", Bulk);
 
 			var action = target.CreateBulkOperationHeader(new Doc(id, hash), channelHash);
 
@@ -112,7 +112,7 @@ public class IngestTargetTests
 	[Test]
 	public void TheHashUpdateOfTheCallerDecidesWhatAMatchDoes()
 	{
-		var target = IngestTo.Index<Doc>(Context(withId: true, withHash: true), "docs", Bulk);
+		var target = IngestTarget.Index<Doc>(Context(withId: true, withHash: true), "docs", Bulk);
 
 		var action = target.CreateBulkOperationHeader(new Doc("1", "h"), "c", (field, hash) => new HashedBulkUpdate(field, hash, "ctx._source.x = 1", null));
 
@@ -123,7 +123,7 @@ public class IngestTargetTests
 	[Test]
 	public void WithoutAChannelHashADocumentIsNotHashUpserted()
 	{
-		var target = IngestTo.Index<Doc>(Context(withId: true, withHash: true), "docs", Bulk);
+		var target = IngestTarget.Index<Doc>(Context(withId: true, withHash: true), "docs", Bulk);
 
 		target.CreateBulkOperationHeader(new Doc("1", "h"), "").Kind.Should().Be(BulkActionKind.Index);
 	}

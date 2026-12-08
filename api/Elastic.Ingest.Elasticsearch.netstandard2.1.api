@@ -977,16 +977,16 @@ namespace Elastic.Ingest.Elasticsearch.Strategies
     string TemplateName { get; }
     string TemplateWildcard { get; }
 
-  sealed class IngestTarget<TDocument>
-    string BulkUrl { get; }
-    string RefreshTargets { get; }
-    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash, Func<string, string, HashedBulkUpdate>? hashUpdate = null)
-
-  static class IngestTo
+  static class IngestTarget
     static IngestTarget<TDocument> DataStream<TDocument>(string dataStreamName, string baseBulkPathAndQuery)
     static IngestTarget<TDocument> Index<TDocument>(ElasticsearchTypeContext typeContext, string indexFormat, string baseBulkPathAndQuery)
     static IngestTarget<TDocument> WiredStream<TDocument>(string baseBulkPathAndQuery, WiredStreamIngestEndpoint endpoint = WiredStreamIngestEndpoint.Logs)
     static IngestTarget<TDocument> WiredStream<TDocument>(string baseBulkPathAndQuery, string bulkPathPrefix)
+
+  sealed class IngestTarget<TDocument>
+    string BulkUrl { get; }
+    string RefreshTargets { get; }
+    BulkAction CreateBulkOperationHeader(TDocument document, string channelHash, Func<string, string, HashedBulkUpdate>? hashUpdate = null)
 
   class LatestAndSearchAliasStrategy : IAliasStrategy
     LatestAndSearchAliasStrategy(string indexFormat)

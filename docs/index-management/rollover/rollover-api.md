@@ -14,7 +14,7 @@ To use manual rollover, compose a full `IngestStrategy<T>` that includes `Manual
 var strategy = new IngestStrategy<LogEntry>(
     LoggingContext.LogEntry.Context,
     BootstrapPlans.DataStream(),
-    IngestTo.DataStream<LogEntry>("logs-myapp-production", "_bulk"),
+    IngestTarget.DataStream<LogEntry>("logs-myapp-production", "_bulk"),
     new NoAliasStrategy(),
     new ManualRolloverStrategy()
 );
