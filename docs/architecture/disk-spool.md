@@ -99,7 +99,9 @@ A segment is sealed when the next frame would pass `SegmentMaxBytes` (64 MiB by 
 
 ## Bounds
 
-`MaxBytes` bounds the segments, and `MaxAge` the age of what is kept. When the disk bound is reached, `FullMode` says what happens, and it is a transition of the [spool machine](#the-spool): `Wait` holds the inbound loop, so the inbound channel fills and `BoundedChannelFullMode` applies; `DropOldest` evicts the oldest sealed segment and counts its records; `DropNewest` exports the batch from memory only and counts it as not durable. A write error such as a full volume is treated as a full spool, and never throws into the application.
+`MaxBytes` is the most the spool takes on disk, and it is a hard limit: it covers every file in the directory, the segments, the checkpoint and the dead letter queue. A segment counts at the size it is allocated with (the full `SegmentMaxBytes` for a preallocated or memory mapped one), and a new segment is opened only when it fits, so the directory never grows past `MaxBytes`, not even by one segment. The options are checked when the spool is created: `MaxBytes` must hold at least two segments, so that one can be written while the other is read. `DeadLetterMaxBytes` is the share of `MaxBytes` the dead letter queue may use (a tenth by default), and the segments get the rest. `MinFreeDiskBytes` adds a floor on the free space of the volume: a spool whose volume has less free space than that is full, whatever it has used. `MaxAge` bounds the age of what is kept.
+
+When a bound is reached, `FullMode` says what happens, and it is a transition of [the spool machine](#the-spool): `Wait` holds the inbound loop, so the inbound channel fills and `BoundedChannelFullMode` applies; `DropOldest` evicts the oldest sealed segment and counts its records; `DropNewest` exports the batch from memory only and counts it as not durable. A write error such as a full volume is treated as a full spool, and never throws into the application. The used bytes, the limit and the free space are metrics, so a spool that nears its limit shows before it is full.
 
 ## Durability
 
