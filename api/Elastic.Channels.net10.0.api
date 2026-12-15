@@ -1,15 +1,17 @@
 assembly Elastic.Channels
 using System: Action, Action<,>, Action<>, Exception, Func<,>, TimeProvider
-using struct System: ArraySegment<>, TimeSpan
-using interface System: IDisposable
-using System.Collections.Generic: IAsyncEnumerable<>, ICollection<>, IEnumerable<>, IReadOnlyCollection<>, List<>
+using struct System: ArraySegment<>, ReadOnlyMemory<>, ReadOnlySpan<>, Span<>, TimeSpan
+using interface System: IComparable<>, IDisposable, IEquatable<>
+using System.Buffers: IBufferWriter<>
+using struct System.Buffers: ReadOnlySequence<>
+using System.Collections.Generic: IAsyncEnumerable<>, ICollection<>, IEnumerable<>, IReadOnlyCollection<>, IReadOnlyList<>, List<>
 using struct System.Collections.Generic: KeyValuePair<,>
 using System.Threading: CancellationTokenSource, CountdownEvent
 using struct System.Threading: CancellationToken
 using System.Threading.Channels: ChannelWriter<>
 using struct System.Threading.Channels: BoundedChannelFullMode
 using System.Threading.Tasks: Task<>
-using struct System.Threading.Tasks: ValueTask<>
+using struct System.Threading.Tasks: ValueTask, ValueTask<>
 
 namespace Elastic.Channels
   sealed class AdaptiveConcurrency
@@ -33,6 +35,7 @@ namespace Elastic.Channels
     TimeSpan OutboundBufferMaxLifetime { get; set; }
     int OutboundBufferMaxSize { get; set; }
     ExportConcurrencyLimiter? SharedExportLimiter { get; set; }
+    IChannelSpool? Spool { get; set; }
     TimeProvider TimeProvider { get; set; }
     CountdownEvent? WaitHandle { get; set; }
 
@@ -51,16 +54,20 @@ namespace Elastic.Channels
     int MaxConcurrency { get; }
     TChannelOptions Options { get; }
     bool OutboundStarted { get; }
+    protected virtual bool SupportsRecords { get; }
     protected CancellationTokenSource TokenSource { get; }
+    protected virtual void ClassifyRecords(TResponse response, RecordBatch batch, Span<RecordResult> results)
     virtual void Dispose()
     protected abstract Task<TResponse> ExportAsync(ArraySegment<TEvent> buffer, CancellationToken ctx = default)
     protected virtual TimeSpan ExportBackoff(int attempt, TResponse? response)
+    protected virtual Task<TResponse> ExportRecordsAsync(RecordBatch batch, CancellationToken ctx = default)
     Task<IngestAllResult> IngestAllAsync(IAsyncEnumerable<TEvent> source, int? maxConcurrency, Action<IngestProgress>? onProgress, CancellationToken ctx = default)
     Task<IngestAllResult> IngestAllAsync(IAsyncEnumerable<TEvent> source, int? maxConcurrency = default, CancellationToken ctx = default)
     Task<IngestAllResult> IngestAllAsync(IEnumerable<TEvent> source, int? maxConcurrency, Action<IngestProgress>? onProgress, CancellationToken ctx = default)
     Task<IngestAllResult> IngestAllAsync(IEnumerable<TEvent> source, int? maxConcurrency = default, CancellationToken ctx = default)
     IAsyncEnumerable<IngestProgress> IngestAllProgressAsync(IAsyncEnumerable<TEvent> source, int? maxConcurrency = default, CancellationToken ctx = default)
     IAsyncEnumerable<IngestProgress> IngestAllProgressAsync(IEnumerable<TEvent> source, int? maxConcurrency = default, CancellationToken ctx = default)
+    protected virtual bool IsRequestFailure(TResponse response)
     protected void NotifyItemExceedsBytesBudget(TEvent event, long bytes)
     protected virtual ArraySegment<TEvent> RetryBuffer(TResponse response, ArraySegment<TEvent> currentBuffer, IWriteTrackingBuffer statistics)
     override string ToString()
@@ -71,6 +78,7 @@ namespace Elastic.Channels
     virtual Task<bool> WaitToWriteAsync(TEvent item, CancellationToken ctx = default)
     override ValueTask<bool> WaitToWriteAsync(CancellationToken cancellationToken = default)
     Task<bool> WaitToWriteManyAsync(IEnumerable<TEvent> events, CancellationToken ctx = default)
+    protected virtual void WriteRecord(TEvent item, IBufferWriter<byte> writer)
 
   abstract class ChannelOptionsBase<TEvent, TResponse> : IChannelCallbacks<TEvent, TResponse>
     protected ChannelOptionsBase()
@@ -223,3 +231,72 @@ namespace Elastic.Channels.Diagnostics
       long? Id { get; set; }
     class NoopResponse
       NoopResponse()
+
+namespace Elastic.Channels.Spool
+  interface IChannelSpool : IDisposable
+    ValueTask<SpoolAppend> AppendAsync(RecordBatch batch, CancellationToken ctx)
+    void Complete(SpoolLease lease, IReadOnlyList<RecordResult> results, bool requestFailed)
+    void CompleteAdding()
+    ValueTask FlushAsync(CancellationToken ctx)
+    ValueTask<SpoolLease?> LeaseAsync(CancellationToken ctx)
+    ValueTask<SpoolRecovery> RecoverAsync(CancellationToken ctx)
+    void Release(SpoolLease lease, bool requestFailed)
+
+  sealed class RecordBatch : IDisposable
+    RecordBatch(ReadOnlySequence<byte> body, int[] ends, object[]? events = null, IDisposable? owner = null)
+    ReadOnlySequence<byte> Body { get; }
+    int Count { get; }
+    SpoolPosition End { get; set; }
+    ReadOnlySpan<int> Ends { get; }
+    object[]? Events { get; }
+    SpoolPosition Start { get; set; }
+    void Dispose()
+    ReadOnlySequence<byte> Record(int index)
+    RecordBatch Select(ReadOnlySpan<bool> keep)
+
+  enum RecordOutcome
+    Pending = 0
+    Done = 1
+    Retry = 2
+    Reject = 3
+    Exhausted = 4
+
+  readonly struct RecordResult
+    RecordResult(RecordOutcome outcome, int status = 0, ReadOnlyMemory<byte> error = default)
+    static RecordResult Done { get; }
+    ReadOnlyMemory<byte> Error { get; }
+    RecordOutcome Outcome { get; }
+    static RecordResult Retry { get; }
+    int Status { get; }
+    static RecordResult Reject(int status = 0, ReadOnlyMemory<byte> error = default)
+
+  enum SpoolAppend
+    Appended = 0
+    NotDurable = 1
+
+  sealed class SpoolLease
+    SpoolLease(RecordBatch batch, bool isProbe = false, int? maxAttempts = default)
+    RecordBatch Batch { get; }
+    bool IsProbe { get; }
+    int? MaxAttempts { get; }
+
+  readonly struct SpoolPosition : IComparable<SpoolPosition>, IEquatable<SpoolPosition>
+    SpoolPosition(long segment, long offset)
+    long Offset { get; }
+    long Segment { get; }
+    int CompareTo(SpoolPosition other)
+    bool Equals(SpoolPosition other)
+    override bool Equals(object? obj)
+    override int GetHashCode()
+    override string ToString()
+    static bool operator ==(SpoolPosition left, SpoolPosition right)
+    static bool operator >(SpoolPosition left, SpoolPosition right)
+    static bool operator >=(SpoolPosition left, SpoolPosition right)
+    static bool operator !=(SpoolPosition left, SpoolPosition right)
+    static bool operator <(SpoolPosition left, SpoolPosition right)
+    static bool operator <=(SpoolPosition left, SpoolPosition right)
+
+  readonly struct SpoolRecovery
+    SpoolRecovery(long records, long batches)
+    long Batches { get; }
+    long Records { get; }

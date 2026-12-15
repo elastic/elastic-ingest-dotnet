@@ -7,7 +7,7 @@ navigation_title: Disk spool
 A channel keeps its events in memory, so a crash, or an Elasticsearch outage that outlasts the retries, loses them. A disk spool is the outbox that closes that gap: a batch is written to disk before it is exported, removed once every record in it reached an end, and picked up again after a restart. It is the design behind [#399](https://github.com/elastic/elastic-ingest-dotnet/issues/399), a channel option that every shipper built on `IngestChannelBase` gets, such as the Serilog sink, the NLog target and the Microsoft.Extensions.Logging provider in ecs-dotnet.
 
 :::{note}
-**Status: design.** Nothing on this page is implemented yet. The state machines at the end are specified and proved, and the faults they must catch are named, in `tests/Elastic.Channels.Tests/Spool`. The implementation lands in later pull requests, and each one checks the code against these machines.
+**Status: the seam is implemented, the spool is not.** `BufferOptions.Spool`, `IChannelSpool`, `RecordBatch` and the record hooks of a channel are in `Elastic.Channels`, and are tested against a spool that is a list in memory. The disk spool (`Elastic.Channels.DiskSpooling`) and the Elasticsearch records in `IngestChannelBase` come in later pull requests, and each checks the code against the state machines at the end of this page, which are specified and proved in `tests/Elastic.Channels.Tests/Spool`.
 :::
 
 ## Decisions
