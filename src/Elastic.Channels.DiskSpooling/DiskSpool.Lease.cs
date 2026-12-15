@@ -152,7 +152,9 @@ public sealed partial class DiskSpool
 	}
 
 	private string SegmentPath(long sequence) =>
-		_segments.TryGetValue(sequence, out var segment) ? segment.Path : _fs.Path.Combine(_segmentsDirectory, sequence.ToString("D16", System.Globalization.CultureInfo.InvariantCulture) + ".seg");
+		_segments.TryGetValue(sequence, out var segment)
+			? segment.Path
+			: _fs.Path.Combine(_segmentsDirectory, sequence.ToString("D16", System.Globalization.CultureInfo.InvariantCulture) + ".seg");
 
 	private sealed class PooledBytes(byte[] array) : IDisposable
 	{
@@ -183,7 +185,9 @@ public sealed partial class DiskSpool
 		if (callback is not null)
 			for (var i = 0; i < results.Count; i++)
 				if (results[i].Outcome is RecordOutcome.Reject or RecordOutcome.Exhausted)
-					(ended ??= []).Add(new SpoolRecordEnd(results[i].Outcome, results[i].Status, results[i].Error.ToArray(), BuffersExtensions.ToArray(batch.Record(i))));
+					(ended ??= []).Add(
+						new SpoolRecordEnd(results[i].Outcome, results[i].Status, results[i].Error.ToArray(), BuffersExtensions.ToArray(batch.Record(i)))
+					);
 
 		lock (_gate)
 		{
@@ -194,9 +198,15 @@ public sealed partial class DiskSpool
 			{
 				switch (results[i].Outcome)
 				{
-					case RecordOutcome.Done: _stats.DoneRecords++; break;
-					case RecordOutcome.Reject: _stats.RejectedRecords++; break;
-					default: _stats.ExhaustedRecords++; break;
+					case RecordOutcome.Done:
+						_stats.DoneRecords++;
+						break;
+					case RecordOutcome.Reject:
+						_stats.RejectedRecords++;
+						break;
+					default:
+						_stats.ExhaustedRecords++;
+						break;
 				}
 			}
 			EndFrame(frame);

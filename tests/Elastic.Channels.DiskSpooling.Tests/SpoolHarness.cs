@@ -25,10 +25,15 @@ public sealed class SpoolHarness
 	public SpoolHarness(MockFileSystem? fileSystem = null, FakeTimeProvider? time = null)
 	{
 		Fs = fileSystem ?? new MockFileSystem();
+		Faulty = new FaultFileSystem(Fs);
 		Time = time ?? new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
 	}
 
 	public MockFileSystem Fs { get; }
+
+	/// <summary>What the spool sees: <see cref="Fs"/> with faults that can be switched on.</summary>
+	public FaultFileSystem Faulty { get; }
+
 	public FakeTimeProvider Time { get; }
 	public List<SpoolRecordEnd> Ended { get; } = [];
 
@@ -37,7 +42,7 @@ public sealed class SpoolHarness
 		var options = new DiskSpoolOptions
 		{
 			Directory = Directory,
-			FileSystem = Fs,
+			FileSystem = Faulty,
 			TimeProvider = Time,
 			SegmentMaxBytes = 4096,
 			MaxBytes = 64 * 1024,

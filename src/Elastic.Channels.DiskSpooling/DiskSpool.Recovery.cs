@@ -38,7 +38,10 @@ public sealed partial class DiskSpool
 			}
 			catch (IOException e)
 			{
-				throw new InvalidOperationException($"The spool directory '{_options.Directory}' is in use by another spool. A directory belongs to one channel in one process.", e);
+				throw new InvalidOperationException(
+					$"The spool directory '{_options.Directory}' is in use by another spool. A directory belongs to one channel in one process.",
+					e
+				);
 			}
 
 			var checkpoint = ReadCheckpoint();
@@ -128,7 +131,14 @@ public sealed partial class DiskSpool
 		ulong bestGeneration = 0;
 		for (var slot = 0; slot < 2 && (slot + 1) * SpoolFormat.CheckpointSlotSize <= bytes.Length; slot++)
 		{
-			if (SpoolFormat.TryReadCheckpoint(bytes.AsSpan(slot * SpoolFormat.CheckpointSlotSize), out var generation, out var segment, out var offset) && generation >= bestGeneration)
+			if (
+				SpoolFormat.TryReadCheckpoint(
+					bytes.AsSpan(slot * SpoolFormat.CheckpointSlotSize),
+					out var generation,
+					out var segment,
+					out var offset
+				) && generation >= bestGeneration
+			)
 			{
 				bestGeneration = generation;
 				best = new SpoolPosition(segment, offset);
@@ -140,6 +150,28 @@ public sealed partial class DiskSpool
 
 	/// <summary>Reads one segment from <paramref name="from"/>, adds its frames, and cuts a torn end off the last segment. <c>null</c> when the segment is not usable.</summary>
 	private Segment? ScanSegment(long sequence, string path, long from, bool isTail)
+	{
+		try
+		{
+			return ScanOpenSegment(sequence, path, from, isTail);
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			// a segment that cannot be read is kept for an operator, not deleted and not guessed at
+			_stats.WriteFailures++;
+			for (var node = _frames.Last; node is not null && node.Value.Start.Segment == sequence;)
+			{
+				var previous = node.Previous;
+				_byPosition.Remove(node.Value.Start);
+				_frames.Remove(node);
+				node = previous;
+			}
+			Quarantine(path);
+			return null;
+		}
+	}
+
+	private Segment? ScanOpenSegment(long sequence, string path, long from, bool isTail)
 	{
 		Stream stream;
 		try
@@ -170,7 +202,10 @@ public sealed partial class DiskSpool
 				return null;
 			}
 
-			var segment = new Segment(sequence, path) { Size = length };
+			var segment = new Segment(sequence, path)
+			{
+				Size = length
+			};
 			var position = Math.Max(from, SpoolFormat.HeaderSize);
 			var prefix = new byte[SpoolFormat.FramePrefixSize];
 			var validEnd = position;

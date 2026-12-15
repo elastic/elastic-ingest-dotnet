@@ -117,7 +117,12 @@ public sealed partial class DiskSpool : IChannelSpool
 		public FrameState State { get; set; }
 	}
 
-	private enum FrameState { Appended, Leased, Ended }
+	private enum FrameState
+	{
+		Appended,
+		Leased,
+		Ended
+	}
 
 	private sealed class Segment(long sequence, string path)
 	{
@@ -241,8 +246,14 @@ public sealed partial class DiskSpool : IChannelSpool
 
 	private void CloseWriter(Segment segment)
 	{
-		try { segment.Writer?.Dispose(); }
-		catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _stats.WriteFailures++; }
+		try
+		{
+			segment.Writer?.Dispose();
+		}
+		catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+		{
+			_stats.WriteFailures++;
+		}
 		segment.Writer = null;
 	}
 }

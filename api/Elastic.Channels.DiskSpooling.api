@@ -1,0 +1,81 @@
+assembly Elastic.Channels.DiskSpooling
+using Elastic.Channels.Spool: RecordBatch, SpoolLease
+using struct Elastic.Channels.Spool: RecordOutcome, RecordResult, SpoolAppend, SpoolRecovery
+using interface Elastic.Channels.Spool: IChannelSpool
+using System: Action<>, TimeProvider
+using struct System: ReadOnlyMemory<>, TimeSpan
+using interface System: IDisposable
+using System.Collections.Generic: IReadOnlyList<>
+using System.IO.Abstractions: IFileSystem
+using struct System.Threading: CancellationToken
+using struct System.Threading.Tasks: ValueTask, ValueTask<>
+
+namespace Elastic.Channels.DiskSpooling
+  enum CircuitState
+    Closed = 0
+    Open = 1
+    HalfOpen = 2
+
+  sealed class DiskSpool : IChannelSpool, IDisposable
+    DiskSpool(DiskSpoolOptions options)
+    DiskSpoolStatistics Statistics { get; }
+    ValueTask<SpoolAppend> AppendAsync(RecordBatch batch, CancellationToken ctx)
+    void Complete(SpoolLease lease, IReadOnlyList<RecordResult> results, bool requestFailed)
+    void CompleteAdding()
+    void Dispose()
+    ValueTask FlushAsync(CancellationToken ctx)
+    ValueTask<SpoolLease?> LeaseAsync(CancellationToken ctx)
+    ValueTask<SpoolRecovery> RecoverAsync(CancellationToken ctx)
+    void Release(SpoolLease lease, bool requestFailed)
+
+  sealed class DiskSpoolOptions
+    DiskSpoolOptions()
+    TimeSpan CheckpointInterval { get; set; }
+    TimeSpan CircuitBackoff { get; set; }
+    TimeSpan CircuitBackoffMax { get; set; }
+    int CircuitThreshold { get; set; }
+    string Directory { get; set; }
+    SpoolDurability Durability { get; set; }
+    IFileSystem FileSystem { get; set; }
+    TimeSpan FsyncInterval { get; set; }
+    SpoolFullMode FullMode { get; set; }
+    long MaxBytes { get; set; }
+    Action<SpoolRecordEnd>? RecordEnded { get; set; }
+    long SegmentMaxBytes { get; set; }
+    TimeProvider TimeProvider { get; set; }
+
+  sealed class DiskSpoolStatistics
+    DiskSpoolStatistics()
+    long AppendedBatches { get; }
+    long AppendedRecords { get; }
+    long BytesOnDisk { get; }
+    CircuitState Circuit { get; }
+    long CorruptBatches { get; }
+    long DoneRecords { get; }
+    long EvictedRecords { get; }
+    long ExhaustedRecords { get; }
+    long NotDurableBatches { get; }
+    long PendingRecords { get; }
+    int QuarantinedSegments { get; }
+    long RecoveredRecords { get; }
+    long RejectedRecords { get; }
+    int Segments { get; }
+    long TruncatedBytes { get; }
+    long WriteFailures { get; }
+
+  enum SpoolDurability
+    OsBuffered = 0
+    FsyncPerBatch = 1
+    FsyncInterval = 2
+
+  enum SpoolFullMode
+    Wait = 0
+    DropNewest = 1
+    DropOldest = 2
+
+  readonly struct SpoolRecordEnd
+    SpoolRecordEnd(RecordOutcome outcome, int status, ReadOnlyMemory<byte> error, ReadOnlyMemory<byte> record)
+    ReadOnlyMemory<byte> Error { get; }
+    RecordOutcome Outcome { get; }
+    ReadOnlyMemory<byte> Record { get; }
+    int Status { get; }

@@ -61,7 +61,12 @@ public sealed partial class DiskSpool
 		return SpoolAppend.Appended;
 	}
 
-	private enum AppendResult { Yes, Full, NotDurable }
+	private enum AppendResult
+	{
+		Yes,
+		Full,
+		NotDurable
+	}
 
 	private AppendResult TryAppend(RecordBatch batch, int frameLength)
 	{
@@ -197,7 +202,11 @@ public sealed partial class DiskSpool
 			TryDelete(path);
 			throw;
 		}
-		var segment = new Segment(sequence, path) { Size = header.Length, Writer = stream };
+		var segment = new Segment(sequence, path)
+		{
+			Size = header.Length,
+			Writer = stream
+		};
 		_segments[sequence] = segment;
 		_active = segment;
 		_head = new SpoolPosition(sequence, segment.Size);
@@ -285,7 +294,17 @@ public sealed partial class DiskSpool
 		using var registration = ctx.Register(static state => ((TaskCompletionSource<bool>)state!).TrySetResult(true), cancelled);
 		using var stop = new CancellationTokenSource();
 		var timer = delay is { } wait ? _time.DelayAsync(wait, stop.Token) : null;
-		var tasks = timer is null ? [changed, cancelled.Task] : new[] { changed, cancelled.Task, timer };
+		var tasks = timer is null
+			? [
+				changed,
+				cancelled.Task
+			]
+			: new[]
+			{
+				changed,
+				cancelled.Task,
+				timer
+			};
 		await Task.WhenAny(tasks).ConfigureAwait(false);
 #if NET8_0_OR_GREATER
 		await stop.CancelAsync().ConfigureAwait(false);

@@ -33,7 +33,13 @@ internal sealed class ReaderCircuit
 	/// <summary>When an open circuit lets a probe through.</summary>
 	public DateTimeOffset OpenUntil { get; private set; }
 
-	public enum Decision { Lease, Probe, Wait, Blocked }
+	public enum Decision
+	{
+		Lease,
+		Probe,
+		Wait,
+		Blocked
+	}
 
 	/// <summary>What the reader may do now. <see cref="Decision.Wait"/> until <see cref="OpenUntil"/>, <see cref="Decision.Blocked"/> until a probe ended.</summary>
 	public Decision Next(DateTimeOffset now)
