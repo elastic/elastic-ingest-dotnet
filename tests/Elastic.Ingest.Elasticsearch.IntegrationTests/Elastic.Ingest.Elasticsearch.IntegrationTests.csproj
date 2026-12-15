@@ -11,6 +11,8 @@
   <ItemGroup>
     <PackageReference Include="Elastic.TUnit.Elasticsearch.Core" />
     <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" />
+    <!-- UserSecrets 11.0.0 brings System.Text.Json 11.0.0, which has known vulnerabilities; 11.0.1 fixes them -->
+    <PackageReference Include="System.Text.Json" VersionOverride="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>
