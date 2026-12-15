@@ -63,24 +63,32 @@ public static class IngestChannelConfiguration
 	/// <param name="allowOtherKeys"><c>true</c> when the section also holds keys of the transport, which its own reader checks. <c>false</c> rejects any key that is not in <see cref="Keys"/>.</param>
 	/// <returns>The <c>DrainTimeout</c> of the section, or <c>null</c> when it has none.</returns>
 	/// <exception cref="InvalidOperationException">The section has an unknown key, or a value that does not parse.</exception>
-	public static TimeSpan? ReadBufferOptions(IConfiguration section, BufferOptions options, bool allowOtherKeys = false)
+	public static TimeSpan? ReadBufferOptions(IConfiguration section, BufferOptions options, bool allowOtherKeys = false) =>
+		ReadBufferOptions(section, options, allowOtherKeys, null);
+
+	internal static TimeSpan? ReadBufferOptions(IConfiguration section, BufferOptions options, bool allowOtherKeys, IEnumerable<string>? moreKeys)
 	{
 		_ = Guard.NotNull(section, nameof(section));
 		_ = Guard.NotNull(options, nameof(options));
-		var settings = Parse(section, allowOtherKeys);
+		var settings = Parse(section, allowOtherKeys, moreKeys);
 		settings.ApplyTo(options);
 		return settings.DrainTimeout;
 	}
 
-	internal static Settings Parse(IConfiguration section, bool allowOtherKeys)
+	internal static Settings Parse(IConfiguration section, bool allowOtherKeys, IEnumerable<string>? moreKeys = null)
 	{
 		if (!allowOtherKeys)
 		{
-			var unknown = section.GetChildren().Select(c => c.Key).Where(k => !Keys.Contains(k, StringComparer.OrdinalIgnoreCase)).ToArray();
+			var more = moreKeys?.ToArray() ?? [];
+			var unknown = section
+				.GetChildren()
+				.Select(c => c.Key)
+				.Where(k => !Keys.Contains(k, StringComparer.OrdinalIgnoreCase) && !more.Contains(k, StringComparer.OrdinalIgnoreCase))
+				.ToArray();
 			if (unknown.Length > 0)
 			{
 				throw new InvalidOperationException(
-					$"The channel configuration at '{Path(section)}' has keys that the channel does not know: {string.Join(", ", unknown)}. The keys are: {string.Join(", ", Keys)}."
+					$"The channel configuration at '{Path(section)}' has keys that the channel does not know: {string.Join(", ", unknown)}. The keys are: {string.Join(", ", Keys.Concat(more))}."
 				);
 			}
 		}
@@ -140,9 +148,9 @@ public static class IngestChannelConfiguration
 		}
 	}
 
-	private static string Path(IConfiguration section) => section is IConfigurationSection s ? s.Path : "(root)";
+	internal static string Path(IConfiguration section) => section is IConfigurationSection s ? s.Path : "(root)";
 
-	private static TimeSpan? Time(IConfiguration section, string key) =>
+	internal static TimeSpan? Time(IConfiguration section, string key) =>
 		section[key] is { Length: > 0 } value
 			? TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out var time)
 				? time
@@ -167,7 +175,7 @@ public static class IngestChannelConfiguration
 			: null;
 #endif
 
-	private static bool? Bool(IConfiguration section, string key) =>
+	internal static bool? Bool(IConfiguration section, string key) =>
 		section[key] is { Length: > 0 } value
 			? bool.TryParse(value, out var flag)
 				? flag

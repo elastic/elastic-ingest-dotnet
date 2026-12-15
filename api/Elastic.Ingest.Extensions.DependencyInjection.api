@@ -1,5 +1,6 @@
 assembly Elastic.Ingest.Extensions.DependencyInjection
 using Elastic.Channels: BufferOptions, ChannelOptionsBase<,>, ResponseItemsChannelOptionsBase<,,>
+using Elastic.Ingest.ElasticAgent: ElasticAgentChannelOptions<>
 using Elastic.Ingest.Elasticsearch: IngestChannelOptions<>, IngestChannelOptionsBase<>
 using Elastic.Mapping: ElasticsearchTypeContext
 using Elastic.Transport: ITransport
@@ -10,6 +11,7 @@ using struct Microsoft.Extensions.Logging: EventId
 using System: Action<,>, Func<,,>, Func<,>, IServiceProvider
 using struct System: TimeSpan
 using System.Collections.Generic: IReadOnlyCollection<>
+using System.Text.Json.Serialization.Metadata: JsonTypeInfo<>
 
 namespace Elastic.Ingest.Extensions.DependencyInjection
   static class ChannelLoggingExtensions
@@ -38,6 +40,14 @@ namespace Elastic.Ingest.Extensions.DependencyInjection
     static void LogWith<TEvent, TResponse, TBulkResponseItem>(this ResponseItemsChannelOptionsBase<TEvent, TResponse, TBulkResponseItem> options, ILoggerFactory loggerFactory, Func<TBulkResponseItem, string?>? describeRejection = null, string? categoryName = null)
     static void LogWith<TEvent>(this IngestChannelOptionsBase<TEvent> options, ILogger logger)
     static void LogWith<TEvent>(this IngestChannelOptionsBase<TEvent> options, ILoggerFactory loggerFactory, string? categoryName = null)
+
+  static class ElasticAgentChannelConfiguration
+    static IReadOnlyCollection<string> Keys { get; }
+    static TimeSpan? Read<TEvent>(IConfiguration section, ElasticAgentChannelOptions<TEvent> options, bool allowOtherKeys = false) where TEvent : class
+
+  static class ElasticAgentChannelServiceCollectionExtensions
+    static IServiceCollection AddElasticAgentChannel<TEvent>(this IServiceCollection services, Func<IServiceProvider, ITransport, ElasticAgentChannelOptions<TEvent>> create, Action<IServiceProvider, ElasticAgentChannelOptions<TEvent>>? configure = null, TimeSpan? drainTimeout = default, bool disableLogging = false) where TEvent : class
+    static IServiceCollection AddElasticAgentChannel<TEvent>(this IServiceCollection services, JsonTypeInfo<TEvent> typeInfo, IConfiguration configuration, Action<IServiceProvider, ElasticAgentChannelOptions<TEvent>>? configure = null, TimeSpan? drainTimeout = default, bool disableLogging = false, bool allowOtherKeys = false) where TEvent : class
 
   static class IngestChannelConfiguration
     static IReadOnlyCollection<string> Keys { get; }
