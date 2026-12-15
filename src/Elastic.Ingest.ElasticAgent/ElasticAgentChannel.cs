@@ -156,9 +156,8 @@ public class ElasticAgentChannel<TEvent> : BufferedChannelBase<ElasticAgentChann
 		var details = response.ApiCallDetails;
 		if (details.HasSuccessfulStatusCode)
 			return NoEvents;
-		// The agent asks for more time than this channel would ever wait (its longest backoff): sending the events again later would not be
-		// the same retry, so they are given up on and reported at once, instead of the export sitting on them.
-		if (IsRetryable(details) && !(RetryAfter(details) is { } wait && wait > LongestBackoff()))
+		// The agent asks for more time than MaxRetryAfter: the events are given up on and reported at once, instead of the export sitting on them.
+		if (IsRetryable(details) && !(RetryAfter(details) is { } wait && wait > Options.MaxRetryAfter))
 			return currentBuffer;
 
 		// the same request would fail again: say that the events are given up
@@ -174,18 +173,6 @@ public class ElasticAgentChannel<TEvent> : BufferedChannelBase<ElasticAgentChann
 	{
 		"Retry-After"
 	});
-
-	private TimeSpan LongestBackoff()
-	{
-		var longest = TimeSpan.Zero;
-		for (var i = 0; i < Options.BufferOptions.ExportMaxRetries; i++)
-		{
-			var period = Options.BufferOptions.ExportBackoffPeriod(i);
-			if (period > longest)
-				longest = period;
-		}
-		return longest;
-	}
 
 	// Retry-After is a number of seconds or an HTTP date (RFC 9110). Anything else is ignored: the backoff of the channel applies.
 	private TimeSpan? RetryAfter(ApiCallDetails details)

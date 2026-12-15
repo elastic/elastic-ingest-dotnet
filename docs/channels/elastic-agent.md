@@ -44,6 +44,7 @@ Each export is one request. Its body is a JSON array with one object for each ev
 | `HmacHeader`, `HmacKey`, `HmacAlgorithm`, `HmacPrefix` | `hmac.header`, `hmac.key`, `hmac.type`, `hmac.prefix` | The key and the header are set together. See below. |
 | `Compress` | | Gzip. Follows `EnableHttpCompression` of the transport when left alone. |
 | `WaitForCompletionTimeout` | | 30 seconds by default, `null` for none. See below. |
+| `MaxRetryAfter` | | 30 seconds by default: the longest `Retry-After` of the agent the channel waits for. See below. |
 
 For basic authentication, set it on the transport: `.Authentication(new BasicAuthentication(user, password))`.
 
@@ -69,7 +70,7 @@ The agent answers per request, not per event, so a page that is sent again after
 
 ### `Retry-After`
 
-When a retryable answer carries a `Retry-After` header (a number of seconds or an HTTP date), the channel waits that long instead of its own backoff; without one it backs off as above. A `Retry-After` longer than the longest backoff the channel would use itself (the largest `BufferOptions.ExportBackoffPeriod(i)` for `i` below `ExportMaxRetries`, 6 seconds by default) is not waited for: the events are dropped at once and `ExportMaxRetriesCallback` gets them, like the answers above that would fail again. Raise `ExportBackoffPeriod` to wait longer for a busy agent. A header that is not a number or a date is ignored.
+When a retryable answer carries a `Retry-After` header (a number of seconds or an HTTP date), the channel waits that long instead of its own backoff; without one it backs off as above. A `Retry-After` longer than `MaxRetryAfter` (30 seconds by default) is not waited for: the events are dropped at once and `ExportMaxRetriesCallback` gets them, like the answers above that would fail again. `MaxRetryAfter` only matters for an agent that sends the header. A header that is not a number or a date is ignored.
 
 The transport sends to one node, so give it a `SingleNodePool`. The transport itself does not retry a single node, the channel does.
 

@@ -14,7 +14,7 @@ namespace Elastic.Ingest.Extensions.DependencyInjection;
 /// key or a value that does not parse, like <see cref="IngestChannelConfiguration"/>, whose keys it reads too.
 /// </summary>
 /// <remarks>
-/// The keys of the agent are <c>Path</c>, <c>Method</c>, <c>WaitForCompletionTimeout</c> (a time span, <c>00:00:00</c> for none), <c>Compress</c>,
+/// The keys of the agent are <c>Path</c>, <c>Method</c>, <c>WaitForCompletionTimeout</c> (a time span, <c>00:00:00</c> for none), <c>MaxRetryAfter</c> (a time span), <c>Compress</c>,
 /// <c>SecretHeader</c>, <c>SecretValue</c>, <c>HmacHeader</c>, <c>HmacKey</c>, <c>HmacAlgorithm</c> (<c>Sha256</c> or <c>Sha1</c>) and <c>HmacPrefix</c>. They follow the keys of
 /// <see cref="IngestChannelConfiguration.Keys"/>, which are the buffer options, <c>DrainTimeout</c> and <c>DisableLogging</c>. Keep the secret and the key out of the file:
 /// see how the transport's documentation keeps an API key out of it.
@@ -26,6 +26,7 @@ public static class ElasticAgentChannelConfiguration
 		nameof(ElasticAgentChannelOptions<object>.Path),
 		nameof(ElasticAgentChannelOptions<object>.Method),
 		nameof(ElasticAgentChannelOptions<object>.WaitForCompletionTimeout),
+		nameof(ElasticAgentChannelOptions<object>.MaxRetryAfter),
 		nameof(ElasticAgentChannelOptions<object>.Compress),
 		nameof(ElasticAgentChannelOptions<object>.SecretHeader),
 		nameof(ElasticAgentChannelOptions<object>.SecretValue),
@@ -58,6 +59,8 @@ public static class ElasticAgentChannelConfiguration
 			options.Path = path;
 		if (section[nameof(options.Method)] is { Length: > 0 } method)
 			options.Method = Method(section, method);
+		if (IngestChannelConfiguration.Time(section, nameof(options.MaxRetryAfter)) is { } maxRetryAfter)
+			options.MaxRetryAfter = maxRetryAfter;
 		if (IngestChannelConfiguration.Time(section, nameof(options.WaitForCompletionTimeout)) is { } wait)
 			options.WaitForCompletionTimeout = wait > TimeSpan.Zero ? wait : null;
 		if (IngestChannelConfiguration.Bool(section, nameof(options.Compress)) is { } compress)

@@ -40,6 +40,7 @@ public class ElasticAgentConfigurationTests
 				("Path", "/ingest"),
 				("Method", "put"),
 				("WaitForCompletionTimeout", "00:00:20"),
+				("MaxRetryAfter", "00:01:00"),
 				("Compress", "true"),
 				("SecretHeader", "X-Secret"),
 				("SecretValue", "s"),
@@ -56,6 +57,7 @@ public class ElasticAgentConfigurationTests
 		_ = options.Path.Should().Be("/ingest");
 		_ = options.Method.Should().Be(HttpMethod.PUT);
 		_ = options.WaitForCompletionTimeout.Should().Be(TimeSpan.FromSeconds(20));
+		_ = options.MaxRetryAfter.Should().Be(TimeSpan.FromMinutes(1));
 		_ = options.Compress.Should().BeTrue();
 		_ = options.SecretHeader.Should().Be("X-Secret");
 		_ = options.SecretValue.Should().Be("s");

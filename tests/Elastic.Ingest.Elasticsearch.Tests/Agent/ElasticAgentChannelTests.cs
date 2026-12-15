@@ -185,14 +185,42 @@ public class ElasticAgentChannelTests
 		var gaveUp = new List<LogLine>();
 		var options = Options(Transport(endpoint.Uri), o =>
 		{
-			o.BufferOptions.ExportBackoffPeriod = i => TimeSpan.FromSeconds(i + 1); // 1, 2 and 3 s: the longest is 3 s
 			o.ExportMaxRetriesCallback = e => gaveUp.AddRange(e);
 		});
+		options.MaxRetryAfter.Should().Be(TimeSpan.FromSeconds(30), "the default");
 
 		await Send(options, 2);
 
 		endpoint.Requests.Count.Should().Be(1, "the events are not sent again");
 		gaveUp.Should().HaveCount(2);
+	}
+
+	[Test]
+	public async Task ARetryAfterWithinTheMaximumIsWaitedForAlsoWhenTheBackoffIsShorter()
+	{
+		using var endpoint = new FakeAgentEndpoint(
+			(_, n) => n == 1 ? (503, "{\"message\":\"busy\"}") : (200, "{\"message\": \"success\"}"),
+			n => n == 1 ? new Dictionary<string, string> { ["Retry-After"] = "1" } : null);
+		var options = Options(Transport(endpoint.Uri)); // the backoff is zero
+
+		var started = DateTimeOffset.UtcNow;
+		await Send(options, 2);
+
+		endpoint.Requests.Count.Should().Be(2);
+		(DateTimeOffset.UtcNow - started).Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(900));
+	}
+
+	[Test]
+	public async Task TheMaximumIsASetting()
+	{
+		using var endpoint = new FakeAgentEndpoint(
+			(_, _) => (503, "{\"message\":\"busy\"}"),
+			_ => new Dictionary<string, string> { ["Retry-After"] = "5" });
+		var options = Options(Transport(endpoint.Uri), o => o.MaxRetryAfter = TimeSpan.FromSeconds(4));
+
+		await Send(options, 2);
+
+		endpoint.Requests.Count.Should().Be(1);
 	}
 
 	[Test]
