@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;netstandard2.1;net8.0;net10.0;net11.0</TargetFrameworks>
+    <Description>A durable disk spool for Elastic.Channels: batches are written to disk before they are exported and resume after a restart.</Description>
+    <PackageTags>elastic, channels, buffer, spool, durable</PackageTags>
+    <LangVersion>preview</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>True</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Elastic.Channels\Elastic.Channels.csproj" />
+    <PackageReference Include="System.IO.Abstractions" />
+    <PackageReference Include="System.IO.Hashing" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)'=='netstandard2.0'">
+    <PackageReference Include="System.Buffers" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Elastic.Channels.DiskSpooling.Tests" Key="$(TestAssemblyPublicKey)" />
+  </ItemGroup>
+
+</Project>
