@@ -597,12 +597,62 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	}
 
 	// ct is the channel's token for pushed buffers; a pull run adds the token of its caller
-	private async Task<int> ExportBufferAsync(ArraySegment<TEvent> items, IOutboundBuffer<TEvent> buffer, CancellationToken ct)
+	private Task<int> ExportBufferAsync(ArraySegment<TEvent> items, IOutboundBuffer<TEvent> buffer, CancellationToken ct) =>
+		ExportBatchAsync(items, buffer, new EventBatchOps(this), ct);
+
+	/// <summary>
+	/// What the export loop needs to know about the items of one export, so that one loop, with its retries, backoff, gate, shared slot,
+	/// adaptive concurrency and metrics, serves every kind of batch.
+	/// </summary>
+	private interface IBatchOps<TBatch>
+	{
+		/// <summary>A batch without items.</summary>
+		TBatch None { get; }
+
+		/// <summary>The number of items in <paramref name="batch"/>.</summary>
+		int Count(TBatch batch);
+
+		/// <summary>Sends <paramref name="batch"/> once.</summary>
+		Task<TResponse> ExportAsync(TBatch batch, CancellationToken ct);
+
+		/// <summary>The part of <paramref name="batch"/> that is tried again, given what the response said.</summary>
+		TBatch Retry(TResponse response, TBatch batch, IWriteTrackingBuffer statistics);
+
+		/// <summary>The items of <paramref name="batch"/> ran out of retries.</summary>
+		void Exhausted(TBatch batch);
+
+		/// <summary>The items of <paramref name="batch"/> are about to be sent again.</summary>
+		void Retrying(TBatch batch);
+	}
+
+	/// <summary>The batch of a buffered channel: a segment of events, exported by the channel itself.</summary>
+	private readonly struct EventBatchOps(BufferedChannelBase<TChannelOptions, TEvent, TResponse> channel) : IBatchOps<ArraySegment<TEvent>>
+	{
+		public ArraySegment<TEvent> None => EmptyArraySegments<TEvent>.Empty;
+
+		public int Count(ArraySegment<TEvent> batch) => batch.Count;
+
+		public Task<TResponse> ExportAsync(ArraySegment<TEvent> batch, CancellationToken ct) => channel.ExportAsync(batch, ct);
+
+		public ArraySegment<TEvent> Retry(TResponse response, ArraySegment<TEvent> batch, IWriteTrackingBuffer statistics) =>
+			channel.RetryBuffer(response, batch, statistics);
+
+		public void Exhausted(ArraySegment<TEvent> batch) => channel._callbacks.ExportMaxRetriesCallback?.Invoke(batch);
+
+		public void Retrying(ArraySegment<TEvent> batch) => channel._callbacks.ExportRetryCallback?.Invoke(batch);
+	}
+
+	private async Task<int> ExportBatchAsync<TBatch, TOps>(
+		TBatch items,
+		IOutboundBuffer<TEvent> buffer,
+		TOps ops,
+		CancellationToken ct
+	) where TOps : struct, IBatchOps<TBatch>
 	{
 		var exhausted = 0;
 		Interlocked.Increment(ref _inflightExportOperations);
 		using var outboundBuffer = buffer;
-		var itemsInBuffer = items.Count;
+		var itemsInBuffer = ops.Count(items);
 		ExportConcurrencyLimiter.Lease? slot = null;
 		try
 		{
@@ -611,7 +661,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			if (_exportSlots is not null)
 				slot = await _exportSlots.AcquireAsync(ct).ConfigureAwait(false);
 			var maxRetries = Options.BufferOptions.ExportMaxRetries;
-			for (var i = 0; i <= maxRetries && items.Count > 0; i++)
+			for (var i = 0; i <= maxRetries && ops.Count(items) > 0; i++)
 			{
 				if (ct.IsCancellationRequested)
 					break;
@@ -620,7 +670,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 
 				if (i == 0 && outboundBuffer.DurationSinceFirstWrite is { } waited)
 					_metrics?.BufferWaited(waited);
-				_callbacks.ExportItemsAttemptCallback?.Invoke(i, items.Count);
+				_callbacks.ExportItemsAttemptCallback?.Invoke(i, ops.Count(items));
 				TResponse? response = null;
 				var threw = false;
 				var started = _metrics is null ? 0 : TimeProvider.GetTimestamp();
@@ -629,14 +679,14 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				var atEndOfRetries = i == maxRetries;
 				try
 				{
-					response = await ExportAsync(items, ct).ConfigureAwait(false);
-					_metrics?.Exported(items.Count, false, TimeProvider.GetElapsedTime(started));
+					response = await ops.ExportAsync(items, ct).ConfigureAwait(false);
+					_metrics?.Exported(ops.Count(items), false, TimeProvider.GetElapsedTime(started));
 					_callbacks.ExportResponseCallback?.Invoke(
 						response,
 						new WriteTrackingBufferEventData
 						{
 							// the items of this attempt: a retry sends fewer than the buffer held, and counting the buffer again would inflate what was exported
-							Count = items.Count,
+							Count = ops.Count(items),
 							DurationSinceFirstWrite = outboundBuffer.DurationSinceFirstWrite,
 							EstimatedBytes = outboundBuffer.EstimatedBytes
 						}
@@ -645,28 +695,28 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				catch (Exception e)
 				{
 					threw = true;
-					_metrics?.Exported(items.Count, true, TimeProvider.GetElapsedTime(started));
+					_metrics?.Exported(ops.Count(items), true, TimeProvider.GetElapsedTime(started));
 					ObserveExport(true);
 					_callbacks.ExportExceptionCallback?.Invoke(e);
 					// An exception is not a response to pick retryable items from. Unless the caller said this one is safe to try again,
 					// the items are given up on and reported, instead of being sent again with unknown idempotence or dropped silently.
 					if (atEndOfRetries || !Options.BufferOptions.ExportRetryOnException(e))
 					{
-						exhausted = items.Count;
-						_callbacks.ExportMaxRetriesCallback?.Invoke(items);
+						exhausted = ops.Count(items);
+						ops.Exhausted(items);
 						break;
 					}
 				}
 
 				// An export that threw and was allowed to retry has no response to pick items from, so all of them are tried again.
-				items = threw ? items : response == null ? EmptyArraySegments<TEvent>.Empty : RetryBuffer(response, items, outboundBuffer);
+				items = threw ? items : response == null ? ops.None : ops.Retry(response, items, outboundBuffer);
 				// an export that threw was observed where it threw; one that came back is a push back when it asks for items to be tried again
 				if (!threw)
-					ObserveExport(items.Count > 0);
-				if (items.Count > 0 && i == 0)
-					_callbacks.ExportRetryableCountCallback?.Invoke(items.Count);
+					ObserveExport(ops.Count(items) > 0);
+				if (ops.Count(items) > 0 && i == 0)
+					_callbacks.ExportRetryableCountCallback?.Invoke(ops.Count(items));
 
-				if (items.Count > 0 && !atEndOfRetries)
+				if (ops.Count(items) > 0 && !atEndOfRetries)
 				{
 					// A batch that sleeps its backoff runs nothing, so it gives up its shared slot, and, when the channel is configured for more than one export at a time, its place in
 					// the gate: the batches behind it are not held back for the whole backoff (a failing partial batch held one of two workers for up to
@@ -690,14 +740,14 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 					}
 					if (_exportSlots is not null)
 						slot = await _exportSlots.AcquireAsync(ct).ConfigureAwait(false);
-					_metrics?.Retried(items.Count);
-					_callbacks.ExportRetryCallback?.Invoke(items);
+					_metrics?.Retried(ops.Count(items));
+					ops.Retrying(items);
 				}
 				// otherwise if retryable items still exist and the user wants to be notified
-				else if (items.Count > 0 && atEndOfRetries)
+				else if (ops.Count(items) > 0 && atEndOfRetries)
 				{
-					exhausted = items.Count;
-					_callbacks.ExportMaxRetriesCallback?.Invoke(items);
+					exhausted = ops.Count(items);
+					ops.Exhausted(items);
 				}
 			}
 		}
@@ -711,7 +761,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				// Whatever is left of the items when the export ends, and was not given up on, is still waiting for an attempt: the export was cut short,
 				// by cancellation or by an exception that is not the export's own. Those items are abandoned.
 				// Recorded before they stop being pending, so whoever the drain wakes reads it.
-				var abandoned = items.Count - exhausted;
+				var abandoned = ops.Count(items) - exhausted;
 				metrics.Ended(itemsInBuffer - exhausted - abandoned, exhausted, abandoned);
 			}
 			ReleasePending(itemsInBuffer);

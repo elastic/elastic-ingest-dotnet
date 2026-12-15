@@ -198,6 +198,8 @@ flowchart TD
     E -- no, the default --> X
 ```
 
+The loop is written once, for any kind of batch. What it needs to know about a batch is four things: how many items it holds, how to send it once, which part of it to try again given the response, and what to tell the callbacks when it runs out of retries or is about to be sent again. A buffered channel supplies those for a segment of events. Everything else, the attempt counter, the backoff, the export gate, the shared export slot, adaptive concurrency, the metrics and the callbacks, belongs to the loop, so a batch of another shape gets all of it by describing itself, and the behaviour is the same for every kind.
+
 An exception that escapes `ExportAsync` is not a response the server gave. The transport retries the failures it models itself and lets an unexpected exception bubble out, so by default the items are given up on and reported, and not sent again with unknown idempotence. Set `BufferOptions.ExportRetryOnException` to say which exceptions are safe to retry for your data.
 
 ## The sync orchestrators
