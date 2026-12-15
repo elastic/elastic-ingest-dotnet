@@ -8,6 +8,7 @@ builder.Services.AddIngestChannel<Product>(MyContext.Product.Context);
 ```
 
 - A singleton `IngestChannel<T>` built on the `ITransport` of the container, created when it is first resolved.
+- Buffer options, drain timeout and logging from an `IConfiguration` section, read by hand without reflection (trimming and native AOT friendly): `AddIngestChannel(typeContext, section)`. An unknown key or a value that does not parse is an error.
 - Keyed channels for several clusters: `AddKeyedIngestChannel`, using the transport registered under the same key.
 - Logs to the `ILoggerFactory` of the container in the category `Elastic.Ingest` and the document type, unless you pass `disableLogging`.
 - **Disposing the container drains the channel first**, for up to 30 seconds (`drainTimeout`), because disposing a channel is not a flush. Documents still in flight after that are reported to `ItemsAbandonedCallback`.

@@ -40,6 +40,53 @@ builder.Services.AddIngestChannel<Product>((provider, transport) =>
         MyContext.Product.Context));
 ```
 
+## Read the channel options from configuration
+
+Pass a configuration section to take the buffer options, the drain timeout and the logging switch from a file:
+
+```csharp
+builder.Services.AddIngestChannel<Product>(MyContext.Product.Context, builder.Configuration.GetSection("Elastic:Product"));
+```
+
+```json
+{
+  "Elastic": {
+    "Product": {
+      "InboundBufferMaxSize": 50000,
+      "OutboundBufferMaxSize": 500,
+      "OutboundBufferMaxLifetime": "00:00:10",
+      "ExportMaxConcurrency": 2,
+      "ExportMaxRetries": 5,
+      "BoundedChannelFullMode": "DropOldest",
+      "DrainTimeout": "00:00:15"
+    }
+  }
+}
+```
+
+| Key | Type |
+|---|---|
+| `InboundBufferMaxSize`, `OutboundBufferMaxSize`, `ExportMaxConcurrency`, `ExportGuaranteedSlots`, `ExportMaxRetries` | Whole number |
+| `OutboundBufferMaxBytes` (not on `netstandard2.0`) | Whole number of bytes |
+| `OutboundBufferMaxLifetime`, `DrainTimeout` | Time span, such as `00:00:10` |
+| `BoundedChannelFullMode` | `Wait`, `DropNewest`, `DropOldest` or `DropWrite` |
+| `DisableLogging` | `true` to not log what the channel does |
+
+A key that is absent keeps its default. A key the channel does not know, or a value that does not parse, throws when `AddIngestChannel` is called, so a misspelled `ExportMaxRetrys` fails at start-up and does not pass in silence. Like the transport's reader, this one reads the keys by hand, without the reflection of the configuration binder, so it works in a trimmed or native AOT application. What you pass in code wins over the file (`drainTimeout`, and `disableLogging: true`), and `configure` runs last.
+
+To keep the channel options in the same section as the transport settings, let the transport accept the keys of the channel and let the channel reader leave the transport's keys to it. Each reader then rejects what neither of them knows:
+
+```csharp
+var section = builder.Configuration.GetSection("Elastic");
+builder.Services.AddElasticTransport(_ => section.ToTransportConfiguration(IngestChannelConfiguration.Keys)); // <1>
+builder.Services.AddIngestChannel<Product>(MyContext.Product.Context, section, allowOtherKeys: true); // <2>
+```
+
+1. `ToTransportConfiguration` needs `Elastic.Transport.Extensions.DependencyInjection` 2.1.0 or later. `IngestChannelConfiguration.Keys` lists the keys of this page.
+2. `allowOtherKeys: true` is for a section that also holds the transport's settings. Without it, any key that is not in the table is an error.
+
+`IngestChannelConfiguration.ReadBufferOptions(section, options)` is the same reader for a channel you create yourself. It returns the `DrainTimeout` of the section.
+
 ## Several channels, several clusters
 
 `AddKeyedIngestChannel` registers a channel under a key. It uses the transport registered under the same key (`AddKeyedElasticTransport`), so one application can write to two clusters:

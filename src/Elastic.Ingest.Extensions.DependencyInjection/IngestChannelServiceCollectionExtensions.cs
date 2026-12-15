@@ -6,6 +6,7 @@ using System;
 using Elastic.Ingest.Elasticsearch;
 using Elastic.Mapping;
 using Elastic.Transport;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -56,6 +57,46 @@ public static class IngestChannelServiceCollectionExtensions
 			configure,
 			drainTimeout,
 			disableLogging
+		);
+	}
+
+	/// <summary>Registers a channel whose buffer options, drain timeout and logging come from an <see cref="IConfiguration"/> section.</summary>
+	/// <remarks>
+	/// The section is read when this method is called, so a wrong key or value fails at start-up. See <see cref="IngestChannelConfiguration"/> for the keys.
+	/// What the arguments say wins over the file: <paramref name="drainTimeout"/> over <c>DrainTimeout</c>, and <paramref name="disableLogging"/> <c>true</c> over
+	/// <c>DisableLogging</c>. <paramref name="configure"/> runs last.
+	/// </remarks>
+	/// <param name="services">The service collection.</param>
+	/// <param name="typeContext">The mapping context of the document, for example <c>MyContext.Product.Context</c>.</param>
+	/// <param name="configuration">The section that holds the channel options, for example <c>builder.Configuration.GetSection("Elastic:Product")</c>.</param>
+	/// <param name="configure">Changes the options after they are read, with access to the services. Optional.</param>
+	/// <param name="drainTimeout">How long to wait for the documents in flight when the container is disposed. The <c>DrainTimeout</c> of the section, then <see cref="DefaultDrainTimeout"/>, when left out.</param>
+	/// <param name="disableLogging"><c>true</c> to not log what the channel does. The <c>DisableLogging</c> of the section decides when <c>false</c>.</param>
+	/// <param name="allowOtherKeys"><c>true</c> when the section also holds the transport settings, which their own reader checks, so that this reader leaves them alone.</param>
+	public static IServiceCollection AddIngestChannel<TDocument>(
+		this IServiceCollection services,
+		ElasticsearchTypeContext typeContext,
+		IConfiguration configuration,
+		Action<IServiceProvider, IngestChannelOptions<TDocument>>? configure = null,
+		TimeSpan? drainTimeout = null,
+		bool disableLogging = false,
+		bool allowOtherKeys = false
+	) where TDocument : class
+	{
+		_ = Guard.NotNull(typeContext, nameof(typeContext));
+		_ = Guard.NotNull(configuration, nameof(configuration));
+		var settings = IngestChannelConfiguration.Parse(configuration, allowOtherKeys);
+		return AddIngestChannel(
+			services,
+			(_, transport) =>
+			{
+				var options = new IngestChannelOptions<TDocument>(transport, typeContext);
+				settings.ApplyTo(options.BufferOptions);
+				return options;
+			},
+			configure,
+			drainTimeout ?? settings.DrainTimeout,
+			disableLogging || settings.DisableLogging == true
 		);
 	}
 
