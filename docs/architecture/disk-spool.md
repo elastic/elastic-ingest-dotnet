@@ -62,7 +62,21 @@ The batch is contiguous, so a replayed frame is one slice, and that slice is the
 |---|---|---|
 | File | every target, the default | One write per frame. A replay is one read into a pooled buffer. |
 | Memory mapped | .NET 8 and later, optional | Segments are preallocated, never sparse: writing through a mapping onto a full disk is a fatal signal on Linux. The inbound loop serializes straight into the mapped view, a replay hands a slice of the view to the export with no read, and a segment is unmapped before it is deleted, which Windows needs. |
-| In memory | tests | Simulates a crash by dropping what was not synced, tearing the last frame or flipping bits. |
+
+All file access of the File backend goes through `System.IO.Abstractions` (`IFileSystem`), as it does in docs-builder. `DiskSpoolOptions.FileSystem` defaults to the real file system. The memory mapped backend needs a path the operating system can map, so it accepts the real file system only and throws at construction for any other. The pipes of the spool are created over the streams the file system gives (`IFileStream` is a `Stream`).
+
+### Testing against a file system
+
+The spool is tested on `MockFileSystem` from `System.IO.Abstractions.TestingHelpers`, wrapped by a fault injecting file system that adds what a mock does not have: a sync point per file, a quota, and a crash. A crash cuts every file back to its last sync, optionally tearing the frame in flight or flipping bits in it. A fault is an operation that throws at a chosen call or byte: `IOException` for a full volume, `UnauthorizedAccessException`, a file that disappears, a rename that does not happen. The cases are:
+
+- the layout is created, and a second spool on the same directory fails on the lock;
+- a torn tail, a torn header, a corrupt checkpoint slot and a corrupt frame in a sealed segment each recover as [described](#recovery);
+- a segment is deleted only after the checkpoint file was written and synced, whatever fails in between;
+- a full volume while appending, while rolling over, while writing the checkpoint and while writing the dead letter queue;
+- a directory that is read only, missing or removed while the spool runs;
+- a leftover segment before the checkpoint, a segment with an unknown version, and a file in the directory that is not ours.
+
+Each case is a property over generated operations and generated faults, and the requirements of [the specifications](#specifications) are checked after every operation.
 
 ## Cursors
 
