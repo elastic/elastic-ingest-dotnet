@@ -87,6 +87,36 @@ builder.Services.AddIngestChannel<Product>(MyContext.Product.Context, section, a
 
 `IngestChannelConfiguration.ReadBufferOptions(section, options)` is the same reader for a channel you create yourself. It returns the `DrainTimeout` of the section.
 
+## Send to an Elastic Agent
+
+`AddElasticAgentChannel` registers an [`ElasticAgentChannel<TEvent>`](elastic-agent.md), which sends to the HTTP endpoint input of Elastic Agent. It writes through the `ITransport` of the container, which must have one node: `Uri` in the transport's section gives a `SingleNodePool`. The options come from a section, and the channel comes from the `Elastic.Ingest.ElasticAgent` package, which this package references, and drains when the container is disposed, like the channel above.
+
+```csharp
+var section = builder.Configuration.GetSection("Elastic");
+builder.Services.AddElasticTransport(_ => section.ToTransportConfiguration(ElasticAgentChannelConfiguration.Keys));
+builder.Services.AddElasticAgentChannel(MyJsonContext.Default.LogLine, section, allowOtherKeys: true);
+```
+
+```json
+{
+  "Elastic": {
+    "Uri": "http://agent:8080",
+    "Path": "/ingest",
+    "SecretHeader": "X-Secret",
+    "WaitForCompletionTimeout": "00:00:30",
+    "Compress": true,
+    "ExportMaxRetries": 5,
+    "DrainTimeout": "00:00:15"
+  }
+}
+```
+
+The keys are those of [`IngestChannelConfiguration`](#read-the-channel-options-from-configuration) and the options of the agent channel: `Path`, `Method` (`POST` or `PUT`), `WaitForCompletionTimeout` (a time span, `00:00:00` for none), `Compress`, `SecretHeader`, `SecretValue`, `HmacHeader`, `HmacKey`, `HmacAlgorithm` (`Sha256` or `Sha1`) and `HmacPrefix`. An unknown key or a value that does not parse throws when the channel is registered. Keep `SecretValue` and `HmacKey` out of the file, as [the transport's documentation](https://elastic.github.io/elastic-transport-net/usage/dependency-injection/#keep-api-keys-out-of-the-file) says for an API key: they are plain keys of the section, so an environment variable `Elastic__SecretValue` or a user secret supplies them.
+
+:::{warning}
+A channel that ships the logs of the application must not log through the logger that it ships: a failing request would be logged, which sends another request. Pass `disableLogging: true` (or `"DisableLogging": true`), and set `DisableLogging` on the transport too.
+:::
+
 ## Several channels, several clusters
 
 `AddKeyedIngestChannel` registers a channel under a key. It uses the transport registered under the same key (`AddKeyedElasticTransport`), so one application can write to two clusters:
