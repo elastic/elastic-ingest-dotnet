@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information
 
 using System;
+using Elastic.Channels.Spool;
 using System.Threading;
 using System.Threading.Channels;
 
@@ -38,6 +39,13 @@ public class BufferOptions
 	/// </summary>
 	public long? OutboundBufferMaxBytes { get; set; }
 #endif
+
+	/// <summary>
+	/// An outbox that keeps batches on disk (or anywhere else it likes) until every record of them reached an end, so that a crash, or a
+	/// destination that is down for longer than the retries, does not lose them. <c>null</c> (the default) keeps events in memory only.
+	/// <para>The channel has to support records, and throws when it is created if it does not. See <c>Elastic.Channels.DiskSpooling</c>.</para>
+	/// </summary>
+	public IChannelSpool? Spool { get; set; }
 
 	private TimeSpan _outboundBufferMaxLifetime = TimeSpan.FromSeconds(5);
 	private readonly TimeSpan _outboundBufferMinLifetime = TimeSpan.FromSeconds(1);

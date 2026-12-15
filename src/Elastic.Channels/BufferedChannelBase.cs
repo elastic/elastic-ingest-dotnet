@@ -13,6 +13,7 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using Elastic.Channels.Buffers;
 using Elastic.Channels.Diagnostics;
+using Elastic.Channels.Spool;
 
 namespace Elastic.Channels;
 
@@ -56,7 +57,7 @@ public interface IBufferedChannel<in TEvent> : IDisposable
 /// <typeparam name="TChannelOptions">Concrete channel options implementation</typeparam>
 /// <typeparam name="TEvent">The type of data we are looking to <see cref="ExportAsync"/></typeparam>
 /// <typeparam name="TResponse">The type of responses we are expecting to get back from <see cref="ExportAsync"/></typeparam>
-public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : ChannelWriter<TEvent>, IBufferedChannel<TEvent> where TChannelOptions : ChannelOptionsBase<TEvent, TResponse> where TResponse : class, new() where TEvent : class
+public abstract partial class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : ChannelWriter<TEvent>, IBufferedChannel<TEvent> where TChannelOptions : ChannelOptionsBase<TEvent, TResponse> where TResponse : class, new() where TEvent : class
 {
 	private Task? _inTask;
 	private Task? _outTask;
@@ -119,7 +120,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 
 	private void SettleDrain()
 	{
-		if (IsIdle && TryTransition(ChannelPhase.Completing, ChannelPhase.Drained))
+		if (IsIdle && _recovered.Task.IsCompleted && TryTransition(ChannelPhase.Completing, ChannelPhase.Drained))
 			_drained.TrySetResult(true);
 	}
 
@@ -274,6 +275,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		);
 
 		InboundBuffer = new InboundBuffer<TEvent>(BatchExportSize, BufferOptions.OutboundBufferMaxLifetime, TimeProvider);
+
+		InitializeSpool();
 	}
 
 	/// <summary>The first write starts the two loops; a channel that was completed or disposed before that never does.</summary>
@@ -285,6 +288,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		{
 			if (!TryTransition(ChannelPhase.NotStarted, ChannelPhase.Running))
 				return;
+			if (_spool is not null)
+				_spoolTask = Task.Run(ConsumeSpoolAsync);
 			_outTask = Task.Factory.StartNew(
 				async () => await ConsumeOutboundEventsAsync().ConfigureAwait(false),
 				CancellationToken.None,
@@ -567,6 +572,11 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			}
 		}
 		await Task.WhenAll(_taskList).ConfigureAwait(false);
+		// the batches of a spool are exported by their own loop, which ends once the spool has nothing left to lease
+#pragma warning disable VSTHRD003 // started by this channel on the thread pool
+		if (_spoolTask is not null)
+			await _spoolTask.ConfigureAwait(false);
+#pragma warning restore VSTHRD003
 
 #if NET8_0_OR_GREATER
 		await _exitCancelSource.CancelAsync().ConfigureAwait(false);
@@ -632,6 +642,15 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 
 		/// <summary>The items of <paramref name="batch"/> are about to be sent again.</summary>
 		void Retrying(TBatch batch);
+
+		/// <summary>The most retries the export of a batch makes, given the number the channel is configured with.</summary>
+		int MaxRetries(int configured);
+
+		/// <summary>
+		/// The export ended, with <paramref name="remaining"/> still unresolved (an export that was cut short) and <paramref name="exhausted"/> items
+		/// given up on. Returns how many of the <paramref name="itemsInBuffer"/> items reached an end and stop being pending.
+		/// </summary>
+		int Ended(TBatch remaining, int exhausted, int itemsInBuffer);
 	}
 
 	/// <summary>The batch of a buffered channel: a segment of events, exported by the channel itself.</summary>
@@ -649,6 +668,10 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		public void Exhausted(ArraySegment<TEvent> batch) => channel._callbacks.ExportMaxRetriesCallback?.Invoke(batch);
 
 		public void Retrying(ArraySegment<TEvent> batch) => channel._callbacks.ExportRetryCallback?.Invoke(batch);
+
+		public int MaxRetries(int configured) => configured;
+
+		public int Ended(ArraySegment<TEvent> remaining, int exhausted, int itemsInBuffer) => itemsInBuffer;
 	}
 
 	private async Task<int> ExportBatchAsync<TBatch, TOps>(
@@ -669,7 +692,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 			// A wait that is cancelled leaves the items unattempted, which ends them as abandoned.
 			if (_exportSlots is not null)
 				slot = await _exportSlots.AcquireAsync(ct).ConfigureAwait(false);
-			var maxRetries = Options.BufferOptions.ExportMaxRetries;
+			var maxRetries = ops.MaxRetries(Options.BufferOptions.ExportMaxRetries);
 			for (var i = 0; i <= maxRetries && ops.Count(items) > 0; i++)
 			{
 				if (ct.IsCancellationRequested)
@@ -773,7 +796,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				var abandoned = ops.Count(items) - exhausted;
 				metrics.Ended(itemsInBuffer - exhausted - abandoned, exhausted, abandoned);
 			}
-			ReleasePending(itemsInBuffer);
+			ReleasePending(ops.Ended(items, exhausted, itemsInBuffer));
 			_callbacks.ExportBufferCallback?.Invoke();
 			TrySignal(_signal);
 		}
@@ -881,10 +904,20 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		if (InboundBuffer.Count > 0)
 			await FlushBufferAsync().ConfigureAwait(false);
 
+		if (_spool is not null)
+		{
+			await Task.WhenAll(_directExports).ConfigureAwait(false);
+			_spool.CompleteAdding();
+		}
 		OutChannel.Writer.TryComplete();
 
 		async Task FlushBufferAsync()
 		{
+			if (_spool is not null)
+			{
+				await FlushToSpoolAsync().ConfigureAwait(false);
+				return;
+			}
 			var outboundBuffer = new OutboundBuffer<TEvent>(InboundBuffer);
 
 			if (await PublishAsync(outboundBuffer).ConfigureAwait(false))
@@ -1119,7 +1152,8 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 		}
 		// Items that did not reach an end when the channel went away are lost: say how many, once, to whoever listens.
 		// Read after the exports were cancelled, before anything else can end them.
-		var abandoned = before == ChannelPhase.Drained ? 0 : Math.Max(0, Interlocked.Read(ref _pendingItems));
+		// With a spool the items that reached it are not lost: they are exported after a restart, so they are not abandoned.
+		var abandoned = before == ChannelPhase.Drained ? 0 : Math.Max(0, Interlocked.Read(ref _pendingItems) - Interlocked.Read(ref _persistedItems));
 		if (abandoned > 0)
 		{
 			try
@@ -1131,6 +1165,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 				// a callback that throws must not keep a channel from being disposed
 			}
 		}
+		CloseSpool();
 		_metrics?.Dispose();
 		_exportSlots?.Dispose();
 		try
