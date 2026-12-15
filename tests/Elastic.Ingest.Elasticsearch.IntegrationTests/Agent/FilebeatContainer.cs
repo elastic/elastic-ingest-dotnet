@@ -52,7 +52,7 @@ public sealed class FilebeatContainer : IAsyncDisposable
 		  flush.min_events: 1
 		  flush.timeout: 100ms
 		output.file:
-		  path: /out
+		  path: /tmp/out
 		  filename: events
 		  rotate_every_kb: 100000
 		logging.level: warning
@@ -84,18 +84,14 @@ public sealed class FilebeatContainer : IAsyncDisposable
 	{
 		var directory = Directory.CreateTempSubdirectory("filebeat-test-").FullName;
 		var container = new FilebeatContainer(directory);
-		var output = Directory.CreateDirectory(Path.Combine(directory, "out")).FullName;
 		await File.WriteAllTextAsync(Path.Combine(directory, "filebeat.yml"), Config).ConfigureAwait(false);
-		// the container runs as another user than the one that made these
+		// the container runs as another user than the one that made the file
 		if (!OperatingSystem.IsWindows())
-		{
-			File.SetUnixFileMode(output, (UnixFileMode)0b111_111_111);
 			File.SetUnixFileMode(Path.Combine(directory, "filebeat.yml"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
-		}
 
 		var (code, text) = await RunAsync(
 			$"run -d --name {container._name} -p 127.0.0.1::8081 -p 127.0.0.1::8082 " +
-			$"-v \"{Path.Combine(directory, "filebeat.yml")}:/usr/share/filebeat/filebeat.yml:ro\" -v \"{output}:/out\" {Image} filebeat -e --strict.perms=false"
+			$"-v \"{Path.Combine(directory, "filebeat.yml")}:/usr/share/filebeat/filebeat.yml:ro\" {Image} filebeat -e --strict.perms=false"
 		).ConfigureAwait(false);
 		if (code != 0)
 			throw new InvalidOperationException($"docker run failed: {text}");
@@ -152,22 +148,18 @@ public sealed class FilebeatContainer : IAsyncDisposable
 		return events;
 	}
 
+	/// <summary>Reads the output of the container. The file belongs to the user of the container, so it is read there and not through a mount.</summary>
 	public List<JsonElement> ReadEvents()
 	{
 		var result = new List<JsonElement>();
-		foreach (var file in Directory.GetFiles(Path.Combine(_directory, "out"), "events*"))
+		var (_, text) = RunAsync($"exec {_name} sh -c \"cat /tmp/out/events* 2>/dev/null || true\"").GetAwaiter().GetResult();
+		foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries))
 		{
-			using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-			using var reader = new StreamReader(stream, Encoding.UTF8);
-			string? line;
-			while ((line = reader.ReadLine()) != null)
-			{
-				if (line.Length == 0)
-					continue;
-				using var doc = JsonDocument.Parse(line);
-				if (doc.RootElement.TryGetProperty("json", out var json))
-					result.Add(json.Clone());
-			}
+			if (!line.StartsWith('{'))
+				continue;
+			using var doc = JsonDocument.Parse(line);
+			if (doc.RootElement.TryGetProperty("json", out var json))
+				result.Add(json.Clone());
 		}
 		return result;
 	}
