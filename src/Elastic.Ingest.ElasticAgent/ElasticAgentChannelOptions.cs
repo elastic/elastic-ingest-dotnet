@@ -8,7 +8,7 @@ using System.Text.Json.Serialization.Metadata;
 using Elastic.Channels;
 using Elastic.Transport;
 
-namespace Elastic.Ingest.Transport;
+namespace Elastic.Ingest.ElasticAgent;
 
 /// <summary>The hash algorithm of the HMAC signature that the HTTP endpoint input of Elastic Agent checks.</summary>
 public enum HmacAlgorithm

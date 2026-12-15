@@ -14,7 +14,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
-using Elastic.Ingest.Transport;
+using Elastic.Ingest.ElasticAgent;
 using Elastic.Transport;
 using TUnit.Core;
 

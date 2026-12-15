@@ -9,7 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using AwesomeAssertions;
-using Elastic.Ingest.Transport;
+using Elastic.Ingest.ElasticAgent;
 using Elastic.Transport;
 using TUnit.Core;
 

@@ -18,7 +18,7 @@ using Elastic.Channels.Buffers;
 using Elastic.Channels.Diagnostics;
 using Elastic.Transport;
 
-namespace Elastic.Ingest.Transport;
+namespace Elastic.Ingest.ElasticAgent;
 
 /// <summary>
 /// A buffered channel that sends events to the HTTP endpoint input of Elastic Agent (the Custom HTTP Endpoint Logs integration) or of Filebeat.

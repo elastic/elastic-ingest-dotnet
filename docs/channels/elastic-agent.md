@@ -4,10 +4,10 @@ navigation_title: Elastic Agent HTTP endpoint
 
 # Send to the Elastic Agent HTTP endpoint
 
-`ElasticAgentChannel<TEvent>` sends events to the HTTP endpoint input of Elastic Agent, the input of the [Custom HTTP Endpoint Logs integration](https://www.elastic.co/docs/reference/integrations/http_endpoint) (Filebeat's `http_endpoint` input). The agent receives the events and publishes them to its output, so the client needs no Elasticsearch address, no index name and no API key for the cluster. It is in `Elastic.Ingest.Transport`, and it uses the same buffering, batching and retry machinery as [`IngestChannel<T>`](composable-channel.md).
+`ElasticAgentChannel<TEvent>` sends events to the HTTP endpoint input of Elastic Agent, the input of the [Custom HTTP Endpoint Logs integration](https://www.elastic.co/docs/reference/integrations/http_endpoint) (Filebeat's `http_endpoint` input). The agent receives the events and publishes them to its output, so the client needs no Elasticsearch address, no index name and no API key for the cluster. It is in its own package, `Elastic.Ingest.ElasticAgent`, which depends on `Elastic.Channels` and `Elastic.Transport` and not on Elasticsearch. It uses the same buffering, batching and retry machinery as [`IngestChannel<T>`](composable-channel.md).
 
 ```shell
-dotnet add package Elastic.Ingest.Transport
+dotnet add package Elastic.Ingest.ElasticAgent
 ```
 
 ```csharp

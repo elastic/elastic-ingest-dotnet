@@ -4,6 +4,7 @@
 
 using AwesomeAssertions;
 using Elastic.Channels;
+using Elastic.Ingest.ElasticAgent;
 using Elastic.Ingest.Elasticsearch.Bulk;
 using Elastic.Ingest.Extensions.DependencyInjection;
 using Elastic.Ingest.Transport;
@@ -24,6 +25,9 @@ public class PublicApiTests
 
 	[Test]
 	public void IngestTransportPublicApiIsUnchanged() => typeof(TransportChannelBase<,,,>).Assembly.Should().MatchApiSnapshot();
+
+	[Test]
+	public void IngestElasticAgentPublicApiIsUnchanged() => typeof(ElasticAgentChannel<>).Assembly.Should().MatchApiSnapshot();
 
 	[Test]
 	public void IngestElasticsearchPublicApiIsUnchanged() => typeof(BulkSenderOptions<,>).Assembly.Should().MatchApiSnapshot();

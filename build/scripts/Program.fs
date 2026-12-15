@@ -34,6 +34,7 @@ type Target =
 let private apiProjects =
     [ "src/Elastic.Channels/Elastic.Channels.csproj"
       "src/Elastic.Ingest.Transport/Elastic.Ingest.Transport.csproj"
+      "src/Elastic.Ingest.ElasticAgent/Elastic.Ingest.ElasticAgent.csproj"
       "src/Elastic.Ingest.Elasticsearch/Elastic.Ingest.Elasticsearch.csproj"
       "src/Elastic.Ingest.Extensions.DependencyInjection/Elastic.Ingest.Extensions.DependencyInjection.csproj"
       "src/Elastic.Mapping/Elastic.Mapping.csproj" ]
