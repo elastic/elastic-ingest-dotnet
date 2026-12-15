@@ -529,6 +529,15 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 	protected virtual ArraySegment<TEvent> RetryBuffer(TResponse response, ArraySegment<TEvent> currentBuffer, IWriteTrackingBuffer statistics) =>
 		EmptyArraySegments<TEvent>.Empty;
 
+	/// <summary>
+	/// How long to wait before the next attempt of an export whose retry <paramref name="attempt"/> (starting at 0) just ended.
+	/// <para>The default is <see cref="Channels.BufferOptions.ExportBackoffPeriod"/>. A channel overrides it when the destination says how long to wait,
+	/// for example with a <c>Retry-After</c> header, and falls back to <c>base.ExportBackoff</c> when it does not.</para>
+	/// </summary>
+	/// <param name="attempt">The number of attempts that were made before this one, starting at 0.</param>
+	/// <param name="response">The response of the attempt that failed, <c>null</c> when it threw.</param>
+	protected virtual TimeSpan ExportBackoff(int attempt, TResponse? response) => Options.BufferOptions.ExportBackoffPeriod(attempt);
+
 	private async Task ConsumeOutboundEventsAsync()
 	{
 		_callbacks.OutboundChannelStartedCallback?.Invoke();
@@ -730,7 +739,7 @@ public abstract class BufferedChannelBase<TChannelOptions, TEvent, TResponse> : 
 						_gate.Exit();
 					try
 					{
-						await TimeProvider.DelayAsync(Options.BufferOptions.ExportBackoffPeriod(i), ct).ConfigureAwait(false);
+						await TimeProvider.DelayAsync(ExportBackoff(i, response), ct).ConfigureAwait(false);
 					}
 					finally
 					{

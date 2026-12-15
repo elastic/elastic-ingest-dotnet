@@ -8,6 +8,7 @@ using System.Collections.Specialized;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -105,7 +106,9 @@ public class ElasticAgentChannel<TEvent> : BufferedChannelBase<ElasticAgentChann
 			Accept = "application/json",
 			Headers = headers,
 			EnableHttpCompression = false,
-			RequestTimeout = RequestTimeout
+			RequestTimeout = RequestTimeout,
+			// the transport parses no response headers by default
+			ResponseHeadersToParse = RetryAfterHeader
 		};
 		return await options
 			.Transport
@@ -153,12 +156,55 @@ public class ElasticAgentChannel<TEvent> : BufferedChannelBase<ElasticAgentChann
 		var details = response.ApiCallDetails;
 		if (details.HasSuccessfulStatusCode)
 			return NoEvents;
-		if (IsRetryable(details))
+		// The agent asks for more time than this channel would ever wait (its longest backoff): sending the events again later would not be
+		// the same retry, so they are given up on and reported at once, instead of the export sitting on them.
+		if (IsRetryable(details) && !(RetryAfter(details) is { } wait && wait > LongestBackoff()))
 			return currentBuffer;
 
 		// the same request would fail again: say that the events are given up
 		Options.ExportMaxRetriesCallback?.Invoke(currentBuffer);
 		return NoEvents;
+	}
+
+	/// <summary>The <c>Retry-After</c> of the agent when it sent one, otherwise the backoff of the channel.</summary>
+	protected override TimeSpan ExportBackoff(int attempt, StringResponse? response) =>
+		response is not null && RetryAfter(response.ApiCallDetails) is { } wait ? wait : base.ExportBackoff(attempt, response);
+
+	private static readonly HeadersList RetryAfterHeader = new(new[]
+	{
+		"Retry-After"
+	});
+
+	private TimeSpan LongestBackoff()
+	{
+		var longest = TimeSpan.Zero;
+		for (var i = 0; i < Options.BufferOptions.ExportMaxRetries; i++)
+		{
+			var period = Options.BufferOptions.ExportBackoffPeriod(i);
+			if (period > longest)
+				longest = period;
+		}
+		return longest;
+	}
+
+	// Retry-After is a number of seconds or an HTTP date (RFC 9110). Anything else is ignored: the backoff of the channel applies.
+	private TimeSpan? RetryAfter(ApiCallDetails details)
+	{
+		if (!details.TryGetHeader("Retry-After", out var values))
+			return null;
+		var value = values.FirstOrDefault()?.Trim();
+		if (string.IsNullOrEmpty(value))
+			return null;
+		if (long.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var seconds))
+			return seconds > (long)TimeSpan.MaxValue.TotalSeconds ? TimeSpan.MaxValue : TimeSpan.FromSeconds(seconds);
+		if (
+			DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var date)
+		)
+		{
+			var wait = date - Options.BufferOptions.TimeProvider.GetUtcNow();
+			return wait < TimeSpan.Zero ? TimeSpan.Zero : wait;
+		}
+		return null;
 	}
 
 	// No status: the request never got an answer (a refused connection, a timeout, a node marked dead).

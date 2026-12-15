@@ -67,6 +67,10 @@ With `WaitForCompletionTimeout` the channel asks the agent to answer after it ha
 
 The agent answers per request, not per event, so a page that is sent again after a lost answer, or after a `504`, may be published twice. Delivery is at least once.
 
+### `Retry-After`
+
+When a retryable answer carries a `Retry-After` header (a number of seconds or an HTTP date), the channel waits that long instead of its own backoff; without one it backs off as above. A `Retry-After` longer than the longest backoff the channel would use itself (the largest `BufferOptions.ExportBackoffPeriod(i)` for `i` below `ExportMaxRetries`, 6 seconds by default) is not waited for: the events are dropped at once and `ExportMaxRetriesCallback` gets them, like the answers above that would fail again. Raise `ExportBackoffPeriod` to wait longer for a busy agent. A header that is not a number or a date is ignored.
+
 The transport sends to one node, so give it a `SingleNodePool`. The transport itself does not retry a single node, the channel does.
 
 ## Tested against a real agent

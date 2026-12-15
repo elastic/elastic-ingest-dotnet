@@ -29,8 +29,11 @@ public sealed class FakeAgentEndpoint : IDisposable
 	private readonly Func<AgentRequest, int, (int Status, string Body)> _respond;
 	private int _count;
 
-	public FakeAgentEndpoint(Func<AgentRequest, int, (int Status, string Body)>? respond = null)
+	private readonly Func<int, IReadOnlyDictionary<string, string>?>? _responseHeaders;
+
+	public FakeAgentEndpoint(Func<AgentRequest, int, (int Status, string Body)>? respond = null, Func<int, IReadOnlyDictionary<string, string>?>? responseHeaders = null)
 	{
+		_responseHeaders = responseHeaders;
 		_respond = respond ?? ((_, _) => (200, "{\"message\": \"success\"}"));
 		Port = FreePort();
 		Uri = new Uri($"http://localhost:{Port}");
@@ -69,7 +72,11 @@ public sealed class FakeAgentEndpoint : IDisposable
 					headers[key] = ctx.Request.Headers[key]!;
 			}
 			var request = new AgentRequest(ctx.Request.HttpMethod, ctx.Request.Url!.PathAndQuery, headers, ms.ToArray());
-			var (status, body) = _respond(request, Interlocked.Increment(ref _count));
+			var count = Interlocked.Increment(ref _count);
+			var (status, body) = _respond(request, count);
+			if (_responseHeaders?.Invoke(count) is { } extra)
+				foreach (var kv in extra)
+					ctx.Response.Headers[kv.Key] = kv.Value;
 			Requests.Enqueue(request);
 			ctx.Response.StatusCode = status;
 			ctx.Response.ContentType = "application/json";

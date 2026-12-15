@@ -35,6 +35,7 @@ namespace Elastic.Ingest.ElasticAgent
     ElasticAgentChannel(ElasticAgentChannelOptions<TEvent> options)
     protected override TimeSpan DrainRequestTimeout { get; }
     protected override Task<StringResponse> ExportAsync(ArraySegment<TEvent> buffer, CancellationToken ctx = default)
+    protected override TimeSpan ExportBackoff(int attempt, StringResponse? response)
     protected override ArraySegment<TEvent> RetryBuffer(StringResponse response, ArraySegment<TEvent> currentBuffer, IWriteTrackingBuffer statistics)
 
   enum HmacAlgorithm
