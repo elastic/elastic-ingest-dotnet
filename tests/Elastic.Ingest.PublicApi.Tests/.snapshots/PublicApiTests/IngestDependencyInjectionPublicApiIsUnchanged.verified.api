@@ -1,13 +1,15 @@
 assembly Elastic.Ingest.Extensions.DependencyInjection
-using Elastic.Channels: ChannelOptionsBase<,>, ResponseItemsChannelOptionsBase<,,>
+using Elastic.Channels: BufferOptions, ChannelOptionsBase<,>, ResponseItemsChannelOptionsBase<,,>
 using Elastic.Ingest.Elasticsearch: IngestChannelOptions<>, IngestChannelOptionsBase<>
 using Elastic.Mapping: ElasticsearchTypeContext
 using Elastic.Transport: ITransport
+using Microsoft.Extensions.Configuration: IConfiguration
 using Microsoft.Extensions.DependencyInjection: IServiceCollection
 using Microsoft.Extensions.Logging: ILogger, ILoggerFactory
 using struct Microsoft.Extensions.Logging: EventId
 using System: Action<,>, Func<,,>, Func<,>, IServiceProvider
 using struct System: TimeSpan
+using System.Collections.Generic: IReadOnlyCollection<>
 
 namespace Elastic.Ingest.Extensions.DependencyInjection
   static class ChannelLoggingExtensions
@@ -37,8 +39,13 @@ namespace Elastic.Ingest.Extensions.DependencyInjection
     static void LogWith<TEvent>(this IngestChannelOptionsBase<TEvent> options, ILogger logger)
     static void LogWith<TEvent>(this IngestChannelOptionsBase<TEvent> options, ILoggerFactory loggerFactory, string? categoryName = null)
 
+  static class IngestChannelConfiguration
+    static IReadOnlyCollection<string> Keys { get; }
+    static TimeSpan? ReadBufferOptions(IConfiguration section, BufferOptions options, bool allowOtherKeys = false)
+
   static class IngestChannelServiceCollectionExtensions
     static readonly TimeSpan DefaultDrainTimeout
+    static IServiceCollection AddIngestChannel<TDocument>(this IServiceCollection services, ElasticsearchTypeContext typeContext, IConfiguration configuration, Action<IServiceProvider, IngestChannelOptions<TDocument>>? configure = null, TimeSpan? drainTimeout = default, bool disableLogging = false, bool allowOtherKeys = false) where TDocument : class
     static IServiceCollection AddIngestChannel<TDocument>(this IServiceCollection services, ElasticsearchTypeContext typeContext, Action<IServiceProvider, IngestChannelOptions<TDocument>>? configure = null, TimeSpan? drainTimeout = default, bool disableLogging = false) where TDocument : class
     static IServiceCollection AddIngestChannel<TDocument>(this IServiceCollection services, Func<IServiceProvider, ITransport, IngestChannelOptions<TDocument>> create, Action<IServiceProvider, IngestChannelOptions<TDocument>>? configure = null, TimeSpan? drainTimeout = default, bool disableLogging = false) where TDocument : class
     static IServiceCollection AddKeyedIngestChannel<TDocument>(this IServiceCollection services, object serviceKey, ElasticsearchTypeContext typeContext, Action<IServiceProvider, IngestChannelOptions<TDocument>>? configure = null, TimeSpan? drainTimeout = default, bool disableLogging = false) where TDocument : class
