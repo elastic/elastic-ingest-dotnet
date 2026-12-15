@@ -36,6 +36,7 @@
     <File Path="src/Directory.Build.props" />
     <Project Path="src/Elastic.Channels/Elastic.Channels.csproj" />
     <Project Path="src/Elastic.Ingest.Apm/Elastic.Ingest.Apm.csproj" />
+    <Project Path="src/Elastic.Ingest.ElasticAgent/Elastic.Ingest.ElasticAgent.csproj" />
     <Project Path="src/Elastic.Ingest.Elasticsearch/Elastic.Ingest.Elasticsearch.csproj" />
     <Project Path="src/Elastic.Ingest.Extensions.DependencyInjection/Elastic.Ingest.Extensions.DependencyInjection.csproj" />
     <Project Path="src/Elastic.Ingest.OpenTelemetry/Elastic.Ingest.OpenTelemetry.csproj" />

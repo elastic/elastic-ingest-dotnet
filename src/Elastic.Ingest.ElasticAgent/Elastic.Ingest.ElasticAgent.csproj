@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;netstandard2.1;net8.0;net10.0;net11.0</TargetFrameworks>
+    <Description>A buffered channel that sends events to the HTTP endpoint input of Elastic Agent (the Custom HTTP Endpoint Logs integration) over Elastic.Transport: JSON array per request, secret header or HMAC signature, gzip, and retries for the answers that can pass</Description>
+    <PackageTags>elastic, elastic-agent, ingest, channels, http-endpoint, logs</PackageTags>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>True</IsPackable>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Elastic.Channels\Elastic.Channels.csproj" />
+    <PackageReference Include="Elastic.Transport" />
+  </ItemGroup>
+
+</Project>

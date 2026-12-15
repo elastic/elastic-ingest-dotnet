@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Elastic.Channels\Elastic.Channels.csproj" />
+    <ProjectReference Include="..\..\src\Elastic.Ingest.ElasticAgent\Elastic.Ingest.ElasticAgent.csproj" />
     <ProjectReference Include="..\..\src\Elastic.Ingest.Transport\Elastic.Ingest.Transport.csproj" />
     <ProjectReference Include="..\..\src\Elastic.Ingest.Elasticsearch\Elastic.Ingest.Elasticsearch.csproj" />
     <ProjectReference Include="..\..\src\Elastic.Ingest.Extensions.DependencyInjection\Elastic.Ingest.Extensions.DependencyInjection.csproj" />

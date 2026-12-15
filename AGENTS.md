@@ -22,6 +22,7 @@ Add `-s` to run a target without the targets it depends on (`mise run test -s`).
 ## Layout
 
 - `src/Elastic.Channels`: the buffered channel core. It does not depend on Elastic.Transport.
+- `src/Elastic.Ingest.ElasticAgent`: the channel for the HTTP endpoint input of Elastic Agent (no Elasticsearch dependency).
 - `src/Elastic.Ingest.Transport`, `src/Elastic.Ingest.Elasticsearch`: channels, `BulkSender`, strategies and orchestrators on Elastic.Transport.
 - `src/Elastic.Mapping`, `src/Elastic.Mapping.Generator`: mapping runtime and source generator. The generator ships inside the Mapping package.
 - `src/Elastic.Ingest.Apm`, `src/Elastic.Ingest.OpenTelemetry`: not packable.

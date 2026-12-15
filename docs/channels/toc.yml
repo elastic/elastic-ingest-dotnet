@@ -6,6 +6,7 @@ toc:
   - file: dependency-injection.md
   - file: logging-and-diagnostics.md
   - file: metrics.md
+  - file: elastic-agent.md
   - file: bulk-sender.md
   - file: direct-write.md
   - file: standalone-channels.md
