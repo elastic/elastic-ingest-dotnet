@@ -117,6 +117,12 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : Tr
 	// that fails here fails like one that failed on the wire: its items go through the retry and rejection of the channel.
 	private async Task<BulkResponse> ExportAfterBootstrapAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx)
 	{
+		await EnsureBootstrappedAsync(ctx).ConfigureAwait(false);
+		return await ExportBulkAsync(transport, page, ctx).ConfigureAwait(false);
+	}
+
+	private async Task EnsureBootstrappedAsync(CancellationToken ctx)
+	{
 		try
 		{
 			await BootstrapGate.EnsureAsync(
@@ -133,7 +139,6 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions> : Tr
 		{
 			// a bootstrap that is allowed to fail did: go on and write
 		}
-		return await ExportBulkAsync(transport, page, ctx).ConfigureAwait(false);
 	}
 
 	private Task<BulkResponse> ExportBulkAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx)

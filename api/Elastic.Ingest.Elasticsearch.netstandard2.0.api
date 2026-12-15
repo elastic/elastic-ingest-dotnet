@@ -2,14 +2,17 @@ assembly Elastic.Ingest.Elasticsearch
 using Elastic.Channels: IngestAllResult
 using struct Elastic.Channels: IngestProgress
 using Elastic.Channels.Diagnostics: IChannelCallbacks<,>
+using Elastic.Channels.Spool: RecordBatch
+using struct Elastic.Channels.Spool: RecordResult
 using Elastic.Ingest.Transport: TransportChannelBase<,,,>, TransportChannelOptionsBase<,,>
 using Elastic.Mapping: AiIndexActor, AiInfrastructure, ElasticsearchTypeContext, IAiEnrichmentProvider, IStaticMappingResolver<>
 using struct Elastic.Mapping: WiredStreamIngestEndpoint
 using Elastic.Transport: ITransport, JsonResponse
 using Elastic.Transport.Products.Elasticsearch: ElasticsearchResponse, ErrorCause
 using System: Action<,>, Action<>, Exception, FlagsAttribute, Func<,,,>, Func<,,>, Func<,>, Func<>, ObsoleteAttribute, TimeProvider, Type
-using struct System: ArraySegment<>, DateTimeOffset, ReadOnlySpan<>, TimeSpan
+using struct System: ArraySegment<>, DateTimeOffset, ReadOnlySpan<>, Span<>, TimeSpan
 using interface System: IAsyncDisposable, IDisposable, IEquatable<>
+using System.Buffers: IBufferWriter<>
 using System.Collections.Generic: Dictionary<,>, IAsyncEnumerable<>, ICollection<>, IDictionary<,>, IEnumerable<>, IList<>, IReadOnlyCollection<>, IReadOnlyDictionary<,>, IReadOnlyList<>, List<>
 using System.IO: Stream
 using System.Runtime.CompilerServices: EnumeratorCancellationAttribute
@@ -111,18 +114,23 @@ namespace Elastic.Ingest.Elasticsearch
     string ChannelHash { get; protected set; }
     protected override TimeSpan DrainRequestTimeout { get; }
     protected abstract string RefreshTargets { get; }
+    protected override bool SupportsRecords { get; }
     protected override bool AllItemsSucceeded(BulkResponse response)
     abstract Task<bool> BootstrapElasticsearchAsync(BootstrapMethod bootstrapMethod, CancellationToken ctx = default)
+    protected override void ClassifyRecords(BulkResponse response, RecordBatch batch, Span<RecordResult> results)
     protected abstract BulkAction CreateBulkOperationHeader(TDocument document)
     Task<BulkResponse> DirectWriteAsync(params TDocument[] documents)
     Task<BulkResponse> DirectWriteAsync(IReadOnlyList<TDocument> documents, int retries, TimeSpan? backoffPeriod = default, CancellationToken ctx = default)
     Task<BulkResponse> DirectWriteAsync(IReadOnlyList<TDocument> documents, CancellationToken ctx = default)
     protected override Task<BulkResponse> ExportAsync(ITransport transport, ArraySegment<TDocument> page, CancellationToken ctx = default)
+    protected override Task<BulkResponse> ExportRecordsAsync(RecordBatch batch, CancellationToken ctx = default)
+    protected override bool IsRequestFailure(BulkResponse response)
     Task<bool> RefreshAsync(CancellationToken ctx = default)
     protected override bool RejectEvent((TDocument, BulkResponseItem) item)
     protected override bool Retry(BulkResponse response)
     protected override bool RetryAllItems(BulkResponse response)
     protected override bool RetryEvent((TDocument, BulkResponseItem) item)
+    protected override void WriteRecord(TDocument item, IBufferWriter<byte> writer)
     protected override List<(TDocument, BulkResponseItem)> Zip(BulkResponse response, IReadOnlyCollection<TDocument> page)
     protected class HeadIndexTemplateResponse : ElasticsearchResponse
       HeadIndexTemplateResponse()
