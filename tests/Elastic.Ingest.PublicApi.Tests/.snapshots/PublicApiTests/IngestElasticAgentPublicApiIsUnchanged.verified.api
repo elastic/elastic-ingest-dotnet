@@ -16,6 +16,7 @@ namespace Elastic.Ingest.ElasticAgent
   class ElasticAgentChannelOptions<TEvent> : ChannelOptionsBase<TEvent, StringResponse> where TEvent : class
     ElasticAgentChannelOptions(ITransport transport, Action<Utf8JsonWriter, TEvent> eventWriter)
     ElasticAgentChannelOptions(ITransport transport, JsonTypeInfo<TEvent> typeInfo)
+    static readonly TimeSpan DefaultMaxRetryAfter
     static readonly TimeSpan DefaultWaitForCompletionTimeout
     bool Compress { get; set; }
     Action<Utf8JsonWriter, TEvent> EventWriter { get; set; }
@@ -23,6 +24,7 @@ namespace Elastic.Ingest.ElasticAgent
     string? HmacHeader { get; set; }
     string? HmacKey { get; set; }
     string HmacPrefix { get; set; }
+    TimeSpan MaxRetryAfter { get; set; }
     HttpMethod Method { get; set; }
     string Path { get; set; }
     string? SecretHeader { get; set; }
@@ -35,6 +37,7 @@ namespace Elastic.Ingest.ElasticAgent
     ElasticAgentChannel(ElasticAgentChannelOptions<TEvent> options)
     protected override TimeSpan DrainRequestTimeout { get; }
     protected override Task<StringResponse> ExportAsync(ArraySegment<TEvent> buffer, CancellationToken ctx = default)
+    protected override TimeSpan ExportBackoff(int attempt, StringResponse? response)
     protected override ArraySegment<TEvent> RetryBuffer(StringResponse response, ArraySegment<TEvent> currentBuffer, IWriteTrackingBuffer statistics)
 
   enum HmacAlgorithm

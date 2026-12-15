@@ -34,6 +34,9 @@ public class ElasticAgentChannelOptions<TEvent> : ChannelOptionsBase<TEvent, Str
 	/// <summary>How long the agent may take to publish what it accepted before it answers <c>504</c>: 30 seconds. See <see cref="WaitForCompletionTimeout"/>.</summary>
 	public static readonly TimeSpan DefaultWaitForCompletionTimeout = TimeSpan.FromSeconds(30);
 
+	/// <summary>The longest <c>Retry-After</c> of the agent that the channel waits for: 30 seconds. See <see cref="MaxRetryAfter"/>.</summary>
+	public static readonly TimeSpan DefaultMaxRetryAfter = TimeSpan.FromSeconds(30);
+
 	/// <summary>Creates options that write each event with the source generated metadata of <c>System.Text.Json</c>, which needs no reflection.</summary>
 	/// <param name="transport">The transport that sends to the agent, configured with one node: <c>new SingleNodePool(new Uri("http://agent:8080"))</c>.</param>
 	/// <param name="typeInfo">The metadata of the event type, for example <c>MyJsonContext.Default.LogEvent</c>.</param>
@@ -75,6 +78,13 @@ public class ElasticAgentChannelOptions<TEvent> : ChannelOptionsBase<TEvent, Str
 	/// request timeout of the channel is this wait plus 15 seconds.
 	/// </remarks>
 	public TimeSpan? WaitForCompletionTimeout { get; set; } = DefaultWaitForCompletionTimeout;
+
+	/// <summary>
+	/// The longest <c>Retry-After</c> that the channel waits for. An answer that is retried and carries a <c>Retry-After</c> (seconds or an HTTP date) makes the channel
+	/// wait that long instead of its <see cref="Channels.BufferOptions.ExportBackoffPeriod"/>; one longer than this is not waited for: the events are given up at once and
+	/// <see cref="ChannelOptionsBase{TEvent,TResponse}.ExportMaxRetriesCallback"/> gets them. <see cref="DefaultMaxRetryAfter"/> by default, and it only applies to an agent that sends the header.
+	/// </summary>
+	public TimeSpan MaxRetryAfter { get; set; } = DefaultMaxRetryAfter;
 
 	/// <summary>
 	/// Compress the request with gzip, which the input accepts. The transport's <c>EnableHttpCompression</c> by default. The channel compresses the page itself and
