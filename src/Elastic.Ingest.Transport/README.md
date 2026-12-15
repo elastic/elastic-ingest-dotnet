@@ -7,6 +7,7 @@ Most users install [`Elastic.Ingest.Elasticsearch`](https://www.nuget.org/packag
 ## What it provides
 
 - **`TransportChannelBase<TChannelOptions, TEvent, TResponse>`** — abstract channel that sends buffered batches over `ITransport`
+- **`ElasticAgentChannel<TEvent>`** — sends events to the HTTP endpoint input of Elastic Agent (the Custom HTTP Endpoint Logs integration): JSON array per request, secret header or HMAC signature, gzip, and retries for the answers that can pass
 - **Response-item handling** — per-item success/failure tracking from bulk responses
 - **AOT compatibility** — supports Native AOT on `net8.0+`
 

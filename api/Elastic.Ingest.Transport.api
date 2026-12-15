@@ -1,13 +1,46 @@
 assembly Elastic.Ingest.Transport
-using Elastic.Channels: ResponseItemsBufferedChannelBase<,,,>, ResponseItemsChannelOptionsBase<,,>
+using Elastic.Channels: BufferedChannelBase<,,>, ChannelOptionsBase<,>, ResponseItemsBufferedChannelBase<,,,>, ResponseItemsChannelOptionsBase<,,>
+using Elastic.Channels.Buffers: IWriteTrackingBuffer
 using Elastic.Channels.Diagnostics: IChannelCallbacks<,>
-using Elastic.Transport: ITransport, ReflectionVersionInfo, TransportResponse
-using struct System: ArraySegment<>
+using Elastic.Transport: ITransport, ReflectionVersionInfo, StringResponse, TransportResponse
+using struct Elastic.Transport: HttpMethod
+using System: Action<,>
+using struct System: ArraySegment<>, TimeSpan
 using System.Collections.Generic: ICollection<>
+using System.Text.Json: Utf8JsonWriter
+using System.Text.Json.Serialization.Metadata: JsonTypeInfo<>
 using struct System.Threading: CancellationToken
 using System.Threading.Tasks: Task<>
 
 namespace Elastic.Ingest.Transport
+  class ElasticAgentChannelOptions<TEvent> : ChannelOptionsBase<TEvent, StringResponse> where TEvent : class
+    ElasticAgentChannelOptions(ITransport transport, Action<Utf8JsonWriter, TEvent> eventWriter)
+    ElasticAgentChannelOptions(ITransport transport, JsonTypeInfo<TEvent> typeInfo)
+    static readonly TimeSpan DefaultWaitForCompletionTimeout
+    bool Compress { get; set; }
+    Action<Utf8JsonWriter, TEvent> EventWriter { get; set; }
+    HmacAlgorithm HmacAlgorithm { get; set; }
+    string? HmacHeader { get; set; }
+    string? HmacKey { get; set; }
+    string HmacPrefix { get; set; }
+    HttpMethod Method { get; set; }
+    string Path { get; set; }
+    string? SecretHeader { get; set; }
+    string? SecretValue { get; set; }
+    ITransport Transport { get; }
+    TimeSpan? WaitForCompletionTimeout { get; set; }
+
+  class ElasticAgentChannel<TEvent> : BufferedChannelBase<ElasticAgentChannelOptions<TEvent>, TEvent, StringResponse> where TEvent : class
+    ElasticAgentChannel(ElasticAgentChannelOptions<TEvent> options, ICollection<IChannelCallbacks<TEvent, StringResponse>>? callbackListeners)
+    ElasticAgentChannel(ElasticAgentChannelOptions<TEvent> options)
+    protected override TimeSpan DrainRequestTimeout { get; }
+    protected override Task<StringResponse> ExportAsync(ArraySegment<TEvent> buffer, CancellationToken ctx = default)
+    protected override ArraySegment<TEvent> RetryBuffer(StringResponse response, ArraySegment<TEvent> currentBuffer, IWriteTrackingBuffer statistics)
+
+  enum HmacAlgorithm
+    Sha256 = 0
+    Sha1 = 1
+
   static class LibraryVersion
     static readonly ReflectionVersionInfo Current
 
