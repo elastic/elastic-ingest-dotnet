@@ -39,7 +39,7 @@ Each export is one request. Its body is a JSON array with one object for each ev
 | Option | Integration setting | |
 |---|---|---|
 | `Path` | `url` | Defaults to `/`. |
-| `Method` | `method` | `POST` by default. `PUT` and `PATCH` are offered. |
+| `Method` | `method` | `POST` by default. `PUT` works too. The transport has no `PATCH`, which the integration also offers. |
 | `SecretHeader`, `SecretValue` | `secret.header`, `secret.value` | Set together. |
 | `HmacHeader`, `HmacKey`, `HmacAlgorithm`, `HmacPrefix` | `hmac.header`, `hmac.key`, `hmac.type`, `hmac.prefix` | The key and the header are set together. See below. |
 | `Compress` | | Gzip. Follows `EnableHttpCompression` of the transport when left alone. |
