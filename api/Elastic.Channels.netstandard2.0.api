@@ -21,6 +21,10 @@ namespace Elastic.Channels
     int IncreaseAfter { get; set; }
     int Min { get; set; }
 
+  enum BudgetOrder
+    Fifo = 0
+    Weighted = 1
+
   class BufferOptions
     BufferOptions()
     AdaptiveConcurrency? AdaptiveConcurrency { get; set; }
@@ -117,6 +121,25 @@ namespace Elastic.Channels
       ValueTask<ExportConcurrencyLimiter.Lease> AcquireAsync(CancellationToken ctx = default)
       void Dispose()
       ExportConcurrencyLimiter.Lease? TryAcquire()
+
+  sealed class GuaranteedBudget
+    GuaranteedBudget(long total, BudgetOrder order = BudgetOrder.Fifo)
+    long Guaranteed { get; }
+    long Held { get; }
+    BudgetOrder Order { get; }
+    long Total { get; }
+    int Waiting { get; }
+    GuaranteedBudget.Registration Register(long guaranteed, int weight = 1, Action<long>? reclaim = null)
+    sealed class Lease : IDisposable
+      long Units { get; }
+      void Dispose()
+    sealed class Registration : IDisposable
+      long Guaranteed { get; }
+      long HeldUnits { get; }
+      int Weight { get; }
+      ValueTask<GuaranteedBudget.Lease> AcquireAsync(long units = 1L, CancellationToken ctx = default)
+      void Dispose()
+      GuaranteedBudget.Lease? TryAcquire(long units = 1L)
 
   interface IBufferedChannel<in TEvent> : IDisposable
     IChannelDiagnosticsListener? DiagnosticsListener { get; }
