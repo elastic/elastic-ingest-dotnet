@@ -1,0 +1,107 @@
+---
+navigation_title: Pipeline host
+---
+
+# A pipeline host on channels
+
+How a process that hosts many pipelines (the shape of Beats: inputs, an ETL step, outputs) is built from `Elastic.Channels`: priority classes, budgets that are shared between pipelines, and the pieces that make them compose.
+
+:::{note}
+**Status: preview.** The code is in `src/Elastic.Ingest.Pipelines` and `examples/Elastic.Ingest.Pipelines.Example`. The package is not packable yet. What is not built is listed at the end.
+:::
+
+## The shape
+
+A pipeline is always `in -> processor -> out`. The shapes people ask for are all that:
+
+| Shape | How |
+|---|---|
+| `in -> map -> out` | `Processors.Map` |
+| `in -> filter -> out` | `Processors.Filter`: a map that drops |
+| `in -> out` | `Processors.Identity` |
+| `in -> a -> b -> out` | `Then`: one processor, no hop between the steps |
+| a query over the batch | `Processors.Linq`, or the `AddPipeline` overload that takes a `Func<IEnumerable<TIn>, IEnumerable<TOut>>` |
+| `[ out ]` | `AddOutputPipeline`: outputs without an input or a processor |
+
+```mermaid
+flowchart LR
+  b["WriteBatchAsync(batch)"] --> core
+  s["TryWrite / WaitToWriteAsync (one event)"] --> ch["input channel: count, size, age"]
+  ch --> core
+  subgraph core["pipeline core"]
+    g["the pipeline's concurrency"] --> sl["a processing slot of its class"] --> p["processor: drop, split, enrich"]
+  end
+  p --> f["fan-out to every output, TryWrite first"]
+  f --> o1["output channel (may have a spool)"]
+  f --> o2["output channel"]
+```
+
+### Does the input have to be a channel?
+
+No, and only one of the two ways in uses one. A channel is what turns single events into batches: it holds them until a count, a size or an age is reached. A caller that already has a batch (a file tailer, a consumer that read a page, a bulk request that came in) has no use for that, so `Pipeline.WriteBatchAsync` runs the processor on the caller's thread, under the same limits, and the outputs take the result before it returns. A pipeline that is only written to in batches never creates a channel: `Pipeline.InputChannel` is `null` until the first `TryWrite`, and a channel that does not exist has no loops, no timer and no registration. The same core (the concurrency of the pipeline, a processing slot, the counters, the memory budget) serves both ways in, so a pipeline can be written to both ways and its concurrency is one limit.
+
+What the caller feels is the backpressure of everything behind it: a slow output, the processing slots of the class, and the memory budget.
+
+## Which part is which construct
+
+| Concern | What is used | How |
+|---|---|---|
+| Input to output | `ChannelWriter<T>` | The fan-out calls `TryWrite` on the output and awaits `WaitToWriteAsync` only when it is full, so a pipeline whose outputs have room awaits nothing. |
+| The ETL step | a synchronous delegate, `BatchProcessor<TIn,TOut>` | Runs where the batch is handed over. No loop, channel or wait of its own, which is why a processor is not a background service. |
+| Batching single events, retries, drain | `BufferedChannelBase` | Unchanged. |
+| Disk spool | `BufferOptions.Spool` of the output channel | The channel does it, see [the disk spool](disk-spool.md). `OutputContext.OpenSpool()` makes the spool of an output, in its own directory and as large as its class allows. |
+| Processing and export slots | `ExportConcurrencyLimiter` | One limiter per budget; the class's guarantee for each channel or pipeline. |
+| Memory | `GuaranteedBudget`, weighted | In bytes of an estimate, see below. |
+| Anything written against `System.Threading.RateLimiting` | `BudgetRateLimiter` | A `PartitionedRateLimiter<string>` over the class registrations of a budget, so a middleware or a handler can draw on the same budget. |
+| Lifecycle | `IHostedService` | Starts the outputs (a spool with a backlog sends it without a write), and on stop drains each input through the processors and then its outputs, highest `Priority` first. |
+| Time | `TimeProvider` | Everything the host creates is given the clock of the host. The tests use a fake one and nothing sleeps. |
+
+## Priority classes and budgets
+
+A class (`critical`, `normal` and `bulk` by default) is a name with, per budget, a guarantee, a weight and a cap. A pipeline names its class and its channels take their defaults from it. `ExportMaxConcurrency` of a channel, or `processConcurrency` of a pipeline, is how many exports or batches run at once, and it may be lowered below the cap of the class and never raised.
+
+| Budget | Total | Unit | The class gives | Enforced by |
+|---|---|---|---|---|
+| Export | `ExportSlots` | an export in flight | guarantee per output channel, a cap | `ExportConcurrencyLimiter` |
+| Processing | `ProcessSlots` | a batch being processed | guarantee per pipeline, a cap | `ExportConcurrencyLimiter` |
+| Memory | `MemoryMaxBytes` (optional) | a byte of the estimate of an event | guarantee per pipeline, a weight | `GuaranteedBudget` (`BudgetOrder.Weighted`) |
+| Disk | `DiskMaxBytes` | a byte | `SpoolMaxBytes` for each spool, `SpoolFullMode` | the spool's own `MaxBytes`, and the guards |
+
+The guarantee is a reservation, not a priority order: what is guaranteed to a class is kept free for it while it holds less, so a lower class that fills the budget fills what the others do not guarantee. A class that borrowed gives back as it releases; the budget does not take it away.
+
+### Memory
+
+With `MemoryMaxBytes` set, every pipeline says how big an event is (`MeasuredBy`). An event is charged when it is admitted and given back when its batch has been through the processor and taken by every output. `TryWrite` returns `false` when the class has no room, as it does for a full buffer, `WaitToWriteAsync` waits, and `WriteBatchAsync` waits for the room of the whole batch. What is not covered, and is documented where it is declared: the size is an estimate and not the heap, the buffers of the output channels are not charged (their own sizes bound them), and an event instance must not be in flight twice at once (the single event path keys the charge on the instance).
+
+### Disk
+
+The spools of a host do not share a disk budget yet: each has `SpoolMaxBytes` to itself, and the guards add them all up and refuse a host whose spools could together take more than `DiskMaxBytes`. That is a static split by class. A shared budget with borrowing, and a lower class giving back to a higher one, needs the spool to take a budget; it is the design of the earlier spike (`GuaranteedBudget` has the reclaim callback for it) and is not built into the spool on main.
+
+### The checks
+
+`PipelineHostGuards` runs when the host is built, before any budget, channel or directory is created, and reports every broken rule at once:
+
+- the class of every channel is configured, and a channel's concurrency is within the cap of its class;
+- the export guarantees of all output channels add up to no more than `ExportSlots`, the processing guarantees to no more than `ProcessSlots`;
+- with a memory budget, every pipeline has a size estimate, and the guarantees add up to no more than `MemoryMaxBytes`;
+- every spool of a class is at least three segments (two to write and read, and the dead letter queue's share), and all spools together are within `DiskMaxBytes`.
+
+A configuration the checks accept cannot make a limiter throw at registration, and cannot starve a class that has a guarantee.
+
+## What it found
+
+**The limiter generalises.** `GuaranteedBudget` is the algorithm of `ExportConcurrencyLimiter` for any number of units, and the limiter is now a wrapper over it with its properties unchanged. A request for many units that is passed over can starve behind smaller ones. It does not matter for slots (always one) and would for bytes, which is why a batch's memory is one request.
+
+**With the spool in the channel, an output is just a channel.** The first version had a `SpooledOutput` that appended to a spool, replayed it into a channel, and needed the channel to say when an export ended. With the spool a feature of the channel, none of that is needed: a spooled output is a channel with `BufferOptions.Spool` set, and a pipeline neither knows nor cares.
+
+**The durability point is the channel's flush.** `TryWrite` on an output returns when the event is in its buffer. It is on disk when the channel flushes the batch, which is at the latest `OutboundBufferMaxLifetime` later. A caller that must not lose the batch it handed over has `WriteBatchAsync`, and a pipeline whose outputs have spools, and still only knows the outputs took it into their buffers: durability at the call is not a promise of this layer.
+
+**Time had to be the host's.** The processing time of a pipeline was measured with `Stopwatch`; a clock in a test could not see it. It is read from the `TimeProvider` now, and so is everything else in the package.
+
+## What is not here
+
+- A CPU budget: the processing time of a pipeline is measured, and nothing is debited from it yet.
+- Inputs that pull, and a supervisor that restarts a failing one with a backoff.
+- `AddPipelineHost` and a strict `IConfiguration` binder (the sample binds `PipelineHostOptions` with the standard binder, which ignores a misspelled key).
+- A shared disk budget by class, see above.
+- A per-event memory lease is an allocation per event on the single event path. A lease per batch is cheaper and costs exactness; `WriteBatchAsync` already takes one for the whole batch.

@@ -44,6 +44,7 @@ let private apiProjects =
 let private testProjects =
     [ "tests/Elastic.Channels.Tests"
       "tests/Elastic.Channels.DiskSpooling.Tests"
+      "tests/Elastic.Ingest.Pipelines.Tests"
       "tests/Elastic.Ingest.Elasticsearch.Tests"
       "tests/Elastic.Ingest.Extensions.DependencyInjection.Tests"
       "tests/Elastic.Ingest.PublicApi.Tests"

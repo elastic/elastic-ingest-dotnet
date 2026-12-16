@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;netstandard2.1;net8.0;net10.0;net11.0</TargetFrameworks>
+    <Description>Hosts many pipelines, each from inputs through an ETL step to outputs backed by Elastic.Channels, with priority classes and budgets for export slots, processing slots and memory shared between them.</Description>
+    <PackageTags>elastic, channels, pipeline, beats</PackageTags>
+    <LangVersion>preview</LangVersion>
+    <Nullable>enable</Nullable>
+    <!-- not packed until the design has been used -->
+    <IsPackable>False</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Elastic.Channels\Elastic.Channels.csproj" />
+    <ProjectReference Include="..\Elastic.Channels.DiskSpooling\Elastic.Channels.DiskSpooling.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="System.Threading.RateLimiting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Elastic.Ingest.Pipelines.Tests" Key="$(TestAssemblyPublicKey)" />
+  </ItemGroup>
+
+</Project>
