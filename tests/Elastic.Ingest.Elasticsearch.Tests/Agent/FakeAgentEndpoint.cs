@@ -23,7 +23,7 @@ public sealed record AgentRequest(string Method, string PathAndQuery, IReadOnlyD
 /// </summary>
 public sealed class FakeAgentEndpoint : IDisposable
 {
-	private readonly HttpListener _listener = new();
+	private readonly HttpListener _listener;
 	private readonly CancellationTokenSource _stop = new();
 	private readonly Task _loop;
 	private readonly Func<AgentRequest, int, (int Status, string Body)> _respond;
@@ -31,14 +31,37 @@ public sealed class FakeAgentEndpoint : IDisposable
 
 	private readonly Func<int, IReadOnlyDictionary<string, string>?>? _responseHeaders;
 
-	public FakeAgentEndpoint(Func<AgentRequest, int, (int Status, string Body)>? respond = null, Func<int, IReadOnlyDictionary<string, string>?>? responseHeaders = null)
+	/// <param name="respond">Decides each answer.</param>
+	/// <param name="responseHeaders">Headers of each answer.</param>
+	/// <param name="pickPort">Gives the port to try. A free port is found by binding and closing a socket, and something else can take it before the listener binds it, so the listener is started again on another one.</param>
+	public FakeAgentEndpoint(
+		Func<AgentRequest, int, (int Status, string Body)>? respond = null,
+		Func<int, IReadOnlyDictionary<string, string>?>? responseHeaders = null,
+		Func<int>? pickPort = null
+	)
 	{
 		_responseHeaders = responseHeaders;
 		_respond = respond ?? ((_, _) => (200, "{\"message\": \"success\"}"));
-		Port = FreePort();
+		pickPort ??= FreePort;
+		for (var attempt = 1; ; attempt++)
+		{
+			// a listener that failed to start is disposed, so every attempt has its own
+			var port = pickPort();
+			var listener = new HttpListener();
+			listener.Prefixes.Add($"http://localhost:{port}/");
+			try
+			{
+				listener.Start();
+				_listener = listener;
+				Port = port;
+				break;
+			}
+			catch (HttpListenerException) when (attempt < 10)
+			{
+				// the port was taken between finding it and binding it
+			}
+		}
 		Uri = new Uri($"http://localhost:{Port}");
-		_listener.Prefixes.Add($"http://localhost:{Port}/");
-		_listener.Start();
 		_loop = Task.Run(Loop);
 	}
 
