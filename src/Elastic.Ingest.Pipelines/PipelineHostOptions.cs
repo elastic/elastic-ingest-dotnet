@@ -38,6 +38,16 @@ public sealed class PriorityClassOptions
 	/// <summary>What a spool of the class does when it is full: wait, drop the batch that does not fit, or drop its oldest unread segments.</summary>
 	public Channels.DiskSpooling.SpoolFullMode SpoolFullMode { get; set; } = Channels.DiskSpooling.SpoolFullMode.Wait;
 
+	/// <summary>
+	/// The processing time the pipelines of the class may use between them, in cores: 0.5 is half a second of processors' time a second. Zero, the default, is no
+	/// limit. A batch is debited the time its processor took and the next one waits when the class is in debt, see <see cref="CpuBurst"/>. The limit is
+	/// cooperative, it is the time spent in processors and not the CPU of a thread.
+	/// </summary>
+	public double MaxCpuCores { get; set; }
+
+	/// <summary>How much unused processing time a class may save for a burst, as a time at the rate of <see cref="MaxCpuCores"/>. Defaults to one second.</summary>
+	public TimeSpan CpuBurst { get; set; } = TimeSpan.FromSeconds(1);
+
 	/// <summary>The bytes of the memory budget each pipeline of the class is guaranteed, whatever the other classes use. Only with <see cref="PipelineHostOptions.MemoryMaxBytes"/>.</summary>
 	public long MemoryGuaranteePerPipelineBytes { get; set; }
 
@@ -152,6 +162,10 @@ public static class PipelineHostGuards
 			var cls = entry.Value;
 			if (cls.MaxConcurrency < 1)
 				errors.Add($"Class '{name}': MaxConcurrency must be at least 1.");
+			if (cls.MaxCpuCores < 0)
+				errors.Add($"Class '{name}': MaxCpuCores cannot be negative.");
+			if (cls.MaxCpuCores > 0 && cls.CpuBurst <= TimeSpan.Zero)
+				errors.Add($"Class '{name}': CpuBurst must be positive when MaxCpuCores is set.");
 			if (cls.MemoryWeight < 1)
 				errors.Add($"Class '{name}': MemoryWeight must be at least 1.");
 			if (cls.MemoryGuaranteePerPipelineBytes < 0)

@@ -268,7 +268,7 @@ public sealed class PipelineBuilder<TIn, TOut> where TIn : class where TOut : cl
 			MemoryAdmission<TIn>? admission = null;
 			if (host.MemoryBudget is { } memory && _size != null)
 				admission = new MemoryAdmission<TIn>(memory, memory.Register(cls.MemoryGuaranteePerPipelineBytes, cls.MemoryWeight), _size);
-			var core = new PipelineCore<TIn, TOut>(_processor, outputs, host.TimeProvider, slots, _processConcurrency, admission);
+			var core = new PipelineCore<TIn, TOut>(_processor, outputs, host.TimeProvider, slots, _processConcurrency, admission, host.CpuBudgetOf(_class));
 			return new Pipeline<TIn, TOut>(_name, _class, core, () =>
 			{
 				var options = new PipelineInputOptions<TIn>
@@ -300,6 +300,7 @@ public sealed class PipelineBuilder<TIn, TOut> where TIn : class where TOut : cl
 public sealed class PipelineHost : IHostedService, IDisposable
 {
 	private readonly List<IPipeline> _pipelines = [];
+	private readonly Dictionary<string, CpuBudget> _cpu = new(StringComparer.OrdinalIgnoreCase);
 
 	internal PipelineHost(PipelineHostOptions options, TimeProvider timeProvider)
 	{
@@ -309,7 +310,13 @@ public sealed class PipelineHost : IHostedService, IDisposable
 		ProcessLimiter = new ExportConcurrencyLimiter(options.ProcessSlots);
 		if (options.MemoryMaxBytes > 0)
 			MemoryBudget = new GuaranteedBudget(options.MemoryMaxBytes, BudgetOrder.Weighted);
+		foreach (var entry in options.Classes)
+			if (entry.Value.MaxCpuCores > 0)
+				_cpu[entry.Key] = new CpuBudget(entry.Value.MaxCpuCores, entry.Value.CpuBurst, timeProvider);
 	}
+
+	// one bucket for all the pipelines of a class
+	internal CpuBudget? CpuBudgetOf(string @class) => _cpu.TryGetValue(@class, out var budget) ? budget : null;
 
 	/// <summary>The limits the host was built with.</summary>
 	public PipelineHostOptions Options { get; }

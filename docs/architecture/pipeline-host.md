@@ -64,10 +64,15 @@ A class (`critical`, `normal` and `bulk` by default) is a name with, per budget,
 |---|---|---|---|---|
 | Export | `ExportSlots` | an export in flight | guarantee per output channel, a cap | `ExportConcurrencyLimiter` |
 | Processing | `ProcessSlots` | a batch being processed | guarantee per pipeline, a cap | `ExportConcurrencyLimiter` |
+| Processing time | `MaxCpuCores` of the class (optional) | a second of processor time | a share in cores and a burst, for all pipelines of the class together | a token bucket on the host's clock (`CpuBudget`) |
 | Memory | `MemoryMaxBytes` (optional) | a byte of the estimate of an event | guarantee per pipeline, a weight | `GuaranteedBudget` (`BudgetOrder.Weighted`) |
 | Disk | `DiskMaxBytes` | a byte | `SpoolMaxBytes` for each spool, `SpoolFullMode` | the spool's own `MaxBytes`, and the guards |
 
 The guarantee is a reservation, not a priority order: what is guaranteed to a class is kept free for it while it holds less, so a lower class that fills the budget fills what the others do not guarantee. A class that borrowed gives back as it releases; the budget does not take it away.
+
+### Processing time
+
+`MaxCpuCores` on a class is a token bucket of processing time: half a core is half a second of processor time a second, and a class may save up to `CpuBurst` of it (one second by default). A batch is debited the time its processor took, and the next batch of the class waits only when the class is in debt, for the debt divided by the cores. The wait comes before the batch takes its place and its slot, so a class that waits holds nothing that others need, and there is no timer while a class is within its share. It is cooperative and measured as elapsed time in the processor, so a processor that blocks on something other than the CPU is debited for the wait; the hard limit is the container's. `Pipeline.CpuThrottledBatches` and `CpuThrottledTime` say how often and how long.
 
 ### Memory
 
@@ -100,7 +105,6 @@ A configuration the checks accept cannot make a limiter throw at registration, a
 
 ## What is not here
 
-- A CPU budget: the processing time of a pipeline is measured, and nothing is debited from it yet.
 - Inputs that pull, and a supervisor that restarts a failing one with a backoff.
 - `AddPipelineHost` and a strict `IConfiguration` binder (the sample binds `PipelineHostOptions` with the standard binder, which ignores a misspelled key).
 - A shared disk budget by class, see above.

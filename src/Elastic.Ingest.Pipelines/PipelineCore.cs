@@ -35,7 +35,10 @@ internal sealed class PipelineCore<TIn, TOut> : IDisposable where TIn : class wh
 	private long _processedBatches;
 	private long _processedEvents;
 	private long _producedEvents;
+	private readonly CpuBudget? _cpu;
 	private long _processingTicks;
+	private long _throttledBatches;
+	private long _throttledTicks;
 
 	public PipelineCore(
 		BatchProcessor<TIn, TOut> processor,
@@ -43,9 +46,11 @@ internal sealed class PipelineCore<TIn, TOut> : IDisposable where TIn : class wh
 		TimeProvider time,
 		ExportConcurrencyLimiter.Registration slots,
 		int concurrency,
-		MemoryAdmission<TIn>? admission
+		MemoryAdmission<TIn>? admission,
+		CpuBudget? cpu = null
 	)
 	{
+		_cpu = cpu;
 		_processor = processor;
 		_outputs = outputs;
 		_time = time;
@@ -66,10 +71,17 @@ internal sealed class PipelineCore<TIn, TOut> : IDisposable where TIn : class wh
 
 	public TimeSpan ProcessingTime => TimeSpan.FromSeconds((double)Interlocked.Read(ref _processingTicks) / _time.TimestampFrequency);
 
+	public long ThrottledBatches => Interlocked.Read(ref _throttledBatches);
+
+	public TimeSpan ThrottledTime => TimeSpan.FromSeconds((double)Interlocked.Read(ref _throttledTicks) / _time.TimestampFrequency);
+
 	public async Task ProcessAsync(ReadOnlyMemory<TIn> batch, CancellationToken ctx)
 	{
 		if (batch.IsEmpty)
 			return;
+		// a class that used more than its share waits for it before it takes a place or a slot, so a wait holds nothing that others need
+		if (_cpu is not null)
+			await WaitForCpuAsync(_cpu, ctx).ConfigureAwait(false);
 		// the pipeline's own concurrency first, then a slot of its class: each is taken without a wait when there is room
 		await _concurrency.WaitAsync(ctx).ConfigureAwait(false);
 		try
@@ -78,7 +90,9 @@ internal sealed class PipelineCore<TIn, TOut> : IDisposable where TIn : class wh
 			var produced = new List<TOut>(batch.Length);
 			var started = _time.GetTimestamp();
 			_processor(batch.Span, produced);
-			_ = Interlocked.Add(ref _processingTicks, _time.GetTimestamp() - started);
+			var used = _time.GetTimestamp() - started;
+			_ = Interlocked.Add(ref _processingTicks, used);
+			_cpu?.Debit(TimeSpan.FromSeconds((double)used / _time.TimestampFrequency));
 			_ = Interlocked.Increment(ref _processedBatches);
 			_ = Interlocked.Add(ref _processedEvents, batch.Length);
 			_ = Interlocked.Add(ref _producedEvents, produced.Count);
@@ -95,6 +109,22 @@ internal sealed class PipelineCore<TIn, TOut> : IDisposable where TIn : class wh
 		finally
 		{
 			_ = _concurrency.Release();
+		}
+	}
+
+	private async Task WaitForCpuAsync(CpuBudget cpu, CancellationToken ctx)
+	{
+		var counted = false;
+		for (var delay = cpu.Delay(); delay > TimeSpan.Zero; delay = cpu.Delay())
+		{
+			if (!counted)
+			{
+				counted = true;
+				_ = Interlocked.Increment(ref _throttledBatches);
+			}
+			var started = _time.GetTimestamp();
+			await CpuBudget.DelayAsync(_time, delay, ctx).ConfigureAwait(false);
+			_ = Interlocked.Add(ref _throttledTicks, _time.GetTimestamp() - started);
 		}
 	}
 
