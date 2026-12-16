@@ -171,7 +171,12 @@ public class DiskSpoolChannelTests
 		var calls = 0;
 		// down for the first requests, then the cluster is back
 		var t = new ScriptedTransport((_, _) => Interlocked.Increment(ref calls) <= 6 ? ScriptedResponse.Http(503) : ScriptedResponse.Items(201, 201, 201));
-		using var spool = Spool(fs);
+		// the circuit is seen by sampling it, so it stays open for much longer than the sampling period: a short backoff could pass between two samples
+		using var spool = Spool(fs, o =>
+		{
+			o.CircuitBackoff = TimeSpan.FromMilliseconds(400);
+			o.CircuitBackoffMax = TimeSpan.FromMilliseconds(400);
+		});
 		var opened = false;
 		using (var channel = Channel(t, spool, outbound: 3, retries: 1))
 		{

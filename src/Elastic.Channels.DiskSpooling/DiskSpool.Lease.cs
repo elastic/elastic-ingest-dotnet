@@ -21,7 +21,22 @@ public sealed partial class DiskSpool
 	/// of failed requests in a row it waits, leaving the backlog on disk, and lets one batch through as a probe. Returns
 	/// <c>null</c> when <see cref="CompleteAdding"/> was called and everything ended, or the spool is disposed.
 	/// </summary>
-	public async ValueTask<SpoolLease?> LeaseAsync(CancellationToken ctx)
+	public ValueTask<SpoolLease?> LeaseAsync(CancellationToken ctx) => LeaseCoreAsync(wait: true, ctx);
+
+	/// <summary>The next batch if one can be leased now, and <c>null</c> when none can, or when the spool is drained (see <see cref="IsDrained"/>).</summary>
+	internal ValueTask<SpoolLease?> TryLeaseAsync(CancellationToken ctx) => LeaseCoreAsync(wait: false, ctx);
+
+	/// <summary>Whether <see cref="CompleteAdding"/> was called and nothing is left to lease, or the spool is disposed.</summary>
+	internal bool IsDrained
+	{
+		get
+		{
+			lock (_gate)
+				return _disposed || (_addingComplete && _frames.Count == 0);
+		}
+	}
+
+	private async ValueTask<SpoolLease?> LeaseCoreAsync(bool wait, CancellationToken ctx)
 	{
 		while (true)
 		{
@@ -30,7 +45,7 @@ public sealed partial class DiskSpool
 			Frame? expired = null;
 			RecordBatch? hot = null;
 			var probe = false;
-			TimeSpan? wait = null;
+			TimeSpan? delay = null;
 			Task changed;
 			lock (_gate)
 			{
@@ -64,13 +79,13 @@ public sealed partial class DiskSpool
 							probe = true;
 							break;
 						case ReaderCircuit.Decision.Wait:
-							wait = _circuit.OpenUntil - Now;
+							delay = _circuit.OpenUntil - Now;
 							// the backlog still ages while the circuit is open: the wait ends when the next batch expires, which is the only timer the spool arms for it
 							if (_options.MaxAge is { } age)
 							{
 								var untilExpiry = TimeSpan.FromTicks(Math.Max(1, next.Ticks + age.Ticks - Now.UtcTicks + 1));
-								if (untilExpiry < wait)
-									wait = untilExpiry;
+								if (untilExpiry < delay)
+									delay = untilExpiry;
 							}
 							break;
 					}
@@ -92,12 +107,18 @@ public sealed partial class DiskSpool
 			{
 				// when the letters are not safe the batch stays, and is looked at again after a pause
 				if (!ExpireFrame(expired))
+				{
+					if (!wait)
+						return null;
 					await WaitForAsync(changed, TimeSpan.FromSeconds(1), ctx).ConfigureAwait(false);
+				}
 				continue;
 			}
 			if (frame is null)
 			{
-				await WaitForAsync(changed, wait, ctx).ConfigureAwait(false);
+				if (!wait)
+					return null;
+				await WaitForAsync(changed, delay, ctx).ConfigureAwait(false);
 				continue;
 			}
 

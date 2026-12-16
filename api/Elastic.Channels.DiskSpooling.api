@@ -4,12 +4,16 @@ using Elastic.Channels.Spool: RecordBatch, SpoolLease
 using struct Elastic.Channels.Spool: RecordOutcome, RecordResult, SpoolAppend, SpoolPosition, SpoolRecovery
 using interface Elastic.Channels.Spool: IChannelSpool
 using Microsoft.Extensions.Configuration: IConfiguration
-using System: Action<>, FlagsAttribute, Func<,>, TimeProvider
-using struct System: DateTimeOffset, ReadOnlyMemory<>, TimeSpan
+using System: Action<>, Exception, FlagsAttribute, Func<,>, TimeProvider
+using struct System: DateTimeOffset, ReadOnlyMemory<>, SequencePosition, TimeSpan
 using interface System: IDisposable
+using struct System.Buffers: ReadOnlySequence<>
 using System.Collections.Generic: IEnumerable<>, IReadOnlyCollection<>, IReadOnlyList<>
 using System.IO.Abstractions: IFileSystem
+using System.IO.Pipelines: PipeReader
+using struct System.IO.Pipelines: ReadResult
 using struct System.Threading: CancellationToken
+using System.Threading.Tasks: Task<>
 using struct System.Threading.Tasks: ValueTask, ValueTask<>
 
 namespace Elastic.Channels.DiskSpooling
@@ -53,9 +57,11 @@ namespace Elastic.Channels.DiskSpooling
     int SegmentCount { get; }
     DiskSpoolStatistics Statistics { get; }
     ValueTask<SpoolAppend> AppendAsync(RecordBatch batch, CancellationToken ctx)
+    Task<PipeAppendResult> AppendFromAsync(PipeReader reader, RecordSplitter splitter, PipeAppendOptions? options = null, CancellationToken ctx = default)
     void Complete(SpoolLease lease, IReadOnlyList<RecordResult> results, bool requestFailed)
     void CompleteAdding()
     void CompleteWriting()
+    SpoolPipeReader CreateReader(long maxBufferedBytes = 1048576L)
     void Dispose()
     ValueTask FlushAsync(CancellationToken ctx)
     ValueTask<SpoolLease?> LeaseAsync(CancellationToken ctx)
@@ -116,6 +122,24 @@ namespace Elastic.Channels.DiskSpooling
     int UnbudgetedSegments { get; }
     long WriteFailures { get; }
 
+  sealed class PipeAppendOptions
+    PipeAppendOptions()
+    long BatchMaxBytes { get; set; }
+    int BatchMaxRecords { get; set; }
+    long MaxRecordBytes { get; set; }
+    string? Target { get; set; }
+
+  readonly struct PipeAppendResult
+    PipeAppendResult(long records, long notDurableRecords)
+    long NotDurableRecords { get; }
+    long Records { get; }
+
+  delegate bool RecordSplitter(in ReadOnlySequence<byte> buffer, out long length)
+
+  static class RecordSplitters
+    static RecordSplitter BulkOperations { get; }
+    static RecordSplitter Lines { get; }
+
   enum SpoolDurability
     OsBuffered = 0
     FsyncPerBatch = 1
@@ -125,6 +149,15 @@ namespace Elastic.Channels.DiskSpooling
     Wait = 0
     DropNewest = 1
     DropOldest = 2
+
+  sealed class SpoolPipeReader : PipeReader
+    int HeldBatches { get; }
+    override void AdvanceTo(SequencePosition consumed, SequencePosition examined)
+    override void AdvanceTo(SequencePosition consumed)
+    override void CancelPendingRead()
+    override void Complete(Exception? exception = null)
+    override ValueTask<ReadResult> ReadAsync(CancellationToken cancellationToken = default)
+    override bool TryRead(out ReadResult result)
 
   readonly struct SpoolRecordEnd
     SpoolRecordEnd(RecordOutcome outcome, int status, ReadOnlyMemory<byte> error, ReadOnlyMemory<byte> record)
