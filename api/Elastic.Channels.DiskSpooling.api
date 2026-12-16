@@ -1,11 +1,11 @@
 assembly Elastic.Channels.DiskSpooling
 using Elastic.Channels.Spool: RecordBatch, SpoolLease
-using struct Elastic.Channels.Spool: RecordOutcome, RecordResult, SpoolAppend, SpoolRecovery
+using struct Elastic.Channels.Spool: RecordOutcome, RecordResult, SpoolAppend, SpoolPosition, SpoolRecovery
 using interface Elastic.Channels.Spool: IChannelSpool
-using System: Action<>, TimeProvider
-using struct System: ReadOnlyMemory<>, TimeSpan
+using System: Action<>, FlagsAttribute, Func<,>, TimeProvider
+using struct System: DateTimeOffset, ReadOnlyMemory<>, TimeSpan
 using interface System: IDisposable
-using System.Collections.Generic: IReadOnlyList<>
+using System.Collections.Generic: IEnumerable<>, IReadOnlyList<>
 using System.IO.Abstractions: IFileSystem
 using struct System.Threading: CancellationToken
 using struct System.Threading.Tasks: ValueTask, ValueTask<>
@@ -16,8 +16,31 @@ namespace Elastic.Channels.DiskSpooling
     Open = 1
     HalfOpen = 2
 
+  sealed class DeadLetter
+    DateTimeOffset At { get; }
+    ReadOnlyMemory<byte> Error { get; }
+    SpoolPosition Origin { get; }
+    SpoolPosition Position { get; }
+    DeadLetterReason Reason { get; }
+    ReadOnlyMemory<byte> Record { get; }
+    int Status { get; }
+
+  [Flags]
+  enum DeadLetterReason
+    None = 0
+    Rejected = 1
+    Exhausted = 2
+    Evicted = 4
+
+  sealed class DeadLetterStore
+    long Count { get; }
+    ValueTask AcknowledgeAsync(IEnumerable<DeadLetter> letters, CancellationToken ctx)
+    ValueTask<IReadOnlyList<DeadLetter>> ReadAsync(int max, CancellationToken ctx)
+    ValueTask<int> ReplayAsync(int max, Func<DeadLetter, bool> select, CancellationToken ctx)
+
   sealed class DiskSpool : IChannelSpool, IDisposable
     DiskSpool(DiskSpoolOptions options)
+    DeadLetterStore? DeadLetters { get; }
     DiskSpoolStatistics Statistics { get; }
     ValueTask<SpoolAppend> AppendAsync(RecordBatch batch, CancellationToken ctx)
     void Complete(SpoolLease lease, IReadOnlyList<RecordResult> results, bool requestFailed)
@@ -34,6 +57,8 @@ namespace Elastic.Channels.DiskSpooling
     TimeSpan CircuitBackoff { get; set; }
     TimeSpan CircuitBackoffMax { get; set; }
     int CircuitThreshold { get; set; }
+    long? DeadLetterMaxBytes { get; set; }
+    DeadLetterReason DeadLetterOn { get; set; }
     string Directory { get; set; }
     SpoolDurability Durability { get; set; }
     IFileSystem FileSystem { get; set; }
@@ -51,6 +76,8 @@ namespace Elastic.Channels.DiskSpooling
     long BytesOnDisk { get; }
     CircuitState Circuit { get; }
     long CorruptBatches { get; }
+    long DeadLetteredRecords { get; }
+    long DeadLettersDropped { get; }
     long DoneRecords { get; }
     long EvictedRecords { get; }
     long ExhaustedRecords { get; }

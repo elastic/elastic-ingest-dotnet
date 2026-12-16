@@ -249,6 +249,7 @@ public class DiskSpoolTests
 		{
 			o.SegmentMaxBytes = 1024;
 			o.MaxBytes = 4096;
+			o.DeadLetterOn = DeadLetterReason.None;
 		});
 		var big = new string('x', 400);
 		var appended = 0;
@@ -291,6 +292,7 @@ public class DiskSpoolTests
 		{
 			o.SegmentMaxBytes = 1024;
 			o.MaxBytes = 4096;
+			o.DeadLetterOn = DeadLetterReason.None;
 			o.FullMode = SpoolFullMode.DropNewest;
 		});
 		var big = new string('x', 400);
@@ -312,6 +314,7 @@ public class DiskSpoolTests
 		{
 			o.SegmentMaxBytes = 1024;
 			o.MaxBytes = 4096;
+			o.DeadLetterOn = DeadLetterReason.None;
 			o.FullMode = SpoolFullMode.DropOldest;
 		});
 		var big = new string('x', 400);
@@ -334,6 +337,7 @@ public class DiskSpoolTests
 		{
 			o.SegmentMaxBytes = 1024;
 			o.MaxBytes = 2048;
+			o.DeadLetterOn = DeadLetterReason.None;
 		}));
 		spool.RecoverAsync(CancellationToken.None).AsTask().GetAwaiter().GetResult();
 		spool.AppendAsync(SpoolHarness.Batch(new string('x', 3000)), CancellationToken.None).AsTask().GetAwaiter().GetResult().Should().Be(SpoolAppend.NotDurable);

@@ -41,6 +41,8 @@ public sealed partial class DiskSpool : IChannelSpool
 	private readonly string _quarantineDirectory;
 	private readonly string _checkpointPath;
 	private readonly string _lockPath;
+	private readonly long _mainMaxBytes;
+	private readonly DiskSpool? _deadLetterSpool;
 
 	private TaskCompletionSource<bool> _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 	private Stream? _lock;
@@ -67,7 +69,29 @@ public sealed partial class DiskSpool : IChannelSpool
 		_quarantineDirectory = _fs.Path.Combine(options.Directory, "quarantine");
 		_checkpointPath = _fs.Path.Combine(options.Directory, "checkpoint");
 		_lockPath = _fs.Path.Combine(options.Directory, ".lock");
+		_mainMaxBytes = options.MaxBytes - options.EffectiveDeadLetterMaxBytes;
+		if (options.DeadLetterOn != DeadLetterReason.None)
+		{
+			// the queue is a spool of its own, in dlq/: the same recovery, checkpoint, rollover and bounds, and it never waits
+			var limit = options.EffectiveDeadLetterMaxBytes;
+			_deadLetterSpool = new DiskSpool(new DiskSpoolOptions
+			{
+				Directory = _fs.Path.Combine(options.Directory, "dlq"),
+				FileSystem = options.FileSystem,
+				TimeProvider = options.TimeProvider,
+				SegmentMaxBytes = Math.Max(1024, Math.Min(options.SegmentMaxBytes, limit / 2)),
+				MaxBytes = limit,
+				FullMode = SpoolFullMode.DropOldest,
+				Durability = SpoolDurability.FsyncPerBatch,
+				CheckpointInterval = TimeSpan.Zero,
+				DeadLetterOn = DeadLetterReason.None
+			});
+			DeadLetters = new DeadLetterStore(this, _deadLetterSpool);
+		}
 	}
+
+	/// <summary>The dead letter queue, or <c>null</c> when <see cref="DiskSpoolOptions.DeadLetterOn"/> is none. It is usable once the spool recovered.</summary>
+	public DeadLetterStore? DeadLetters { get; }
 
 	/// <summary>What the spool counted since it was created.</summary>
 	public DiskSpoolStatistics Statistics
@@ -145,7 +169,9 @@ public sealed partial class DiskSpool : IChannelSpool
 				pending += frame.Count;
 		return new DiskSpoolStatistics
 		{
-			BytesOnDisk = bytes,
+			BytesOnDisk = bytes + (_deadLetterSpool?.Statistics.BytesOnDisk ?? 0),
+			DeadLetteredRecords = _stats.DeadLetteredRecords,
+			DeadLettersDropped = _deadLetterSpool?.Statistics.EvictedRecords ?? 0,
 			Segments = _segments.Count,
 			PendingRecords = pending,
 			AppendedBatches = _stats.AppendedBatches,
@@ -236,6 +262,7 @@ public sealed partial class DiskSpool : IChannelSpool
 				}
 			}
 			_disposed = true;
+			_deadLetterSpool?.Dispose();
 			foreach (var segment in _segments.Values)
 				CloseWriter(segment);
 			_lock?.Dispose();

@@ -61,6 +61,26 @@ public sealed partial class DiskSpool
 		return SpoolAppend.Appended;
 	}
 
+	/// <summary>Appends without waiting: a batch that does not fit is <see cref="SpoolAppend.NotDurable"/>. For the dead letter queue.</summary>
+	internal SpoolAppend AppendNow(RecordBatch batch)
+	{
+		var frameLength = SpoolFormat.FrameLength(batch.Count, checked((int)batch.Body.Length));
+		lock (_gate)
+		{
+			ThrowIfDisposed();
+			if (!_recovered)
+				throw new InvalidOperationException("The spool is appended to before it recovered.");
+			if (TryAppend(batch, frameLength) != AppendResult.Yes)
+			{
+				_stats.NotDurableBatches++;
+				return SpoolAppend.NotDurable;
+			}
+			batch.Dispose();
+		}
+		Signal();
+		return SpoolAppend.Appended;
+	}
+
 	private enum AppendResult
 	{
 		Yes,
@@ -70,7 +90,7 @@ public sealed partial class DiskSpool
 
 	private AppendResult TryAppend(RecordBatch batch, int frameLength)
 	{
-		if (SpoolFormat.HeaderSize + frameLength + 2L * SpoolFormat.CheckpointSlotSize > _options.MaxBytes)
+		if (SpoolFormat.HeaderSize + frameLength + 2L * SpoolFormat.CheckpointSlotSize > _mainMaxBytes)
 			return AppendResult.NotDurable;
 		try
 		{
@@ -139,7 +159,7 @@ public sealed partial class DiskSpool
 
 			var needsSegment = _active is null;
 			var extra = needsSegment ? SpoolFormat.HeaderSize + frameLength : frameLength;
-			if (UsedBytes() + extra <= _options.MaxBytes)
+			if (UsedBytes() + extra <= _mainMaxBytes)
 			{
 				if (needsSegment)
 					OpenNewSegment();
@@ -268,6 +288,9 @@ public sealed partial class DiskSpool
 			if (node.Value.Start.Segment == oldest.Sequence && node.Value.State == FrameState.Leased)
 				return false;
 
+		if (_deadLetterSpool is not null && (_options.DeadLetterOn & DeadLetterReason.Evicted) != 0 && !KeepEvicted(oldest))
+			return false;
+
 		for (var node = _frames.First; node is not null;)
 		{
 			var next = node.Next;
@@ -286,6 +309,33 @@ public sealed partial class DiskSpool
 		WriteCheckpoint(force: true);
 		Reclaim();
 		return !_segments.ContainsKey(oldest.Sequence);
+	}
+
+	/// <summary>The records that eviction takes off the disk go to the dead letter queue first. <c>false</c> when it cannot take them: nothing is evicted then.</summary>
+	private bool KeepEvicted(Segment segment)
+	{
+		var letters = new List<byte[]>();
+		foreach (var frame in _frames)
+		{
+			if (frame.Start.Segment != segment.Sequence || frame.State != FrameState.Appended)
+				continue;
+			using var batch = ReadFrame(frame);
+			if (batch is null)
+				continue;
+			for (var i = 0; i < batch.Count; i++)
+				letters.Add(
+					DeadLetterStore.Encode(DeadLetterReason.Evicted, 0, default, BuffersExtensions.ToArray(batch.Record(i)), frame.Start, Now.UtcTicks)
+				);
+		}
+		if (letters.Count == 0)
+			return true;
+		if (_deadLetterSpool!.AppendNow(DeadLetterStore.Batch(letters)) != SpoolAppend.Appended)
+		{
+			_stats.WriteFailures++;
+			return false;
+		}
+		_stats.DeadLetteredRecords += letters.Count;
+		return true;
 	}
 
 	private async Task WaitForAsync(Task changed, TimeSpan? delay, CancellationToken ctx)
