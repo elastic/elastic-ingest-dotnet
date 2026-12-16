@@ -267,6 +267,7 @@ public class DiskSpoolTests
 			// the spool was full and waited, as it should
 		}
 		appended.Should().BeLessThan(50);
+		h.BytesOnDisk().Should().BeGreaterThan(2048, "the measure sees the files, or the limit proves nothing");
 		h.BytesOnDisk().Should().BeLessThanOrEqualTo(4096);
 
 		var waiting = spool.AppendAsync(SpoolHarness.Batch(big), CancellationToken.None).AsTask();

@@ -44,8 +44,11 @@ public sealed class FaultFileSystem : DelegatingFileSystem
 
 	public void ClearFaults() => _rules.Clear();
 
+	private static string Normal(string path) => path.Replace('\\', '/');
+
 	internal void Check(string operation, string path)
 	{
+		path = Normal(path);
 		lock (_gate)
 		{
 			foreach (var rule in _rules)
@@ -68,8 +71,10 @@ public sealed class FaultFileSystem : DelegatingFileSystem
 
 	internal void Synced(string path, long length)
 	{
+		// the spool says "/spool/x", the mock file system lists "C:\\spool\\x" on Windows: both are the same full path
+		var key = Normal(Inner.Path.GetFullPath(path));
 		lock (_gate)
-			_synced[path] = length;
+			_synced[key] = length;
 	}
 
 	internal void Track(FaultStream stream)
@@ -103,7 +108,7 @@ public sealed class FaultFileSystem : DelegatingFileSystem
 			foreach (var path in Inner.AllFiles.ToArray())
 			{
 				var length = Inner.FileInfo.New(path).Length;
-				var synced = _synced.GetValueOrDefault(path);
+				var synced = _synced.GetValueOrDefault(Normal(path));
 				if (length <= synced)
 					continue;
 				var keep = Math.Min(length, synced + (keepOfUnsynced?.Invoke(path, length - synced) ?? 0));

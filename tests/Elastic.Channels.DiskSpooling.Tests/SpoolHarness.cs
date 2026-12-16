@@ -81,7 +81,7 @@ public sealed class SpoolHarness
 
 	/// <summary>The sum of every file under the directory: what <c>MaxBytes</c> limits.</summary>
 	public long BytesOnDisk() =>
-		Fs.AllFiles.Where(f => f.Replace('\\', '/').StartsWith(Directory, StringComparison.Ordinal)).Sum(f => Fs.FileInfo.New(f).Length);
+		Fs.AllFiles.Where(f => Fs.Path.GetFullPath(f).Replace('\\', '/').StartsWith(Fs.Path.GetFullPath(Directory).Replace('\\', '/'), StringComparison.Ordinal)).Sum(f => Fs.FileInfo.New(f).Length);
 
 	public IEnumerable<string> SegmentFiles() =>
 		Fs.AllFiles.Where(f => f.EndsWith(".seg", StringComparison.Ordinal) && f.Replace('\\', '/').Contains("/segments/", StringComparison.Ordinal)).OrderBy(f => f, StringComparer.Ordinal);
