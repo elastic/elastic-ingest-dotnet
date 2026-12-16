@@ -81,6 +81,8 @@ public sealed partial class DiskSpool
 				if (segment is null)
 					continue;
 				_segments[sequence] = segment;
+				// a segment from an earlier run is on disk whatever the budget says: it takes a unit when one is free, and is not counted otherwise
+				segment.Unit = _registration?.TryAcquire();
 				foreach (var frame in _frames.Where(f => f.Start.Segment == sequence))
 				{
 					records += frame.Count;

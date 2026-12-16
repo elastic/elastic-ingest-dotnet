@@ -94,6 +94,21 @@ public sealed class DiskSpoolOptions
 	/// <summary>The most the directory of the spool takes on disk, all files together. It is a hard limit. At least twice <see cref="SegmentMaxBytes"/>. Default 2 GiB.</summary>
 	public long MaxBytes { get; set; } = 2L * 1024 * 1024 * 1024;
 
+	/// <summary>
+	/// A budget this spool shares with others (spools of other channels, or anything else on a <see cref="GuaranteedBudget"/>). One unit is one
+	/// segment file: a segment takes a unit when it is created and gives it back when it is deleted. <c>null</c>, the default, is no sharing; the
+	/// spool is bounded by <see cref="MaxBytes"/> only, which stays a limit next to the budget. With <see cref="SpoolFullMode.Wait"/> a spool that
+	/// cannot get a unit waits for one; with <see cref="SpoolFullMode.DropOldest"/> it evicts its own oldest segment first, and gives segments up when
+	/// the budget asks for units back for a spool that is inside its guarantee (never a segment that has a batch in flight).
+	/// </summary>
+	public GuaranteedBudget? Budget { get; set; }
+
+	/// <summary>The units (segments) of <see cref="Budget"/> kept free for this spool while it holds fewer. Default 0.</summary>
+	public long BudgetGuarantee { get; set; }
+
+	/// <summary>The share of the borrowed units of <see cref="Budget"/>, relative to the other registrations, when the budget is weighted. At least 1. Default 1.</summary>
+	public int BudgetWeight { get; set; } = 1;
+
 	/// <summary>What happens when <see cref="MaxBytes"/> is reached.</summary>
 	public SpoolFullMode FullMode { get; set; } = SpoolFullMode.Wait;
 
@@ -142,6 +157,10 @@ public sealed class DiskSpoolOptions
 				nameof(DeadLetterMaxBytes),
 				"The spool needs room for two segments next to its dead letter queue: raise MaxBytes, or turn the queue off with DeadLetterOn."
 			);
+		if (BudgetGuarantee < 0)
+			throw new ArgumentOutOfRangeException(nameof(BudgetGuarantee), "A guarantee is not negative.");
+		if (BudgetWeight < 1)
+			throw new ArgumentOutOfRangeException(nameof(BudgetWeight), "A weight is at least 1.");
 		if (CircuitThreshold < 1)
 			throw new ArgumentOutOfRangeException(nameof(CircuitThreshold), "The threshold is at least 1.");
 		if (CircuitBackoff <= TimeSpan.Zero || CircuitBackoffMax < CircuitBackoff)
@@ -158,6 +177,8 @@ public sealed class DiskSpoolStatistics
 	public long BytesOnDisk { get; internal set; }
 	/// <summary>The segment files on disk.</summary>
 	public int Segments { get; internal set; }
+	/// <summary>The units of the shared budget this spool holds: its segments, and one it keeps ready. <c>0</c> without a budget.</summary>
+	public long BudgetUnits { get; internal set; }
 	/// <summary>The records that were appended and have not reached an end.</summary>
 	public long PendingRecords { get; internal set; }
 	/// <summary>The batches that were written to disk.</summary>

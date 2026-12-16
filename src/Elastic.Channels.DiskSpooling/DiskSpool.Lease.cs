@@ -409,6 +409,8 @@ public sealed partial class DiskSpool
 			if (!TryDelete(oldest.Path))
 				return;
 			_segments.Remove(oldest.Sequence);
+			oldest.Unit?.Dispose();
+			oldest.Unit = null;
 		}
 	}
 }

@@ -34,6 +34,7 @@ public sealed partial class DiskSpool
 		{
 			ctx.ThrowIfCancellationRequested();
 			Task waitFor;
+			bool needsUnit;
 			lock (_gate)
 			{
 				ThrowIfDisposed();
@@ -49,18 +50,93 @@ public sealed partial class DiskSpool
 					batch.Dispose();
 					break;
 				}
-				if (outcome == AppendResult.NotDurable || _options.FullMode != SpoolFullMode.Wait)
+				// DropOldest evicts its own segments before it waits, and only waits for a unit that is its own by guarantee
+				var waits = outcome == AppendResult.Full &&
+					(_options.FullMode == SpoolFullMode.Wait ||
+						(_options.FullMode == SpoolFullMode.DropOldest && _needsUnit && _registration!.HeldUnits < _registration.Guaranteed));
+				needsUnit = _needsUnit;
+				if (!waits)
 				{
 					_stats.NotDurableBatches++;
 					_stats.NotDurableRecords += batch.Count;
 					return SpoolAppend.NotDurable;
 				}
 			}
-			await WaitForAsync(waitFor, null, ctx).ConfigureAwait(false);
+			if (needsUnit)
+				await WaitForUnitAsync(waitFor, ctx).ConfigureAwait(false);
+			else
+				await WaitForAsync(waitFor, null, ctx).ConfigureAwait(false);
 		}
 		Signal();
 		return SpoolAppend.Appended;
 	}
+
+	// Waits until something in the spool changed, or the budget grants the unit of a new segment. The unit is kept for the next segment.
+	private async Task WaitForUnitAsync(Task changed, CancellationToken ctx)
+	{
+		using var stop = CancellationTokenSource.CreateLinkedTokenSource(ctx);
+		var acquire = _registration!.AcquireAsync(1, stop.Token).AsTask();
+		try
+		{
+#pragma warning disable VSTHRD003 // the tasks are the acquisition above and the change signal of this spool
+			_ = await Task.WhenAny(acquire, changed).ConfigureAwait(false);
+#pragma warning restore VSTHRD003
+		}
+		finally
+		{
+#if NET8_0_OR_GREATER
+			await stop.CancelAsync().ConfigureAwait(false);
+#else
+			stop.Cancel();
+#endif
+		}
+		try
+		{
+#pragma warning disable VSTHRD003 // the task is the acquisition of this method, started above
+			var unit = await acquire.ConfigureAwait(false);
+#pragma warning restore VSTHRD003
+			lock (_gate)
+			{
+				if (_spare is null && !_disposed)
+					_spare = unit;
+				else
+					unit.Dispose();
+			}
+		}
+		catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException)
+		{
+			// cancelled by the change that ended the wait, or the spool was disposed
+		}
+		ctx.ThrowIfCancellationRequested();
+	}
+
+	/// <summary>The budget wants units back for a spool that is inside its guarantee. Runs on the pool: the budget calls it while other spools hold their locks.</summary>
+	private void GiveUnitsBack(long units) =>
+		_ = Task.Run(() =>
+		{
+			lock (_gate)
+			{
+				if (_disposed || !_recovered)
+					return;
+				try
+				{
+					// the spare goes first, it holds no data
+					if (_spare is not null)
+					{
+						_spare.Dispose();
+						_spare = null;
+						units--;
+					}
+					while (units > 0 && EvictOldest())
+						units--;
+				}
+				catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+				{
+					_stats.WriteFailures++;
+				}
+			}
+			Signal();
+		});
 
 	/// <summary>Appends without waiting: a batch that does not fit is <see cref="SpoolAppend.NotDurable"/>. For the dead letter queue.</summary>
 	internal SpoolAppend AppendNow(RecordBatch batch)
@@ -153,6 +229,7 @@ public sealed partial class DiskSpool
 	/// <summary>Makes room for a frame in the active segment, or in a new one. <c>false</c> when the directory is full.</summary>
 	private bool Reserve(int frameLength)
 	{
+		_needsUnit = false;
 		while (true)
 		{
 			if (_active is { } current && current.Size > SpoolFormat.HeaderSize && current.Size + frameLength > _options.SegmentMaxBytes)
@@ -163,9 +240,18 @@ public sealed partial class DiskSpool
 			var extra = needsSegment ? SpoolFormat.HeaderSize + frameLength : frameLength;
 			if (UsedBytes() + extra <= _mainMaxBytes)
 			{
-				if (needsSegment)
-					OpenNewSegment();
-				return true;
+				if (!needsSegment)
+					return true;
+				var unit = TakeUnit();
+				if (unit is not null || _registration is null)
+				{
+					OpenNewSegment(unit);
+					return true;
+				}
+				_needsUnit = true;
+				if (_options.FullMode == SpoolFullMode.DropOldest && EvictOldest())
+					continue;
+				return false;
 			}
 			// nothing in the active segment is waiting for an export: let it go, it makes room
 			if (_active is { Frames: 0 } idle && idle.Size > SpoolFormat.HeaderSize)
@@ -204,13 +290,33 @@ public sealed partial class DiskSpool
 		}
 	}
 
-	private void OpenNewSegment()
+	// the unit of the next segment: the one kept from a wait, or one that is free now. null when there is none, or no budget.
+	private GuaranteedBudget.Lease? TakeUnit()
+	{
+		_needsUnit = false;
+		if (_registration is null)
+			return null;
+		var unit = _spare ?? _registration.TryAcquire();
+		_spare = null;
+		return unit;
+	}
+
+	private void OpenNewSegment(GuaranteedBudget.Lease? unit)
 	{
 		var sequence = _nextSequence++;
 		var path = _fs.Path.Combine(_segmentsDirectory, sequence.ToString("D16", System.Globalization.CultureInfo.InvariantCulture) + ".seg");
 		var header = new byte[SpoolFormat.HeaderSize];
 		SpoolFormat.WriteHeader(header, sequence, Now.UtcTicks);
-		var stream = _fs.File.Open(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite);
+		FileSystemStream stream;
+		try
+		{
+			stream = _fs.File.Open(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite);
+		}
+		catch
+		{
+			unit?.Dispose();
+			throw;
+		}
 		try
 		{
 			stream.Write(header, 0, header.Length);
@@ -222,12 +328,14 @@ public sealed partial class DiskSpool
 		{
 			stream.Dispose();
 			TryDelete(path);
+			unit?.Dispose();
 			throw;
 		}
 		var segment = new Segment(sequence, path)
 		{
 			Size = header.Length,
-			Writer = stream
+			Writer = stream,
+			Unit = unit
 		};
 		_segments[sequence] = segment;
 		_active = segment;
