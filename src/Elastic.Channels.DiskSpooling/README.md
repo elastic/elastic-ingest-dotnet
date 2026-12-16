@@ -116,12 +116,14 @@ Through a channel, against a local bulk server (`dotnet run -c Release --project
 
 | Spool | events/s | allocated per event | lost |
 |---|---|---|---|
-| none | 2,075,000 | 196 B | 0 |
-| `OsBuffered` | 605,000 | 528 B | 0 |
-| `FsyncInterval` | 649,000 | 530 B | 0 |
-| `FsyncPerBatch` | 195,000 | 528 B | 0 |
+| none | 1,822,000 | 196 B | 0 |
+| `OsBuffered` | 677,000 | 268 B | 0 |
+| `FsyncInterval` | 699,000 | 268 B | 0 |
+| `FsyncPerBatch` | 190,000 | 267 B | 0 |
 
-A spool costs about two thirds of the throughput of a channel that is limited by a server that answers at once; with a real cluster the exports are the limit, not the disk. The allocation per event is more than the spool itself needs (an append allocates about 1 KB per batch): about 330 bytes per event of the difference is not explained yet, and is the next thing to look at. In `FsyncPerBatch` the producers can outrun the disk: a write that waits more than a second for room in the inbound buffer is refused (`TryWrite` and `WaitToWriteAsync` return `false`), as with any full channel, and counts as reported, not lost.
+A spool costs about two thirds of the throughput of a channel that is limited by a server that answers at once; with a real cluster the exports are the limit, not the disk. The 70 bytes per event it allocates more are the arrays a record batch needs (the ends, the events, the result of each record); the bytes themselves are pooled.
+
+In `FsyncPerBatch` the producers can outrun the disk: a write that waits more than a second for room in the inbound buffer is refused (`TryWrite` and `WaitToWriteAsync` return `false`), as with any full channel, and counts as reported, not lost.
 
 ## Metrics
 

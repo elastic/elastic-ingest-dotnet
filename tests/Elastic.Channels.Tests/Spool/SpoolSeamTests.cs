@@ -86,6 +86,22 @@ public class SpoolSeamTests
 	}
 
 	[Test]
+	public async Task TheMemoryOfEveryLeasedBatchIsGivenBackWhenItsExportEnded()
+	{
+		await Scripts.SampleAsync(async script =>
+		{
+			var spool = new InMemoryChannelSpool(new InMemoryDisk());
+			using var channel = new SpoolChannel(SpoolChannel.Opts(spool), (ids, _) => Answer(script, ids));
+			for (var i = 0; i < script.Count; i++)
+				channel.TryWrite(new Item(i));
+			(await channel.WaitForDrainAsync(Wait)).Should().BeTrue();
+
+			spool.Leases.Should().BeGreaterThan(0);
+			spool.LeasesDisposed.Should().Be(spool.Leases, "a leased batch that is not disposed is a buffer the pool never gets back");
+		}, iter: 30);
+	}
+
+	[Test]
 	public async Task AChannelThatCannotWriteRecordsRefusesASpoolWhenItIsCreated()
 	{
 		var options = ScriptedChannel.Opts(configure: o => o.BufferOptions.Spool = new InMemoryChannelSpool(new InMemoryDisk()));

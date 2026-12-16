@@ -126,6 +126,22 @@ public sealed class InMemoryChannelSpool(InMemoryDisk disk) : IChannelSpool
 		return new ValueTask<SpoolAppend>(SpoolAppend.Appended);
 	}
 
+	private int _leasesDisposed;
+
+	/// <summary>The leased batches whose memory was given back, as the pooled memory of a disk spool is.</summary>
+	public int LeasesDisposed => Volatile.Read(ref _leasesDisposed);
+
+	private sealed class LeaseMemory(InMemoryChannelSpool spool) : IDisposable
+	{
+		private int _disposed;
+
+		public void Dispose()
+		{
+			if (Interlocked.Exchange(ref _disposed, 1) == 0)
+				_ = Interlocked.Increment(ref spool._leasesDisposed);
+		}
+	}
+
 	public async ValueTask<SpoolLease?> LeaseAsync(CancellationToken ctx)
 	{
 		while (true)
@@ -139,7 +155,7 @@ public sealed class InMemoryChannelSpool(InMemoryDisk disk) : IChannelSpool
 					next.Leased = true;
 					var number = ++Leases;
 					var policy = LeasePolicy?.Invoke(number) ?? (false, null);
-					var batch = new RecordBatch(new ReadOnlySequence<byte>(next.Body), next.Ends, next.Hot)
+					var batch = new RecordBatch(new ReadOnlySequence<byte>(next.Body), next.Ends, next.Hot, new LeaseMemory(this))
 					{
 						Start = new SpoolPosition(next.Sequence, 0),
 						End = new SpoolPosition(next.Sequence, next.Body.Length)
