@@ -27,13 +27,14 @@ namespace Elastic.Ingest.Extensions.DependencyInjection;
 /// <para>
 /// The keys are <c>InboundBufferMaxSize</c>, <c>OutboundBufferMaxSize</c>, <c>OutboundBufferMaxBytes</c> (not on <c>netstandard2.0</c>),
 /// <c>OutboundBufferMaxLifetime</c>, <c>ExportMaxConcurrency</c>, <c>ExportGuaranteedSlots</c>, <c>ExportMaxRetries</c>, <c>BoundedChannelFullMode</c>,
-/// <c>DrainTimeout</c> and <c>DisableLogging</c>. Times are time spans such as <c>00:00:05</c>. A key that is absent leaves the default.
+/// <c>DrainTimeout</c>, <c>DisableLogging</c> and <c>Spool</c>, a section that this reader does not read: <c>DiskSpoolConfiguration.Read</c> in <c>Elastic.Channels.DiskSpooling</c> does. Times are time spans such as <c>00:00:05</c>. A key that is absent leaves the default.
 /// </para>
 /// </remarks>
 public static class IngestChannelConfiguration
 {
 	private const string DrainTimeoutKey = "DrainTimeout";
 	private const string DisableLoggingKey = "DisableLogging";
+	private const string SpoolKey = "Spool";
 
 	private static readonly string[] BufferKeys =
 	[
@@ -49,12 +50,13 @@ public static class IngestChannelConfiguration
 		nameof(BufferOptions.BoundedChannelFullMode)
 	];
 
-	/// <summary>The keys of the channel options a section may hold: the buffer options, <c>DrainTimeout</c> and <c>DisableLogging</c>.</summary>
+	/// <summary>The keys of the channel options a section may hold: the buffer options, <c>DrainTimeout</c>, <c>DisableLogging</c> and the <c>Spool</c> section.</summary>
 	public static IReadOnlyCollection<string> Keys { get; } =
 	[
 		.. BufferKeys,
 		DrainTimeoutKey,
-		DisableLoggingKey
+		DisableLoggingKey,
+		SpoolKey
 	];
 
 	/// <summary>Reads the buffer options from a section and sets them on <paramref name="options"/>. A key that is absent leaves the option as it is.</summary>

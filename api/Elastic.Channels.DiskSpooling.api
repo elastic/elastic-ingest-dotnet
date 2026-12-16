@@ -3,10 +3,11 @@ using Elastic.Channels: GuaranteedBudget
 using Elastic.Channels.Spool: RecordBatch, SpoolLease
 using struct Elastic.Channels.Spool: RecordOutcome, RecordResult, SpoolAppend, SpoolPosition, SpoolRecovery
 using interface Elastic.Channels.Spool: IChannelSpool
+using Microsoft.Extensions.Configuration: IConfiguration
 using System: Action<>, FlagsAttribute, Func<,>, TimeProvider
 using struct System: DateTimeOffset, ReadOnlyMemory<>, TimeSpan
 using interface System: IDisposable
-using System.Collections.Generic: IEnumerable<>, IReadOnlyList<>
+using System.Collections.Generic: IEnumerable<>, IReadOnlyCollection<>, IReadOnlyList<>
 using System.IO.Abstractions: IFileSystem
 using struct System.Threading: CancellationToken
 using struct System.Threading.Tasks: ValueTask, ValueTask<>
@@ -60,6 +61,10 @@ namespace Elastic.Channels.DiskSpooling
     static DiskSpool Open(DiskSpoolOptions options)
     ValueTask<SpoolRecovery> RecoverAsync(CancellationToken ctx)
     void Release(SpoolLease lease, bool requestFailed)
+
+  static class DiskSpoolConfiguration
+    static IReadOnlyCollection<string> Keys { get; }
+    static DiskSpoolOptions Read(IConfiguration section, DiskSpoolOptions? options = null)
 
   sealed class DiskSpoolOptions
     DiskSpoolOptions()

@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Elastic.Channels\Elastic.Channels.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
     <PackageReference Include="System.IO.Abstractions" />
     <PackageReference Include="System.IO.Hashing" />
   </ItemGroup>

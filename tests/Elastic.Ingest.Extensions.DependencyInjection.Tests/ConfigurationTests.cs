@@ -100,8 +100,19 @@ public class ConfigurationTests
 	{
 		var keys = IngestChannelConfiguration.Keys;
 
-		_ = keys.Should().Contain(["InboundBufferMaxSize", "ExportMaxRetries", "BoundedChannelFullMode", "DrainTimeout", "DisableLogging"]);
+		_ = keys.Should().Contain(["InboundBufferMaxSize", "ExportMaxRetries", "BoundedChannelFullMode", "DrainTimeout", "DisableLogging", "Spool"]);
 		_ = keys.Should().OnlyHaveUniqueItems();
+	}
+
+	[Test]
+	public void ASpoolSectionIsLeftToTheSpoolReader()
+	{
+		var options = new BufferOptions();
+
+		var read = () => IngestChannelConfiguration.ReadBufferOptions(Section(("ExportMaxRetries", "5"), ("Spool:Directory", "/var/spool"), ("Spool:MaxBytes", "100")), options);
+
+		_ = read.Should().NotThrow();
+		_ = options.ExportMaxRetries.Should().Be(5);
 	}
 
 	[Test]

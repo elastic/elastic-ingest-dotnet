@@ -41,6 +41,19 @@ One directory belongs to one channel in one process. A second spool on the same 
 - **Nothing is lost silently.** A record the server refuses, or one that ran out of retries, ends: it is counted, handed to `DiskSpoolOptions.RecordEnded`, and kept in the dead letter queue (`DeadLetterOn`, default rejected and exhausted; evicted can be added). The letter is synced before the batch ends, so after a crash it can be there twice, not zero times. `spool.DeadLetters.ReadAsync`, `ReplayAsync` (puts records back in the spool) and `AcknowledgeAsync` work it. The queue is part of `MaxBytes` (`DeadLetterMaxBytes`, default a tenth) and drops its oldest letters, counted, when full.
 - **An outage is not a loss.** After `CircuitThreshold` failed requests in a row the spool stops leasing, and the backlog waits on disk. It lets one batch through, with one attempt, when `CircuitBackoff` has passed, and closes when that one is delivered.
 
+## Configure it from configuration
+
+`DiskSpoolConfiguration.Read` reads the options from an `IConfiguration` section, key by key and without reflection, and rejects a key it does not know. The channel reader of `Elastic.Ingest.Extensions.DependencyInjection` accepts a `Spool` section next to the buffer keys and leaves it to this reader:
+
+```json
+{ "Elastic": { "ExportMaxRetries": 5, "Spool": { "Directory": "/var/lib/myapp/spool", "MaxBytes": 2147483648, "MaxAge": "1.00:00:00", "FullMode": "DropOldest", "DeadLetterOn": "Rejected, Exhausted, Expired" } } }
+```
+
+```csharp
+services.AddIngestChannel<LogEvent>(context, section, (_, o) =>
+    o.BufferOptions.Spool = new DiskSpool(DiskSpoolConfiguration.Read(section.GetSection("Spool"))));
+```
+
 ## Share the disk between spools
 
 Spools of several channels can share a `GuaranteedBudget` from `Elastic.Channels`. One unit is one segment file, so the budget bounds the segments of all spools together, while each spool keeps its own `MaxBytes`.
