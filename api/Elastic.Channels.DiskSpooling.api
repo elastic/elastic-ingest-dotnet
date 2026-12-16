@@ -43,6 +43,7 @@ namespace Elastic.Channels.DiskSpooling
 
   sealed class DiskSpool : IChannelSpool, IDisposable
     DiskSpool(DiskSpoolOptions options)
+    const string MeterName = "Elastic.Channels.DiskSpooling"
     SpoolPosition Committed { get; }
     long CorruptFrames { get; }
     DeadLetterStore? DeadLetters { get; }

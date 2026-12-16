@@ -66,6 +66,22 @@ var traces = new DiskSpoolOptions { Directory = "/var/spool/traces", Budget = di
 
 A spool is guaranteed its units and may borrow what nobody guarantees. A spool in `DropOldest` mode that borrowed gives its oldest idle segments back, as evicted, when a spool inside its guarantee needs one; a spool in `Wait` mode is never asked.
 
+## Metrics
+
+A spool publishes a `System.Diagnostics.Metrics.Meter` named `Elastic.Channels.DiskSpooling` (`DiskSpool.MeterName`). Every instrument is observed, so nothing is counted on the hot path, and each measurement has the `elastic.spool.directory` tag.
+
+| Instrument | What it is |
+|---|---|
+| `elastic.channels.spool.bytes`, `.segments`, `.records.pending`, `.budget.units` | what is on disk, and the units of a shared budget it holds |
+| `elastic.channels.spool.circuit.state` | `0` closed, `1` open, `2` half open |
+| `elastic.channels.spool.records.appended`, `.not_durable`, `.dead_lettered` | records written, not written, and kept in the dead letter queue |
+| `elastic.channels.spool.records.ended` | records that left the spool, tag `outcome`: `done`, `rejected`, `exhausted`, `expired`, `evicted` |
+| `elastic.channels.spool.batches.corrupt`, `.write.failures` | batches skipped for a bad checksum, and disk errors |
+
+```csharp
+services.AddOpenTelemetry().WithMetrics(m => m.AddMeter("Elastic.Channels.DiskSpooling"));
+```
+
 ## How it is stored
 
 A directory holds `segments/{sequence}.seg`, a `checkpoint` file with two slots, a `.lock`, and a `dlq/` with the dead letters, a `quarantine/` for segments that cannot be read. A segment starts with a 64 byte header and holds one frame per batch: a length, the number of records, a checksum, the end of each record, and the bytes. A segment closes when the next batch would take it past `SegmentMaxBytes`, and is deleted when all its frames ended and the checkpoint on disk is past it: the checkpoint is made durable first, then the file goes.
