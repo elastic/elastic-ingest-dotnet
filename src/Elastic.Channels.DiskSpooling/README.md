@@ -112,6 +112,17 @@ A batch of 1000 records of 200 bytes (200 KB), on the real file system of an App
 
 An append allocates about 1 KB, whatever the size of the batch: the bytes are written from a pooled buffer. Reading a batch back allocates the result array of the caller and a pooled buffer.
 
+Through a channel, against a local bulk server (`dotnet run -c Release --project benchmarks/Elastic.Ingest.Elasticsearch.HttpBenchmarks -- --events 1000000 --spool none,osbuffered,fsyncinterval,fsyncperbatch`, 4 producers, 4 exports at once, batches of 1000, 180 byte documents, the same laptop):
+
+| Spool | events/s | allocated per event | lost |
+|---|---|---|---|
+| none | 2,075,000 | 196 B | 0 |
+| `OsBuffered` | 605,000 | 528 B | 0 |
+| `FsyncInterval` | 649,000 | 530 B | 0 |
+| `FsyncPerBatch` | 195,000 | 528 B | 0 |
+
+A spool costs about two thirds of the throughput of a channel that is limited by a server that answers at once; with a real cluster the exports are the limit, not the disk. The allocation per event is more than the spool itself needs (an append allocates about 1 KB per batch): about 330 bytes per event of the difference is not explained yet, and is the next thing to look at. In `FsyncPerBatch` the producers can outrun the disk: a write that waits more than a second for room in the inbound buffer is refused (`TryWrite` and `WaitToWriteAsync` return `false`), as with any full channel, and counts as reported, not lost.
+
 ## Metrics
 
 A spool publishes a `System.Diagnostics.Metrics.Meter` named `Elastic.Channels.DiskSpooling` (`DiskSpool.MeterName`). Every instrument is observed, so nothing is counted on the hot path, and each measurement has the `elastic.spool.directory` tag.
