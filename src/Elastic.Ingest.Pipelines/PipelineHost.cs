@@ -111,8 +111,11 @@ public sealed class OutputContext
 	/// than the class allows a spool to be. Give it to the channel with
 	/// <c>BufferOptions.Spool</c>: the channel recovers it when it starts, and the output is sent again from where an earlier run stopped.
 	/// </summary>
-	public DiskSpool OpenSpool() =>
-		new(new DiskSpoolOptions
+	public DiskSpool OpenSpool() => new(SpoolOptions());
+
+	/// <summary>The options <see cref="OpenSpool"/> creates the spool with.</summary>
+	internal DiskSpoolOptions SpoolOptions() =>
+		new()
 		{
 			Directory = Path.Combine(_host.Options.SpoolDirectory, Pipeline, Output),
 			SegmentMaxBytes = _host.Options.SegmentBytes,
@@ -122,7 +125,7 @@ public sealed class OutputContext
 			BudgetWeight = ClassOptions.SpoolWeight,
 			FullMode = ClassOptions.SpoolFullMode,
 			TimeProvider = TimeProvider
-		});
+		};
 }
 
 /// <summary>Builds a host: declares pipelines and their outputs, checks the whole configuration, and only then creates anything.</summary>
