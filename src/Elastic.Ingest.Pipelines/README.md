@@ -69,6 +69,8 @@ An output is an `IPipelineOutput<T>`; `DirectOutput<T>` wraps any `ChannelWriter
 - `ctx.Apply(bufferOptions)` sets the shared export limiter, the class's guarantee, the concurrency and the clock of the host;
 - `ctx.OpenSpool()` makes the spool of this output, in its own directory under `SpoolDirectory`, on the disk budget of the host, with the guarantee, weight, ceiling and full mode of its class. See [`Elastic.Channels.DiskSpooling`](https://www.nuget.org/packages/Elastic.Channels.DiskSpooling).
 
+`spooled: true` tells the checks that the output opens a spool, so that the disk guarantee of its class is counted.
+
 **Where durability starts.** `TryWrite` on an output returns when the event is in the output's buffer. With a spool it is on disk when the channel flushes the batch, at the latest `OutboundBufferMaxLifetime` later. This layer does not promise durability at the call.
 
 ## Priority classes and budgets
@@ -126,4 +128,4 @@ This registers one `PipelineHost`, built when first asked for, with the `TimePro
 ## What is not here
 
 - Not packed: the design has to be used first.
-- No memory lease on the single-event path other than per event: admitting an event allocates about 66 bytes. `WriteBatchAsync` takes one lease for the whole batch and is the way to push when that matters.
+- A memory lease per batch on the single-event path: `TryWrite` takes a lease per event, which allocates about 66 bytes, because that is the only way to charge the exact bytes in flight. `WriteBatchAsync` takes one lease for the whole batch, and is the way to push when that matters.
