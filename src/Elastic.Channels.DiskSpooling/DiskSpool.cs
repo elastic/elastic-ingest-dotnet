@@ -200,6 +200,7 @@ public sealed partial class DiskSpool : IChannelSpool
 		public SpoolPosition End { get; } = new(segment, offset + length);
 		public int Length { get; } = length;
 		public int Count { get; } = count;
+		public long Ticks { get; set; }
 		public FrameState State { get; set; }
 	}
 
@@ -247,6 +248,7 @@ public sealed partial class DiskSpool : IChannelSpool
 			NotDurableBatches = _stats.NotDurableBatches,
 			NotDurableRecords = _stats.NotDurableRecords,
 			EvictedRecords = _stats.EvictedRecords,
+			ExpiredRecords = _stats.ExpiredRecords,
 			TruncatedBytes = _stats.TruncatedBytes,
 			CorruptBatches = _stats.CorruptBatches,
 			QuarantinedSegments = _stats.QuarantinedSegments,

@@ -236,7 +236,10 @@ public sealed partial class DiskSpool
 					var ok = SpoolFormat.Checksum(body.AsSpan(0, endsLength), body.AsSpan(endsLength, bodyLength - endsLength)) == checksum;
 					var atEnd = position + frameLength == length;
 					if (ok)
-						AddFrame(new Frame(sequence, position, (int)frameLength, (int)count));
+						AddFrame(new Frame(sequence, position, (int)frameLength, (int)count)
+						{
+							Ticks = SpoolFormat.ReadTicks(prefix)
+						});
 					else if (isTail && atEnd)
 						break; // the last write of a process that died
 					else

@@ -27,6 +27,7 @@ public sealed partial class DiskSpool
 		{
 			ctx.ThrowIfCancellationRequested();
 			Frame? frame = null;
+			Frame? expired = null;
 			var probe = false;
 			TimeSpan? wait = null;
 			Task changed;
@@ -38,9 +39,16 @@ public sealed partial class DiskSpool
 					throw new InvalidOperationException("The spool is read before it recovered.");
 				changed = _changed.Task;
 				var next = NextAppended();
+				if (next is not null && IsExpired(next))
+				{
+					// a batch that waited too long is not sent, and the circuit has nothing to say about it
+					expired = next;
+					next.State = FrameState.Leased;
+					next = null;
+				}
 				if (next is null)
 				{
-					if (_addingComplete && _frames.Count == 0)
+					if (expired is null && _addingComplete && _frames.Count == 0)
 						return null;
 				}
 				else
@@ -64,6 +72,13 @@ public sealed partial class DiskSpool
 						_circuit.Leased(probe);
 					}
 				}
+			}
+			if (expired is not null)
+			{
+				// when the letters are not safe the batch stays, and is looked at again after a pause
+				if (!ExpireFrame(expired))
+					await WaitForAsync(changed, TimeSpan.FromSeconds(1), ctx).ConfigureAwait(false);
+				continue;
 			}
 			if (frame is null)
 			{
@@ -113,6 +128,55 @@ public sealed partial class DiskSpool
 			}
 			Signal();
 		}
+	}
+
+	private bool IsExpired(Frame frame) => _options.MaxAge is { } age && Now.UtcTicks - frame.Ticks > age.Ticks;
+
+	/// <summary>Ends a batch that is older than <see cref="DiskSpoolOptions.MaxAge"/> without sending it. <c>false</c> when its letters could not be kept: it is not ended then.</summary>
+	private bool ExpireFrame(Frame frame)
+	{
+		var batch = ReadFrame(frame);
+		lock (_gate)
+		{
+			if (batch is null)
+				_stats.CorruptBatches++;
+			else
+			{
+				try
+				{
+					if (_deadLetterSpool is not null && (_options.DeadLetterOn & DeadLetterReason.Expired) != 0)
+					{
+						var letters = new List<byte[]>(batch.Count);
+						for (var i = 0; i < batch.Count; i++)
+							letters.Add(
+								DeadLetterStore.Encode(
+									DeadLetterReason.Expired,
+									0,
+									default,
+									BuffersExtensions.ToArray(batch.Record(i)),
+									frame.Start,
+									Now.UtcTicks
+								)
+							);
+						if (_deadLetterSpool.AppendNow(DeadLetterStore.Batch(letters)) != SpoolAppend.Appended)
+						{
+							_stats.WriteFailures++;
+							frame.State = FrameState.Appended;
+							return false;
+						}
+						_stats.DeadLetteredRecords += letters.Count;
+					}
+					_stats.ExpiredRecords += batch.Count;
+				}
+				finally
+				{
+					batch.Dispose();
+				}
+			}
+			EndFrame(frame);
+		}
+		Signal();
+		return true;
 	}
 
 	private Frame? NextAppended()
