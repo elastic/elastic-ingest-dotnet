@@ -25,6 +25,7 @@
     <Project Path="examples/Elastic.Channels.Continuous/Elastic.Channels.Continuous.csproj" />
     <Project Path="examples/Elastic.Channels.Example/Elastic.Channels.Example.csproj" />
     <Project Path="examples/Elastic.Ingest.Apm.Example/Elastic.Ingest.Apm.Example.csproj" />
+    <Project Path="examples/Elastic.Ingest.Pipelines.Example/Elastic.Ingest.Pipelines.Example.csproj" />
     <Project Path="examples/Elastic.Ingest.OpenTelemetry.Example/Elastic.Ingest.OpenTelemetry.Example.csproj" />
     <Project Path="examples/ingest-aot-smoketest/ingest-aot-smoketest.csproj" />
     <Project Path="examples/Elastic.Mapping.NetStandard/Elastic.Mapping.NetStandard.csproj" />
@@ -36,6 +37,7 @@
     <File Path="src/Directory.Build.props" />
     <Project Path="src/Elastic.Channels/Elastic.Channels.csproj" />
     <Project Path="src/Elastic.Channels.DiskSpooling/Elastic.Channels.DiskSpooling.csproj" />
+    <Project Path="src/Elastic.Ingest.Pipelines/Elastic.Ingest.Pipelines.csproj" />
     <Project Path="src/Elastic.Ingest.Apm/Elastic.Ingest.Apm.csproj" />
     <Project Path="src/Elastic.Ingest.ElasticAgent/Elastic.Ingest.ElasticAgent.csproj" />
     <Project Path="src/Elastic.Ingest.Elasticsearch/Elastic.Ingest.Elasticsearch.csproj" />
@@ -49,6 +51,7 @@
     <File Path="tests/Directory.Build.props" />
     <File Path="tests\README.md" />
     <Project Path="tests/Elastic.Channels.DiskSpooling.Tests/Elastic.Channels.DiskSpooling.Tests.csproj" />
+    <Project Path="tests/Elastic.Ingest.Pipelines.Tests/Elastic.Ingest.Pipelines.Tests.csproj" />
     <Project Path="tests/Elastic.Channels.Tests/Elastic.Channels.Tests.csproj" />
     <Project Path="tests/Elastic.Ingest.Elasticsearch.IntegrationTests/Elastic.Ingest.Elasticsearch.IntegrationTests.csproj" />
     <Project Path="tests/Elastic.Ingest.Elasticsearch.Tests/Elastic.Ingest.Elasticsearch.Tests.csproj" />
