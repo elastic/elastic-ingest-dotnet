@@ -113,4 +113,4 @@ A configuration the checks accept cannot make a limiter throw at registration, a
 
 ## What is not here
 
-- A per-event memory lease is an allocation per event on the single event path. A lease per batch is cheaper and costs exactness; `WriteBatchAsync` already takes one for the whole batch.
+- A per-event memory lease on the single event path. It was measured: admitting an event allocates about 66 bytes (the lease and its entry in the table that finds it again), releasing it allocates nothing (net10.0, 100,000 events, steady state, measured with `GC.GetAllocatedBytesForCurrentThread`; not part of the test suite). That is small next to the event itself, so it is kept: it is the only way to charge the budget the exact bytes of what is in flight. A lease per batch is cheaper and costs exactness; `WriteBatchAsync` already takes one for the whole batch, and is the way to push when the allocation matters.
