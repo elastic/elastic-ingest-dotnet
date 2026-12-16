@@ -18,8 +18,14 @@ public interface IPipeline : IDisposable
 	/// <summary>The priority class.</summary>
 	string PriorityClass { get; }
 
-	/// <summary>Starts what runs in the background.</summary>
+	/// <summary>Starts the outputs. The host does this for every pipeline before it starts any input.</summary>
 	void Start();
+
+	/// <summary>Starts the inputs that pull.</summary>
+	void StartInputs();
+
+	/// <summary>Stops the inputs that pull and waits for their loops, so nothing new is written while the pipeline is drained.</summary>
+	Task StopInputsAsync(CancellationToken ctx);
 
 	/// <summary>Takes no more writes and lets what is held reach its end, as far as it can within <paramref name="ctx"/>.</summary>
 	Task DrainAsync(TimeSpan inputWait, CancellationToken ctx);
@@ -32,16 +38,30 @@ public interface IPipeline : IDisposable
 /// </summary>
 /// <typeparam name="TIn">What is written.</typeparam>
 /// <typeparam name="TOut">What the outputs take.</typeparam>
-public sealed class Pipeline<TIn, TOut> : IPipeline where TIn : class where TOut : class
+public sealed class Pipeline<TIn, TOut> : IPipeline, IPipelineWriter<TIn> where TIn : class where TOut : class
 {
 	private readonly PipelineCore<TIn, TOut> _core;
 	private readonly Lazy<PipelineInputChannel<TIn, TOut>> _input;
 
-	internal Pipeline(string name, string @class, PipelineCore<TIn, TOut> core, Func<PipelineInputChannel<TIn, TOut>> createInput)
+	internal Pipeline(
+		string name,
+		string @class,
+		PipelineCore<TIn, TOut> core,
+		Func<PipelineInputChannel<TIn, TOut>> createInput,
+		IReadOnlyList<(string Name, Func<IPipelineWriter<TIn>, CancellationToken, Task> Run, InputRestartOptions Restart)> inputs,
+		TimeProvider time
+	)
 	{
 		Name = name;
 		PriorityClass = @class;
 		_core = core;
+		var list = new List<PipelineInput>();
+		foreach (var input in inputs)
+		{
+			var run = input.Run;
+			list.Add(new PipelineInput(input.Name, ctx => run(this, ctx), input.Restart, time));
+		}
+		Inputs = list;
 		_input = new Lazy<PipelineInputChannel<TIn, TOut>>(createInput, LazyThreadSafetyMode.ExecutionAndPublication);
 	}
 
@@ -53,6 +73,9 @@ public sealed class Pipeline<TIn, TOut> : IPipeline where TIn : class where TOut
 
 	/// <summary>The outputs.</summary>
 	public IReadOnlyList<IPipelineOutput<TOut>> Outputs => _core.Outputs;
+
+	/// <summary>The inputs that pull, with how often each was started and what it failed with.</summary>
+	public IReadOnlyList<PipelineInput> Inputs { get; }
 
 	/// <summary>
 	/// The channel that batches single events, or <c>null</c> until the first <see cref="TryWrite"/> or <see cref="WaitToWriteAsync"/>. A pipeline that is only
@@ -128,6 +151,20 @@ public sealed class Pipeline<TIn, TOut> : IPipeline where TIn : class where TOut
 	}
 
 	/// <inheritdoc />
+	public void StartInputs()
+	{
+		foreach (var input in Inputs)
+			input.Start();
+	}
+
+	/// <inheritdoc />
+	public async Task StopInputsAsync(CancellationToken ctx)
+	{
+		foreach (var input in Inputs)
+			await input.StopAsync(ctx).ConfigureAwait(false);
+	}
+
+	/// <inheritdoc />
 	public async Task DrainAsync(TimeSpan inputWait, CancellationToken ctx)
 	{
 		// the input first, so what it holds is processed into the outputs; then the outputs, which finish what they have in memory
@@ -140,6 +177,8 @@ public sealed class Pipeline<TIn, TOut> : IPipeline where TIn : class where TOut
 	/// <inheritdoc />
 	public void Dispose()
 	{
+		foreach (var input in Inputs)
+			input.Dispose();
 		InputChannel?.Dispose();
 		foreach (var output in Outputs)
 			output.Dispose();
@@ -187,6 +226,13 @@ public sealed class OutputPipeline<T> : IPipeline where T : class
 		foreach (var output in Outputs)
 			output.Start();
 	}
+
+	/// <inheritdoc />
+	public void StartInputs()
+	{ }
+
+	/// <inheritdoc />
+	public Task StopInputsAsync(CancellationToken ctx) => Task.CompletedTask;
 
 	/// <inheritdoc />
 	public async Task DrainAsync(TimeSpan inputWait, CancellationToken ctx)

@@ -123,7 +123,7 @@ internal sealed class PipelineCore<TIn, TOut> : IDisposable where TIn : class wh
 				_ = Interlocked.Increment(ref _throttledBatches);
 			}
 			var started = _time.GetTimestamp();
-			await CpuBudget.DelayAsync(_time, delay, ctx).ConfigureAwait(false);
+			await Delays.DelayAsync(_time, delay, ctx).ConfigureAwait(false);
 			_ = Interlocked.Add(ref _throttledTicks, _time.GetTimestamp() - started);
 		}
 	}
