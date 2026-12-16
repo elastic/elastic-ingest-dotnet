@@ -1,0 +1,169 @@
+// Licensed to Elasticsearch B.V under one or more agreements.
+// Elasticsearch B.V licenses this file to you under the Apache 2.0 License.
+// See the LICENSE file in the project root for more information
+
+using System;
+using System.IO.Abstractions;
+using Elastic.Channels.Spool;
+
+namespace Elastic.Channels.DiskSpooling;
+
+/// <summary>What a disk spool does when its directory has no room for the next batch.</summary>
+public enum SpoolFullMode
+{
+	/// <summary>Wait for room: the inbound loop stops, the channel's own buffer fills and its full mode applies. Nothing is lost by the spool.</summary>
+	Wait = 0,
+
+	/// <summary>The batch is not persisted. It is exported from memory only, and counted as not durable.</summary>
+	DropNewest,
+
+	/// <summary>The oldest segments that are not being exported are evicted to make room, and their records are counted as evicted.</summary>
+	DropOldest
+}
+
+/// <summary>When the spool asks the operating system to write to the device.</summary>
+public enum SpoolDurability
+{
+	/// <summary>Never. A batch survives a crash of the process, not of the machine.</summary>
+	OsBuffered = 0,
+
+	/// <summary>After every batch. A batch that was appended survives a crash of the machine.</summary>
+	FsyncPerBatch,
+
+	/// <summary>When <see cref="DiskSpoolOptions.FsyncInterval"/> has passed since the last time. A crash of the machine loses at most one interval.</summary>
+	FsyncInterval
+}
+
+/// <summary>A record that left the spool without being delivered.</summary>
+public readonly struct SpoolRecordEnd
+{
+	/// <summary>Creates the description of a record that ended without being delivered.</summary>
+	public SpoolRecordEnd(RecordOutcome outcome, int status, ReadOnlyMemory<byte> error, ReadOnlyMemory<byte> record)
+	{
+		Outcome = outcome;
+		Status = status;
+		Error = error;
+		Record = record;
+	}
+
+	/// <summary><see cref="RecordOutcome.Reject"/> or <see cref="RecordOutcome.Exhausted"/>.</summary>
+	public RecordOutcome Outcome { get; }
+
+	/// <summary>The status of the item, 0 when there was none.</summary>
+	public int Status { get; }
+
+	/// <summary>The error the server gave, as JSON; empty when there was none.</summary>
+	public ReadOnlyMemory<byte> Error { get; }
+
+	/// <summary>The bytes of the record as they were written.</summary>
+	public ReadOnlyMemory<byte> Record { get; }
+}
+
+/// <summary>The options of a <see cref="DiskSpool"/>.</summary>
+public sealed class DiskSpoolOptions
+{
+	/// <summary>The directory of the spool. One spool, one process, one channel: a second spool on the directory fails.</summary>
+	public string Directory { get; set; } = string.Empty;
+
+	/// <summary>All file access of the spool goes through this. The real file system by default.</summary>
+	public IFileSystem FileSystem { get; set; } = new System.IO.Abstractions.FileSystem();
+
+	/// <summary>The time of the spool: ages, checkpoints, fsync intervals and the circuit. A test passes a fake.</summary>
+	public TimeProvider TimeProvider { get; set; } = TimeProvider.System;
+
+	/// <summary>A segment is closed when the next batch would take it past this size. A batch is never split, so one that is larger gets a segment of its own. Default 64 MiB.</summary>
+	public long SegmentMaxBytes { get; set; } = 64L * 1024 * 1024;
+
+	/// <summary>The most the directory of the spool takes on disk, all files together. It is a hard limit. At least twice <see cref="SegmentMaxBytes"/>. Default 2 GiB.</summary>
+	public long MaxBytes { get; set; } = 2L * 1024 * 1024 * 1024;
+
+	/// <summary>What happens when <see cref="MaxBytes"/> is reached.</summary>
+	public SpoolFullMode FullMode { get; set; } = SpoolFullMode.Wait;
+
+	/// <summary>See <see cref="SpoolDurability"/>.</summary>
+	public SpoolDurability Durability { get; set; } = SpoolDurability.FsyncInterval;
+
+	/// <summary>The interval of <see cref="SpoolDurability.FsyncInterval"/>. Default 1 second.</summary>
+	public TimeSpan FsyncInterval { get; set; } = TimeSpan.FromSeconds(1);
+
+	/// <summary>The checkpoint, the place the next run starts from, is written at most this often. Default 1 second. A smaller interval means fewer records are sent twice after a crash.</summary>
+	public TimeSpan CheckpointInterval { get; set; } = TimeSpan.FromSeconds(1);
+
+	/// <summary>How many whole-request failures in a row stop the spool from leasing batches. Default 2.</summary>
+	public int CircuitThreshold { get; set; } = 2;
+
+	/// <summary>How long the circuit stays open before it lets one batch through. Doubles with every failed probe. Default 1 second.</summary>
+	public TimeSpan CircuitBackoff { get; set; } = TimeSpan.FromSeconds(1);
+
+	/// <summary>The longest the circuit stays open. Default 1 minute.</summary>
+	public TimeSpan CircuitBackoffMax { get; set; } = TimeSpan.FromMinutes(1);
+
+	/// <summary>Called for every record that was rejected or ran out of retries, once, on the thread that completed its batch.</summary>
+	public Action<SpoolRecordEnd>? RecordEnded { get; set; }
+
+	internal void Validate()
+	{
+		if (string.IsNullOrWhiteSpace(Directory))
+			throw new ArgumentException("A disk spool needs a directory.", nameof(Directory));
+		if (SegmentMaxBytes < 1024)
+			throw new ArgumentOutOfRangeException(nameof(SegmentMaxBytes), "A segment is at least 1 KiB.");
+		if (MaxBytes < 2 * SegmentMaxBytes)
+			throw new ArgumentOutOfRangeException(nameof(MaxBytes), "MaxBytes is at least twice SegmentMaxBytes, or the spool cannot roll over.");
+		if (CircuitThreshold < 1)
+			throw new ArgumentOutOfRangeException(nameof(CircuitThreshold), "The threshold is at least 1.");
+		if (CircuitBackoff <= TimeSpan.Zero || CircuitBackoffMax < CircuitBackoff)
+			throw new ArgumentOutOfRangeException(nameof(CircuitBackoff), "The backoff is positive and not more than its maximum.");
+		if (FsyncInterval < TimeSpan.Zero || CheckpointInterval < TimeSpan.Zero)
+			throw new ArgumentOutOfRangeException(nameof(CheckpointInterval), "Intervals are not negative.");
+	}
+}
+
+/// <summary>What a spool counted since it was created. A snapshot.</summary>
+public sealed class DiskSpoolStatistics
+{
+	/// <summary>The bytes the directory takes on disk, which <see cref="DiskSpoolOptions.MaxBytes"/> bounds.</summary>
+	public long BytesOnDisk { get; internal set; }
+	/// <summary>The segment files on disk.</summary>
+	public int Segments { get; internal set; }
+	/// <summary>The records that were appended and have not reached an end.</summary>
+	public long PendingRecords { get; internal set; }
+	/// <summary>The batches that were written to disk.</summary>
+	public long AppendedBatches { get; internal set; }
+	/// <summary>The records of those batches.</summary>
+	public long AppendedRecords { get; internal set; }
+	/// <summary>The records that were found on disk by recovery.</summary>
+	public long RecoveredRecords { get; internal set; }
+	/// <summary>The records that were delivered.</summary>
+	public long DoneRecords { get; internal set; }
+	/// <summary>The records the server refused, which can never be accepted.</summary>
+	public long RejectedRecords { get; internal set; }
+	/// <summary>The records that ran out of retries.</summary>
+	public long ExhaustedRecords { get; internal set; }
+	/// <summary>The records of batches that were not persisted, because the spool was full or a write failed.</summary>
+	public long NotDurableBatches { get; internal set; }
+	/// <summary>The records that <see cref="SpoolFullMode.DropOldest"/> took off the disk.</summary>
+	public long EvictedRecords { get; internal set; }
+	/// <summary>The bytes that recovery cut off the end of the last segment: a batch that was being written when the process died.</summary>
+	public long TruncatedBytes { get; internal set; }
+	/// <summary>The batches that failed their checksum and were skipped.</summary>
+	public long CorruptBatches { get; internal set; }
+	/// <summary>The segments that were moved to the quarantine directory.</summary>
+	public int QuarantinedSegments { get; internal set; }
+	/// <summary>The reads, writes and deletes that failed with an IO error.</summary>
+	public long WriteFailures { get; internal set; }
+	/// <summary>The state of the reader circuit.</summary>
+	public CircuitState Circuit { get; internal set; }
+}
+
+/// <summary>The state of the reader circuit.</summary>
+public enum CircuitState
+{
+	/// <summary>Batches are leased as they come.</summary>
+	Closed = 0,
+
+	/// <summary>The server did not answer: nothing is leased, the backlog stays on disk.</summary>
+	Open,
+
+	/// <summary>One batch is let through to see whether the server is back.</summary>
+	HalfOpen
+}

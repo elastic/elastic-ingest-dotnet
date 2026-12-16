@@ -33,6 +33,7 @@ type Target =
 
 let private apiProjects =
     [ "src/Elastic.Channels/Elastic.Channels.csproj"
+      "src/Elastic.Channels.DiskSpooling/Elastic.Channels.DiskSpooling.csproj"
       "src/Elastic.Ingest.Transport/Elastic.Ingest.Transport.csproj"
       "src/Elastic.Ingest.ElasticAgent/Elastic.Ingest.ElasticAgent.csproj"
       "src/Elastic.Ingest.Elasticsearch/Elastic.Ingest.Elasticsearch.csproj"
@@ -42,6 +43,7 @@ let private apiProjects =
 
 let private testProjects =
     [ "tests/Elastic.Channels.Tests"
+      "tests/Elastic.Channels.DiskSpooling.Tests"
       "tests/Elastic.Ingest.Elasticsearch.Tests"
       "tests/Elastic.Ingest.Extensions.DependencyInjection.Tests"
       "tests/Elastic.Ingest.PublicApi.Tests"

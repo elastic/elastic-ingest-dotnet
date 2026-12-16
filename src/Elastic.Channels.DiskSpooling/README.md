@@ -1,0 +1,63 @@
+# Elastic.Channels.DiskSpooling
+
+A durable disk spool for [`Elastic.Channels`](https://www.nuget.org/packages/Elastic.Channels). A channel keeps its events in memory: a crash, or an Elasticsearch outage that outlasts the retries, loses them. With a spool, a batch is written to disk before it is exported, leaves the disk when every record of it reached an end, and is sent again after a restart.
+
+```shell
+dotnet add package Elastic.Channels.DiskSpooling
+```
+
+The package targets `netstandard2.0`, `netstandard2.1`, `net8.0`, `net10.0` and `net11.0`.
+
+## Switch it on
+
+The spool is one option of the buffer. It works for every channel that supports records, which is every channel that derives from `IngestChannelBase` in `Elastic.Ingest.Elasticsearch`. A channel that does not support records throws at construction when it is given a spool: the option is never ignored.
+
+```csharp
+using Elastic.Channels;
+using Elastic.Channels.DiskSpooling;
+
+var options = new IngestChannelOptions<LogEvent>(transport, mapping)
+{
+    BufferOptions = new BufferOptions
+    {
+        Spool = new DiskSpool(new DiskSpoolOptions
+        {
+            Directory = "/var/lib/myapp/spool/logs",
+            MaxBytes = 2L * 1024 * 1024 * 1024
+        })
+    }
+};
+using var channel = new IngestChannel<LogEvent>(options);
+```
+
+One directory belongs to one channel in one process. A second spool on the same directory throws.
+
+## What it guarantees
+
+- **Durable at the batch.** The channel appends one batch per flush, in one write. `TryWrite` is unchanged and returns at once. A crash loses the events that were still in memory: at most one `OutboundBufferMaxLifetime` of events and what the inbound buffer holds.
+- **At least once.** After a restart the spool starts at its checkpoint. Records that ended after the last checkpoint, which is written at most once per `CheckpointInterval`, are sent again. Use an `_id` with `create`, or a data stream where a duplicate is harmless.
+- **Sent as they were written.** Each event is serialized once, to the bulk operation that goes on the wire, and a replayed batch is sent from those bytes without serializing again.
+- **Bounded.** `MaxBytes` is a hard limit on the whole directory. When it is reached `FullMode` decides: `Wait` pushes back on the channel, `DropNewest` exports the batch from memory only, `DropOldest` evicts the oldest segments that nobody is exporting.
+- **Rejected records leave.** A record the server refuses, or one that ran out of retries, ends: it is counted and handed to `DiskSpoolOptions.RecordEnded`. It does not stay on disk.
+- **An outage is not a loss.** After `CircuitThreshold` failed requests in a row the spool stops leasing, and the backlog waits on disk. It lets one batch through, with one attempt, when `CircuitBackoff` has passed, and closes when that one is delivered.
+
+## How it is stored
+
+A directory holds `segments/{sequence}.seg`, a `checkpoint` file with two slots, a `.lock`, and a `quarantine/` for segments that cannot be read. A segment starts with a 64 byte header and holds one frame per batch: a length, the number of records, a checksum, the end of each record, and the bytes. A segment closes when the next batch would take it past `SegmentMaxBytes`, and is deleted when all its frames ended and the checkpoint on disk is past it: the checkpoint is made durable first, then the file goes.
+
+Recovery reads the checkpoint, deletes the segments before it, and scans the rest. A torn last frame, which is what a crash leaves, is cut off. A frame in the middle whose checksum fails is skipped and counted. A segment with an unknown header is moved to `quarantine/`.
+
+| Option | Default | |
+|---|---|---|
+| `SegmentMaxBytes` | 64 MiB | A batch is never split, so a larger one gets a segment of its own. |
+| `MaxBytes` | 2 GiB | At least twice `SegmentMaxBytes`. |
+| `FullMode` | `Wait` | `Wait`, `DropNewest`, `DropOldest`. |
+| `Durability` | `FsyncInterval` | `OsBuffered` survives a crash of the process; `FsyncPerBatch` and `FsyncInterval` also a crash of the machine, the latter losing at most `FsyncInterval`. |
+| `CheckpointInterval` | 1 s | |
+| `CircuitThreshold`, `CircuitBackoff`, `CircuitBackoffMax` | 2, 1 s, 1 min | |
+| `FileSystem` | the real one | Every file access goes through `System.IO.Abstractions`. |
+| `TimeProvider` | system | Ages, intervals and the circuit. |
+
+`DiskSpool.Statistics` is a snapshot of what the spool counted: bytes on disk, pending, appended, done, rejected, exhausted, not durable, evicted, truncated, corrupt and quarantined.
+
+For the design, with the state machines, see [the design page](https://github.com/elastic/elastic-ingest-dotnet/blob/main/docs/architecture/disk-spool.md).
