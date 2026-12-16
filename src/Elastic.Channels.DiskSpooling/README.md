@@ -70,6 +70,30 @@ services.AddIngestChannel<LogEvent>(context, section, (_, o) =>
     o.BufferOptions.Spool = new DiskSpool(DiskSpoolConfiguration.Read(section.GetSection("Spool"))));
 ```
 
+## Connect a pipe
+
+The spool takes bytes from a `PipeReader` and gives them to one, so it can sit between two connections: a proxy that accepts a bulk request and takes it out of the request before the destination is up, or a pipeline that reads from a socket.
+
+```csharp
+// in: an ASP.NET endpoint; the request is on disk when the call returns
+app.MapPost("/_bulk", async (HttpRequest request, DiskSpool spool, CancellationToken ct) =>
+{
+    var result = await spool.AppendFromAsync(request.BodyReader, RecordSplitters.BulkOperations,
+        new PipeAppendOptions { Target = "logs-app-default/_bulk" }, ct);
+    return result.NotDurableRecords == 0 ? Results.Accepted() : Results.StatusCode(503);
+});
+
+// out: copy the backlog to a connection; a batch leaves the spool when the pipe was advanced past it
+var reader = spool.CreateReader();
+await reader.CopyToAsync(destinationPipeWriter, ct);
+reader.Complete();
+```
+
+- **Records are cut as they are read.** `RecordSplitters.BulkOperations` finds the end of a bulk operation (the action line and, unless it is a `delete`, the source line) by reading the name of the action; `RecordSplitters.Lines` cuts lines; a `RecordSplitter` of your own says how long the first record is. Nothing is parsed or rewritten, and each record is copied once, into the batch that goes to disk. Bytes that end in the middle of a record, a record over `MaxRecordBytes`, and an action that is not index, create, update or delete throw `InvalidDataException`.
+- **What was read is on disk before the next wait.** A batch is appended when it holds `BatchMaxRecords` or `BatchMaxBytes`, and before the read waits for more bytes. With `FullMode.Wait` a full spool makes the call wait, and so slows the sender through its pipe. A spool that refuses a batch ends the call and reports its records as `NotDurableRecords`.
+- **The reader is the memory of the spool.** `CreateReader` leases batches ahead, up to `maxBufferedBytes`, and shows them as one stream without copying a byte. Advance a batch's last byte and its records are done; complete the reader and the batches that were not advanced past go back to the spool, to be read again, so a half-copied batch is delivered again, as with a channel (at least once). Complete it with the exception that stopped the copy, and it counts as a failed request for the circuit of the spool. Use the reader instead of a channel on the same spool, not next to it.
+- **The target travels with the records.** `PipeAppendOptions.Target` is what `RecordBatch.Target` is for a channel: the bulk path and query, kept in the segment.
+
 ## The dead letter queue
 
 ```csharp
