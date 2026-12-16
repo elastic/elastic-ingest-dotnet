@@ -58,6 +58,8 @@ public sealed partial class DiskSpool : IChannelSpool
 	private bool _addingComplete;
 	private bool _disposed;
 	private bool _needsUnit;
+	private bool _unsynced;
+	private ITimer? _syncTimer;
 	private GuaranteedBudget.Lease? _spare;
 
 	/// <summary>Creates a spool. Nothing is touched on disk until <see cref="RecoverAsync"/>, which the channel calls.</summary>
@@ -299,6 +301,7 @@ public sealed partial class DiskSpool : IChannelSpool
 			{
 				_active?.Writer?.Flush();
 				SyncActive();
+				_unsynced = false;
 				WriteCheckpoint(force: true);
 			}
 			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -338,6 +341,8 @@ public sealed partial class DiskSpool : IChannelSpool
 			}
 			_spare?.Dispose();
 			_spare = null;
+			_syncTimer?.Dispose();
+			_syncTimer = null;
 			_registration?.Dispose();
 			_lock?.Dispose();
 			_lock = null;

@@ -284,7 +284,10 @@ public sealed partial class DiskSpool
 		{
 			segment.Writer?.Flush();
 			if (segment.Writer is FileSystemStream fss && _options.Durability != SpoolDurability.OsBuffered)
+			{
 				fss.Flush(true);
+				_unsynced = false;
+			}
 		}
 		finally
 		{
@@ -376,8 +379,41 @@ public sealed partial class DiskSpool
 				{
 					SyncActive();
 					_lastSyncTicks = now;
+					_unsynced = false;
+				}
+				else
+				{
+					// what was written since the last sync must not wait for the next append: a timer syncs it, and it is armed only while there is something to sync
+					_unsynced = true;
+					_syncTimer ??= _time.CreateTimer(
+						OnSyncTimer,
+						null,
+						TimeSpan.FromTicks(_options.FsyncInterval.Ticks - (now - _lastSyncTicks)),
+						Timeout.InfiniteTimeSpan
+					);
 				}
 				break;
+		}
+	}
+
+	private void OnSyncTimer(object? state)
+	{
+		lock (_gate)
+		{
+			_syncTimer?.Dispose();
+			_syncTimer = null;
+			if (_disposed || !_unsynced)
+				return;
+			try
+			{
+				SyncActive();
+				_lastSyncTicks = Now.UtcTicks;
+				_unsynced = false;
+			}
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+			{
+				_stats.WriteFailures++;
+			}
 		}
 	}
 
