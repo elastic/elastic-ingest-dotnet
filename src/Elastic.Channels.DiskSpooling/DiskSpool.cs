@@ -43,6 +43,7 @@ public sealed partial class DiskSpool : IChannelSpool
 	private readonly string _lockPath;
 	private readonly long _mainMaxBytes;
 	private readonly DiskSpool? _deadLetterSpool;
+	private readonly GuaranteedBudget.Registration? _registration;
 
 	private TaskCompletionSource<bool> _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 	private Stream? _lock;
@@ -56,6 +57,8 @@ public sealed partial class DiskSpool : IChannelSpool
 	private bool _recovered;
 	private bool _addingComplete;
 	private bool _disposed;
+	private bool _needsUnit;
+	private GuaranteedBudget.Lease? _spare;
 
 	/// <summary>Creates a spool. Nothing is touched on disk until <see cref="RecoverAsync"/>, which the channel calls.</summary>
 	public DiskSpool(DiskSpoolOptions options)
@@ -70,6 +73,8 @@ public sealed partial class DiskSpool : IChannelSpool
 		_checkpointPath = _fs.Path.Combine(options.Directory, "checkpoint");
 		_lockPath = _fs.Path.Combine(options.Directory, ".lock");
 		_mainMaxBytes = options.MaxBytes - options.EffectiveDeadLetterMaxBytes;
+		if (options.Budget is { } budget)
+			_registration = budget.Register(options.BudgetGuarantee, options.BudgetWeight, options.FullMode == SpoolFullMode.DropOldest ? GiveUnitsBack : null);
 		if (options.DeadLetterOn != DeadLetterReason.None)
 		{
 			// the queue is a spool of its own, in dlq/: the same recovery, checkpoint, rollover and bounds, and it never waits
@@ -213,6 +218,7 @@ public sealed partial class DiskSpool : IChannelSpool
 		public bool Closed { get; set; }
 		public int Frames { get; set; }
 		public Stream? Writer { get; set; }
+		public GuaranteedBudget.Lease? Unit { get; set; }
 	}
 
 	private DiskSpoolStatistics Snapshot()
@@ -230,6 +236,7 @@ public sealed partial class DiskSpool : IChannelSpool
 			DeadLetteredRecords = _stats.DeadLetteredRecords,
 			DeadLettersDropped = _deadLetterSpool?.Statistics.EvictedRecords ?? 0,
 			Segments = _segments.Count,
+			BudgetUnits = _registration?.HeldUnits ?? 0,
 			PendingRecords = pending,
 			AppendedBatches = _stats.AppendedBatches,
 			AppendedRecords = _stats.AppendedRecords,
@@ -322,7 +329,14 @@ public sealed partial class DiskSpool : IChannelSpool
 			_disposed = true;
 			_deadLetterSpool?.Dispose();
 			foreach (var segment in _segments.Values)
+			{
 				CloseWriter(segment);
+				segment.Unit?.Dispose();
+				segment.Unit = null;
+			}
+			_spare?.Dispose();
+			_spare = null;
+			_registration?.Dispose();
 			_lock?.Dispose();
 			_lock = null;
 		}

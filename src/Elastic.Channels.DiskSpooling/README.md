@@ -41,6 +41,18 @@ One directory belongs to one channel in one process. A second spool on the same 
 - **Nothing is lost silently.** A record the server refuses, or one that ran out of retries, ends: it is counted, handed to `DiskSpoolOptions.RecordEnded`, and kept in the dead letter queue (`DeadLetterOn`, default rejected and exhausted; evicted can be added). The letter is synced before the batch ends, so after a crash it can be there twice, not zero times. `spool.DeadLetters.ReadAsync`, `ReplayAsync` (puts records back in the spool) and `AcknowledgeAsync` work it. The queue is part of `MaxBytes` (`DeadLetterMaxBytes`, default a tenth) and drops its oldest letters, counted, when full.
 - **An outage is not a loss.** After `CircuitThreshold` failed requests in a row the spool stops leasing, and the backlog waits on disk. It lets one batch through, with one attempt, when `CircuitBackoff` has passed, and closes when that one is delivered.
 
+## Share the disk between spools
+
+Spools of several channels can share a `GuaranteedBudget` from `Elastic.Channels`. One unit is one segment file, so the budget bounds the segments of all spools together, while each spool keeps its own `MaxBytes`.
+
+```csharp
+var disk = new GuaranteedBudget(total: 64, BudgetOrder.Weighted);
+var logs = new DiskSpoolOptions { Directory = "/var/spool/logs", Budget = disk, BudgetGuarantee = 8, FullMode = SpoolFullMode.DropOldest };
+var traces = new DiskSpoolOptions { Directory = "/var/spool/traces", Budget = disk, BudgetGuarantee = 8, BudgetWeight = 2 };
+```
+
+A spool is guaranteed its units and may borrow what nobody guarantees. A spool in `DropOldest` mode that borrowed gives its oldest idle segments back, as evicted, when a spool inside its guarantee needs one; a spool in `Wait` mode is never asked.
+
 ## How it is stored
 
 A directory holds `segments/{sequence}.seg`, a `checkpoint` file with two slots, a `.lock`, and a `dlq/` with the dead letters, a `quarantine/` for segments that cannot be read. A segment starts with a 64 byte header and holds one frame per batch: a length, the number of records, a checksum, the end of each record, and the bytes. A segment closes when the next batch would take it past `SegmentMaxBytes`, and is deleted when all its frames ended and the checkpoint on disk is past it: the checkpoint is made durable first, then the file goes.
