@@ -127,6 +127,33 @@ public class SpoolSeamTests
 		}, iter: 12);
 	}
 
+	/// <summary>A process that starts, and at once asks for the drain, must still send what the last run left: the completion waits for the recovery.</summary>
+	[Test]
+	public async Task ADrainAskedForWhileTheSpoolRecoversStillExportsTheBacklog()
+	{
+		var disk = new InMemoryDisk();
+		var stuck = new TaskCompletionSource<SpoolResponse>();
+		using (var run1 = new SpoolChannel(SpoolChannel.Opts(new InMemoryChannelSpool(disk)), (_, ct) => stuck.Task.WaitAsync(ct)))
+		{
+			for (var i = 0; i < 6; i++)
+				run1.TryWrite(new Item(i));
+			await WaitUntil(() => disk.FrameCount >= 1);
+			await WaitUntil(() => run1.InflightEvents == 0);
+		}
+		var persisted = disk.RecordCount;
+		persisted.Should().BeGreaterThan(0);
+
+		var gate = new TaskCompletionSource<bool>();
+		using var run2 = new SpoolChannel(SpoolChannel.Opts(new InMemoryChannelSpool(disk) { RecoveryGate = gate.Task }));
+		var drain = run2.WaitForDrainAsync(Wait).AsTask();
+		await Task.Delay(50);
+		drain.IsCompleted.Should().BeFalse("the backlog is not known yet");
+		gate.SetResult(true);
+		(await drain).Should().BeTrue();
+		disk.Pending.Should().Be(0);
+		run2.Calls.SelectMany(c => c.Ids).OrderBy(i => i).Should().Equal(Enumerable.Range(0, persisted));
+	}
+
 	[Test]
 	public async Task ADisposedChannelFlushesAndClosesItsSpool()
 	{

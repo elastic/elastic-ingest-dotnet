@@ -217,6 +217,20 @@ public class DiskSpoolTests
 	}
 
 	[Test]
+	public async Task ABatchWhoseRequestFailedAsAWholeDoesNotEndEvenIfTheCallerSaysItRanOutOfRetries()
+	{
+		var h = new SpoolHarness();
+		using var spool = await h.StartAsync();
+		await spool.AppendAsync(SpoolHarness.Batch("a", "b"), CancellationToken.None);
+		var lease = (await spool.LeaseAsync(CancellationToken.None))!;
+		spool.Complete(lease, SpoolHarness.All(2, new RecordResult(RecordOutcome.Exhausted)), true);
+		spool.Statistics.PendingRecords.Should().Be(2);
+		spool.Statistics.ExhaustedRecords.Should().Be(0);
+		h.Ended.Should().BeEmpty();
+		(await SpoolHarness.DrainAsync(spool)).Should().Equal("a", "b");
+	}
+
+	[Test]
 	public async Task AReleasedBatchIsLeasedAgainFromDisk()
 	{
 		var h = new SpoolHarness();

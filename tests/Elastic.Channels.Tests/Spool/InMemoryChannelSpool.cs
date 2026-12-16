@@ -89,8 +89,13 @@ public sealed class InMemoryChannelSpool(InMemoryDisk disk) : IChannelSpool
 	/// <summary>Leases that were requested as a probe, and with one attempt.</summary>
 	public Func<int, (bool Probe, int? MaxAttempts)>? LeasePolicy { get; init; }
 
-	public ValueTask<SpoolRecovery> RecoverAsync(CancellationToken ctx)
+	/// <summary>A recovery that does not finish until this task does, to test a channel that is completed while its spool recovers.</summary>
+	public Task? RecoveryGate { get; init; }
+
+	public async ValueTask<SpoolRecovery> RecoverAsync(CancellationToken ctx)
 	{
+		if (RecoveryGate is { } gate)
+			await gate.WaitAsync(ctx).ConfigureAwait(false);
 		lock (disk.Gate)
 		{
 			foreach (var frame in disk.Frames)
@@ -99,7 +104,7 @@ public sealed class InMemoryChannelSpool(InMemoryDisk disk) : IChannelSpool
 				frame.Hot = null;
 			}
 			var open = disk.Frames.Where(f => !f.Ended).ToArray();
-			return new ValueTask<SpoolRecovery>(new SpoolRecovery(open.Sum(f => f.Ends.Length), open.Length));
+			return new SpoolRecovery(open.Sum(f => f.Ends.Length), open.Length);
 		}
 	}
 

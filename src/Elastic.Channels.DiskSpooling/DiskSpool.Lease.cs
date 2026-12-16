@@ -123,7 +123,11 @@ public sealed partial class DiskSpool
 		return null;
 	}
 
-	private RecordBatch? ReadFrame(Frame frame)
+	// A read that fails its checks is made once more before the batch is declared corrupt: what is on disk is checksummed, and
+	// a read that raced a write, or a device that hiccuped, must not end a batch for good.
+	private RecordBatch? ReadFrame(Frame frame) => ReadFrameOnce(frame) ?? ReadFrameOnce(frame);
+
+	private RecordBatch? ReadFrameOnce(Frame frame)
 	{
 		var segmentPath = SegmentPath(frame.Start.Segment);
 		byte[]? buffer = null;
@@ -206,6 +210,15 @@ public sealed partial class DiskSpool
 		for (var i = 0; i < results.Count; i++)
 			if (results[i].Outcome is RecordOutcome.Pending or RecordOutcome.Retry)
 				throw new InvalidOperationException($"A record of a completed lease has an end, not {results[i].Outcome}.");
+
+		// A request that failed as a whole says nothing about its records, however many times it was tried: they are not over.
+		if (requestFailed)
+			for (var i = 0; i < results.Count; i++)
+				if (results[i].Outcome == RecordOutcome.Exhausted)
+				{
+					Release(lease, true);
+					return;
+				}
 
 		List<SpoolRecordEnd>? ended = null;
 		var callback = _options.RecordEnded;
