@@ -78,7 +78,7 @@ public class PipelineCpuTests
 		var options = PipelineHostTests.HostOptions(dir.Path);
 		options.Classes["bulk"].MaxCpuCores = 0.5;
 		options.Classes["bulk"].CpuBurst = Burst;
-		// every batch costs 400 ms of the clock
+		// every batch of bulk costs 400 ms of the clock; the clock is shared, so critical must not move it or it would pay the debt of bulk
 		void Slow(ReadOnlySpan<Item> input, System.Collections.Generic.List<Item> output)
 		{
 			time.Advance(TimeSpan.FromMilliseconds(400));
@@ -86,7 +86,7 @@ public class PipelineCpuTests
 		}
 		using var host = new PipelineHostBuilder(options, time)
 			.AddPipeline<Item, Item>("bulk", "bulk", Slow, p => p.AddOutput("out", PipelineHostTests.Direct(_ => { })))
-			.AddPipeline<Item, Item>("critical", "critical", Slow, p => p.AddOutput("out", PipelineHostTests.Direct(_ => { })))
+			.AddPipeline<Item, Item>("critical", "critical", PipelineHostTests.KeepAll, p => p.AddOutput("out", PipelineHostTests.Direct(_ => { })))
 			.Build();
 		await host.StartAsync(default).ConfigureAwait(false);
 		var bulk = host.Get<Item, Item>("bulk");
