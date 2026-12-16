@@ -97,6 +97,10 @@ A configuration the checks accept cannot make a limiter throw at registration, a
 
 `AddInput(name, run)` on a pipeline declares a loop `(IPipelineWriter<TIn> pipeline, CancellationToken ct) => Task` that reads from somewhere and writes batches (or single events) to its pipeline. The host starts every output first, so the spools of a former run are sending before anything new is read, then the inputs; and on stop it cancels every input and waits for the loops first, so nothing is written while the pipelines are drained. A loop that throws is started again after a wait that doubles from `InitialBackoff` to `MaxBackoff`, on the clock of the host, and starts over from the short wait when the run before the failure lasted `HealthyAfter`. A loop that returns is finished and stays so. `Pipeline.Inputs` says how often each was started and what it failed with, and `OnFailure` is called with every exception. A pipeline's failing input does not touch another pipeline. There is no jitter: restarts of many inputs that failed together would line up, and the options have no knob for it yet.
 
+## Configuration
+
+`services.AddPipelineHost(configuration.GetSection("Pipelines"), (builder, services) => ...)` registers one `PipelineHost`, built when first asked for, with the `TimeProvider` of the container as its clock, and the same instance as an `IHostedService`. The options are read by `PipelineHostConfiguration.Read`, which is strict: a key that is not an option (the standard binder ignores `MaxConcurency`, and the limit it was meant to set is then silently not applied), a value of the wrong type, a number that is not a member of an enum, and a section where a value is expected are all errors, reported together with the path of each. Numbers are read with the invariant culture and keys without regard to case. When `Classes` is in the configuration, the classes in it are the classes of the host and the default ones are not added to them.
+
 ## What it found
 
 **The limiter generalises.** `GuaranteedBudget` is the algorithm of `ExportConcurrencyLimiter` for any number of units, and the limiter is now a wrapper over it with its properties unchanged. A request for many units that is passed over can starve behind smaller ones. It does not matter for slots (always one) and would for bytes, which is why a batch's memory is one request.
@@ -109,6 +113,5 @@ A configuration the checks accept cannot make a limiter throw at registration, a
 
 ## What is not here
 
-- `AddPipelineHost` and a strict `IConfiguration` binder (the sample binds `PipelineHostOptions` with the standard binder, which ignores a misspelled key).
 - A shared disk budget by class, see above.
 - A per-event memory lease is an allocation per event on the single event path. A lease per batch is cheaper and costs exactness; `WriteBatchAsync` already takes one for the whole batch.
