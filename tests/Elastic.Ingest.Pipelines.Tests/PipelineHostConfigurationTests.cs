@@ -45,7 +45,7 @@ public class PipelineHostConfigurationTests
 			("ExportSlots", "7"), ("ProcessSlots", "3"), ("DiskMaxBytes", "123456789012"), ("SegmentBytes", "4096"),
 			("MemoryMaxBytes", "1048576"), ("SpoolDirectory", "/var/spool/x"),
 			("Classes:gold:Priority", "9"), ("Classes:gold:MaxConcurrency", "5"), ("Classes:gold:SpoolFullMode", "dropoldest"),
-			("Classes:gold:MaxCpuCores", "1.5"), ("Classes:gold:CpuBurst", "00:00:02"), ("Classes:gold:MemoryWeight", "4")));
+			("Classes:gold:MaxCpuCores", "1.5"), ("Classes:gold:CpuBurst", "00:00:02"), ("Classes:gold:MemoryWeight", "4"), ("Classes:gold:SpoolGuaranteeSegments", "6"), ("Classes:gold:SpoolWeight", "3")));
 		read.ExportSlots.Should().Be(7);
 		read.ProcessSlots.Should().Be(3);
 		read.DiskMaxBytes.Should().Be(123456789012L);
@@ -59,6 +59,8 @@ public class PipelineHostConfigurationTests
 		gold.MaxCpuCores.Should().Be(1.5);
 		gold.CpuBurst.Should().Be(TimeSpan.FromSeconds(2));
 		gold.MemoryWeight.Should().Be(4);
+		gold.SpoolGuaranteeSegments.Should().Be(6);
+		gold.SpoolWeight.Should().Be(3);
 	}
 
 	[Test]

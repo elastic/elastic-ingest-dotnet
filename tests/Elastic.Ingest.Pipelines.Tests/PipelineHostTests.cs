@@ -155,7 +155,7 @@ public class PipelineHostTests
 			ExportSlots = 2,
 			ProcessSlots = 1,
 			SegmentBytes = 1024,
-			DiskMaxBytes = 600L * 1024 * 1024,
+			DiskMaxBytes = 5 * 1024,
 			SpoolDirectory = "never-created"
 		};
 		var builder = new PipelineHostBuilder(options);
@@ -170,7 +170,7 @@ public class PipelineHostTests
 		message.Should().Contain("processing guarantees");
 		message.Should().Contain("more than the 8 its class 'critical' allows", "99 is over the cap of the class");
 		message.Should().Contain("'unknown'", "a class that is not configured");
-		message.Should().Contain("The spools of the host may take 1073741824 bytes between them, more than the 629145600", "two critical spools of 512 MiB");
+		message.Should().Contain("The guarantees of the spools add up to 6 segments, more than the 5 segments", "two critical spools guarantee 3 segments each");
 		Directory.Exists("never-created").Should().BeFalse();
 	}
 
@@ -234,6 +234,73 @@ public class PipelineHostTests
 		Volatile.Write(ref down, false);
 		await Eventually(() => delivered.Distinct().Count() == 100 && spool.Statistics.PendingRecords == 0, "the spool drained into the recovered destination", time).ConfigureAwait(false);
 		await host.StopAsync(default).ConfigureAwait(false);
+	}
+
+	[Test]
+	public void TheDiskBudgetIsTheDiskInSegmentsAndEveryGuaranteeOfASpoolMustFitIt()
+	{
+		using var dir = new TempDir();
+		var options = HostOptions(dir.Path);
+		options.DiskMaxBytes = 100 * options.SegmentBytes;
+		using var host = new PipelineHostBuilder(options, new FakeTimeProvider())
+			.AddPipeline<Item, Item>("p", "normal", KeepAll, p => p.AddOutput("out", Direct(_ => { })))
+			.Build();
+		host.DiskBudget!.Total.Should().Be(100);
+	}
+
+	[Test]
+	public void ASpoolGuaranteeUnderThreeSegmentsAndAWeightUnderOneAreRefused()
+	{
+		var options = HostOptions("never-created");
+		options.Classes["normal"].SpoolGuaranteeSegments = 2;
+		options.Classes["normal"].SpoolWeight = 0;
+		var builder = new PipelineHostBuilder(options);
+		_ = builder.AddPipeline<Item, Item>("p", "normal", KeepAll, p => p.AddOutput("out", Direct(_ => { }), spooled: true));
+
+		var act = () => builder.Build();
+		var message = act.Should().Throw<InvalidOperationException>().Which.Message;
+		message.Should().Contain("guarantees 2 segments").And.Contain("SpoolWeight must be at least 1");
+	}
+
+	[Test]
+	public async Task ABulkSpoolThatFillsTheSharedDiskCannotTakeTheSegmentsGuaranteedToACriticalSpool()
+	{
+		using var dir = new TempDir();
+		var time = new FakeTimeProvider();
+		var options = HostOptions(dir.Path);
+		options.DiskMaxBytes = 12 * options.SegmentBytes; // 12 segments: critical is guaranteed 3, so bulk can never hold more than 9
+		options.Classes["critical"].SpoolMaxBytes = 100 * options.SegmentBytes;
+		options.Classes["bulk"].SpoolMaxBytes = 100 * options.SegmentBytes;
+		options.Classes["bulk"].SpoolFullMode = SpoolFullMode.DropNewest;
+		DiskSpool? bulkSpool = null, criticalSpool = null;
+		var down = new Func<int[], CancellationToken, Task<SpoolResponse>>((_, _) => Task.FromResult(new SpoolResponse { Failed = true }));
+		using var host = new PipelineHostBuilder(options, time)
+			.AddPipeline<Item, Item>("bulk", "bulk", KeepAll, p => p.AddOutput("out", Spooled((_, s) => bulkSpool = s, down), spooled: true))
+			.AddPipeline<Item, Item>("critical", "critical", KeepAll, p => p.AddOutput("out", Spooled((_, s) => criticalSpool = s, down), spooled: true))
+			.Build();
+		await host.StartAsync(default).ConfigureAwait(false);
+
+		for (var i = 0; i < 3000; i++)
+			_ = host.Get<Item, Item>("bulk").TryWrite(new Item(i));
+		await Settled(() => bulkSpool!.Statistics.BudgetUnits >= 9, "bulk took all the segments it could").ConfigureAwait(false);
+		await Task.Delay(200).ConfigureAwait(false); // more would show here: nothing moves a fake clock, so this is real time for the spool's own work
+		bulkSpool!.Statistics.BudgetUnits.Should().Be(9, "12 segments, 3 of them guaranteed to the critical spool");
+
+		for (var i = 0; i < 20; i++)
+			host.Get<Item, Item>("critical").TryWrite(new Item(i)).Should().BeTrue();
+		await Eventually(() => criticalSpool!.Statistics.AppendedRecords == 20, "critical still has room on disk", time).ConfigureAwait(false);
+		criticalSpool!.Statistics.BudgetUnits.Should().BeGreaterThan(0);
+		host.DiskBudget!.Total.Should().Be(12);
+		(bulkSpool.Statistics.BudgetUnits + criticalSpool.Statistics.BudgetUnits).Should().BeLessThanOrEqualTo(12);
+
+		// both destinations are down, so the drain gives up when its timeout has passed on the clock of the host: the clock has to move
+		var stop = host.StopAsync(default);
+		for (var polls = 0; !stop.IsCompleted && polls < 10000; polls++)
+		{
+			time.Advance(TimeSpan.FromSeconds(1));
+			await Task.Delay(1).ConfigureAwait(false);
+		}
+		await stop.WaitAsync(Wait).ConfigureAwait(false);
 	}
 
 	[Test]
