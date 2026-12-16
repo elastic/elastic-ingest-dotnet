@@ -191,6 +191,8 @@ public sealed class DiskSpoolStatistics
 	public int Segments { get; internal set; }
 	/// <summary>The units of the shared budget this spool holds: its segments, and one it keeps ready. <c>0</c> without a budget.</summary>
 	public long BudgetUnits { get; internal set; }
+	/// <summary>The segments on disk that hold no unit of the budget: a restart found them while the budget had no free unit. They take units as soon as there are free ones, at the next append or when a segment is deleted.</summary>
+	public int UnbudgetedSegments { get; internal set; }
 	/// <summary>The records that were appended and have not reached an end.</summary>
 	public long PendingRecords { get; internal set; }
 	/// <summary>The batches that were written to disk.</summary>

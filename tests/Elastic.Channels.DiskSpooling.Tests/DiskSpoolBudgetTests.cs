@@ -196,6 +196,32 @@ public class DiskSpoolBudgetTests
 	}
 
 	[Test]
+	public async Task SegmentsThatARestartFoundWithoutAFreeUnitTakeUnitsWhenThereAreFreeOnes()
+	{
+		var h = new SpoolHarness();
+		var budget = new GuaranteedBudget(2);
+		using (var first = await StartAsync(h, "/a", budget, SpoolFullMode.DropNewest))
+		{
+			await first.AppendAsync(Big("one"), CancellationToken.None);
+			await first.AppendAsync(Big("two"), CancellationToken.None);
+		}
+		var other = await StartAsync(h, "/b", budget, SpoolFullMode.DropNewest);
+		await other.AppendAsync(Big("x"), CancellationToken.None);
+		await other.AppendAsync(Big("y"), CancellationToken.None);
+		budget.Held.Should().Be(2);
+
+		using var restarted = await StartAsync(h, "/a", budget, SpoolFullMode.DropNewest);
+
+		restarted.Statistics.Segments.Should().Be(2);
+		restarted.Statistics.BudgetUnits.Should().Be(0);
+		restarted.Statistics.UnbudgetedSegments.Should().Be(2, "they are on disk, and the budget had no unit for them");
+		other.Dispose();
+		await restarted.AppendAsync(Big("three"), CancellationToken.None);
+		restarted.Statistics.UnbudgetedSegments.Should().Be(0);
+		restarted.Statistics.BudgetUnits.Should().Be(2, "the segments that were there first took the units");
+	}
+
+	[Test]
 	[Arguments(1)]
 	[Arguments(2)]
 	[Arguments(3)]

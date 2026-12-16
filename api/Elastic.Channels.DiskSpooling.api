@@ -111,6 +111,7 @@ namespace Elastic.Channels.DiskSpooling
     long RejectedRecords { get; }
     int Segments { get; }
     long TruncatedBytes { get; }
+    int UnbudgetedSegments { get; }
     long WriteFailures { get; }
 
   enum SpoolDurability

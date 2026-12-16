@@ -303,9 +303,25 @@ public sealed partial class DiskSpool
 		_needsUnit = false;
 		if (_registration is null)
 			return null;
+		SettleUnbudgeted();
 		var unit = _spare ?? _registration.TryAcquire();
 		_spare = null;
 		return unit;
+	}
+
+	/// <summary>The segments that a restart found while the budget had no free unit take units now, before a new segment does: they were there first.</summary>
+	private void SettleUnbudgeted()
+	{
+		if (_registration is null)
+			return;
+		foreach (var segment in _segments.Values)
+		{
+			if (segment.Unit is not null)
+				continue;
+			if (_registration.TryAcquire() is not { } unit)
+				return;
+			segment.Unit = unit;
+		}
 	}
 
 	private void OpenNewSegment(GuaranteedBudget.Lease? unit)
