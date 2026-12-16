@@ -487,5 +487,6 @@ flowchart LR
 ## What is not a machine
 
 - **The probe has one attempt.** It is a choice, and the spec makes it explicit: a probe that retried would run for seconds while the circuit is half open.
+- **The fsync timer.** With `FsyncInterval` a write that comes inside the interval is not synced at once, so a timer on the `TimeProvider` is armed for the rest of the interval, and only while something is unsynced. It fires once, syncs the active segment and is gone: an idle spool has no timer, and a spool that keeps writing syncs on the append that passes the interval and arms none. Without the timer the last writes before a quiet period would wait for the next append to become durable.
 - **Fsync is not in the models.** `FsyncInterval` is a loss window and not a state: the property tests drop the unsynced suffix of the in-memory backend at any point and check that what is left is a prefix of what was appended.
 - **Expiry at the segment level is eviction by age.** One transition with two triggers, `Evict`, so it is not a machine of its own. A frame older than `MaxAge` is expired when it reaches the read cursor.
