@@ -263,6 +263,35 @@ public class PipelineHostTests
 	}
 
 	[Test]
+	public void ASpoolIsOpenedWithWhatItsClassSaysOnTheDiskBudgetOfTheHost()
+	{
+		using var dir = new TempDir();
+		var options = HostOptions(dir.Path);
+		var gold = options.Classes["critical"];
+		gold.SpoolGuaranteeSegments = 5;
+		gold.SpoolWeight = 7;
+		gold.SpoolMaxBytes = 64 * options.SegmentBytes;
+		gold.SpoolFullMode = SpoolFullMode.DropOldest;
+		OutputContext? context = null;
+		using var host = new PipelineHostBuilder(options, new FakeTimeProvider())
+			.AddPipeline<Item, Item>("p", "critical", KeepAll, p => p.AddOutput("out", ctx =>
+			{
+				context = ctx;
+				return Direct(_ => { })(ctx);
+			}))
+			.Build();
+
+		var spool = context!.SpoolOptions();
+		spool.Budget.Should().BeSameAs(host.DiskBudget);
+		spool.BudgetGuarantee.Should().Be(5);
+		spool.BudgetWeight.Should().Be(7);
+		spool.MaxBytes.Should().Be(64 * options.SegmentBytes);
+		spool.SegmentMaxBytes.Should().Be(options.SegmentBytes);
+		spool.FullMode.Should().Be(SpoolFullMode.DropOldest);
+		spool.Directory.Should().Be(Path.Combine(dir.Path, "p", "out"));
+	}
+
+	[Test]
 	public async Task ABulkSpoolThatFillsTheSharedDiskCannotTakeTheSegmentsGuaranteedToACriticalSpool()
 	{
 		using var dir = new TempDir();
