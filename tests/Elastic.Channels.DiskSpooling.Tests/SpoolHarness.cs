@@ -48,7 +48,9 @@ public sealed class SpoolHarness
 			MaxBytes = 64 * 1024,
 			Durability = SpoolDurability.FsyncPerBatch,
 			CheckpointInterval = TimeSpan.Zero,
-			RecordEnded = Ended.Add
+			RecordEnded = Ended.Add,
+			// the existing tests read their batches back from disk; the hot cache has tests of its own
+			HotCacheMaxBytes = 0
 		};
 		configure?.Invoke(options);
 		return options;

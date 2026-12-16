@@ -39,7 +39,7 @@ public class DiskSpoolChannelTests
 		return DiskSpool.Open(options);
 	}
 
-	private static IngestChannel<BulkWire.Doc> Channel(ScriptedTransport t, DiskSpool spool, int outbound = 5, int retries = 1)
+	private static IngestChannel<BulkWire.Doc> Channel(ScriptedTransport t, DiskSpool spool, int outbound = 5, int retries = 1, Action<IngestChannelOptions<BulkWire.Doc>> configure = null)
 	{
 		var options = new IngestChannelOptions<BulkWire.Doc>(t.Transport, TestSetup.IndexContext<BulkWire.Doc>("my-index"))
 		{
@@ -56,6 +56,7 @@ public class DiskSpoolChannelTests
 				Spool = spool
 			}
 		};
+		configure?.Invoke(options);
 		return new IngestChannel<BulkWire.Doc>(options);
 	}
 
@@ -65,6 +66,22 @@ public class DiskSpoolChannelTests
 		(await Task.Run(() => channel.WaitForDrainAsync(Wait).AsTask())).Should().BeTrue(spool is null ? "" : $"pending {spool.Statistics.PendingRecords}, appended {spool.RecordsAppended}, done {spool.Statistics.DoneRecords}, inflight {spool.InFlightFrames}, circuit {spool.Statistics.Circuit}, notdurable {spool.Statistics.NotDurableBatches}, failures {spool.Statistics.WriteFailures}, corrupt {spool.CorruptFrames}, rejected {spool.Statistics.RejectedRecords}, exhausted {spool.Statistics.ExhaustedRecords}");
 
 	private static string[] Sent(ScriptedTransport t) => t.Requests.Select(r => Encoding.UTF8.GetString(r.Body)).ToArray();
+
+	[Test]
+	public async Task ARejectedItemStillReachesServerRejectionCallbackWithItsEvent()
+	{
+		var t = new ScriptedTransport((_, _) => ScriptedResponse.Raw("""{"errors":true,"items":[{"index":{"status":201}},{"index":{"status":400,"error":{"type":"mapper_parsing_exception","reason":"no"}}}]}"""));
+		var rejected = new List<string>();
+		using var spool = Spool(new MockFileSystem());
+		using (var channel = Channel(t, spool, 2, configure: o => o.ServerRejectionCallback = items => { lock (rejected) rejected.AddRange(items.Select(i => i.Item1.Payload)); }))
+		{
+			channel.TryWrite(Doc("a"));
+			channel.TryWrite(Doc("b"));
+			await Drain(channel, spool);
+		}
+		rejected.Should().Equal("b");
+		spool.Statistics.RejectedRecords.Should().Be(1);
+	}
 
 	[Test]
 	public async Task ASpooledChannelSendsWhatAPlainChannelSendsAndLeavesNothingBehind()

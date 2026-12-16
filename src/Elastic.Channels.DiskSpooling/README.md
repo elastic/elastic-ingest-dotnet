@@ -131,6 +131,7 @@ A spool publishes a `System.Diagnostics.Metrics.Meter` named `Elastic.Channels.D
 
 | Instrument | What it is |
 |---|---|
+| `elastic.channels.spool.hot.bytes` | memory held by the hot cache |
 | `elastic.channels.spool.bytes`, `.segments`, `.records.pending`, `.budget.units` | what is on disk, and the units of a shared budget it holds |
 | `elastic.channels.spool.circuit.state` | `0` closed, `1` open, `2` half open |
 | `elastic.channels.spool.records.appended`, `.not_durable`, `.dead_lettered` | records written, not written, and kept in the dead letter queue |
@@ -154,6 +155,7 @@ Recovery reads the checkpoint, deletes the segments before it, and scans the res
 | `FullMode` | `Wait` | `Wait`, `DropNewest`, `DropOldest`. |
 | `Durability` | `FsyncInterval` | `OsBuffered` survives a crash of the process; `FsyncPerBatch` and `FsyncInterval` also a crash of the machine, the latter losing at most `FsyncInterval`. |
 | `MaxAge` | none | A batch older than this when its turn comes is not sent: it ends as expired, kept when `DeadLetterOn` has `Expired`. Checked when the reader reaches the batch, and while the circuit is open the wait ends when the next batch expires. A spool with nothing pending arms no timer. |
+| `HotCacheMaxBytes` | 32 MiB | Memory for batches that were appended and not leased yet. Such a batch is sent from the memory it was written from, with no read from disk, and keeps its events, so `ServerRejectionCallback` and `ExportMaxRetriesCallback` get them. A batch over the budget, a batch that is retried and everything after a restart is read from disk, without events. `0` turns it off. |
 | `DeadLetterOn`, `DeadLetterMaxBytes` | rejected and exhausted, a tenth of `MaxBytes` | See the dead letter queue. |
 | `Budget`, `BudgetGuarantee`, `BudgetWeight` | none, 0, 1 | See sharing the disk. |
 | `CheckpointInterval` | 1 s | |
