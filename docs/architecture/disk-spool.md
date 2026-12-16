@@ -125,7 +125,7 @@ The loss window with the default is the events still in memory (at most `Outboun
 
 ## Recovery
 
-On start the spool takes the lock and reads the checkpoint, deletes the segments before it, quarantines those it cannot read, and scans from the checkpoint verifying each frame. In the tail segment it truncates at the first torn frame. In a sealed segment a corrupt frame is skipped, reported and counted. Recovery run twice gives the result of running it once. While it runs, writes wait in the inbound channel. A channel that finds a backlog starts its loops at construction instead of with the first write, which changes [the lifecycle of a channel](channel-lifecycle.md) for channels with a spool.
+On start the spool takes the lock and reads the checkpoint, deletes the segments before it, quarantines those it cannot read, and scans from the checkpoint verifying each frame. In the tail segment it truncates at the first torn frame. In a sealed segment a corrupt frame is skipped, reported and counted. Recovery run twice gives the result of running it once. While it runs, writes wait in the inbound channel. A channel that finds a backlog starts its loops at construction instead of with the first write, which changes [the lifecycle of a channel](channel-lifecycle.md) for channels with a spool. A drain asked for while recovery runs waits for it, so a channel that is completed right after construction still exports what the last run left.
 
 ## Delivery
 
