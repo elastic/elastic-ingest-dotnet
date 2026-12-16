@@ -144,7 +144,7 @@ services.AddOpenTelemetry().WithMetrics(m => m.AddMeter("Elastic.Channels.DiskSp
 
 ## How it is stored
 
-A directory holds `segments/{sequence}.seg`, a `checkpoint` file with two slots, a `.lock`, and a `dlq/` with the dead letters, a `quarantine/` for segments that cannot be read. A segment starts with a 64 byte header and holds one frame per batch: a length, the number of records, a checksum, the end of each record, and the bytes. A segment closes when the next batch would take it past `SegmentMaxBytes`, and is deleted when all its frames ended and the checkpoint on disk is past it: the checkpoint is made durable first, then the file goes.
+A directory holds `segments/{sequence}.seg`, a `checkpoint` file with two slots, a `.lock`, and a `dlq/` with the dead letters, a `quarantine/` for segments that cannot be read. A segment starts with a 64 byte header and the target its records are sent to (for Elasticsearch the bulk path and query, so a backlog is replayed with the settings it was written under, even after you change the configuration) and holds one frame per batch: a length, the number of records, a checksum, the end of each record, and the bytes. A segment closes when the next batch would take it past `SegmentMaxBytes`, and is deleted when all its frames ended and the checkpoint on disk is past it: the checkpoint is made durable first, then the file goes.
 
 Recovery reads the checkpoint, deletes the segments before it, and scans the rest. A torn last frame, which is what a crash leaves, is cut off. A frame in the middle whose checksum fails is skipped and counted. A segment with an unknown header is moved to `quarantine/`.
 

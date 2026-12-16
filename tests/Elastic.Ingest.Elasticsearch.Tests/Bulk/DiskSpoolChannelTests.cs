@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using AwesomeAssertions;
 using Elastic.Channels;
 using Elastic.Channels.DiskSpooling;
+using Elastic.Channels.Spool;
 using Elastic.Ingest.Elasticsearch.Indices;
 using TUnit.Core;
 
@@ -66,6 +67,33 @@ public class DiskSpoolChannelTests
 		(await Task.Run(() => channel.WaitForDrainAsync(Wait).AsTask())).Should().BeTrue(spool is null ? "" : $"pending {spool.Statistics.PendingRecords}, appended {spool.RecordsAppended}, done {spool.Statistics.DoneRecords}, inflight {spool.InFlightFrames}, circuit {spool.Statistics.Circuit}, notdurable {spool.Statistics.NotDurableBatches}, failures {spool.Statistics.WriteFailures}, corrupt {spool.CorruptFrames}, rejected {spool.Statistics.RejectedRecords}, exhausted {spool.Statistics.ExhaustedRecords}");
 
 	private static string[] Sent(ScriptedTransport t) => t.Requests.Select(r => Encoding.UTF8.GetString(r.Body)).ToArray();
+
+	[Test]
+	public async Task ABacklogIsSentWhereItWasWrittenForEvenWhenTheChannelIsConfiguredDifferentlyNow()
+	{
+		var fs = new MockFileSystem();
+		using (var earlier = Spool(fs))
+		{
+			await earlier.RecoverAsync(CancellationToken.None);
+			var body = Encoding.UTF8.GetBytes("{\"index\":{\"_index\":\"old-index\"}}\n{\"payload\":\"left behind\"}\n");
+			await earlier.AppendAsync(
+				new RecordBatch(new System.Buffers.ReadOnlySequence<byte>(body), [body.Length]) { Target = "old-index/_bulk?filter_path=errors,items.*.status" },
+				CancellationToken.None
+			);
+		}
+
+		var t = ScriptedTransport.AlwaysSucceeds();
+		using var spool = Spool(fs);
+		using (var channel = Channel(t, spool))
+		{
+			channel.TryWrite(Doc("new"));
+			await Drain(channel, spool);
+		}
+
+		var requests = t.Requests.OrderBy(r => r.Path).ToArray();
+		requests.Select(r => r.Path).Should().Equal("my-index/_bulk", "old-index/_bulk");
+		Encoding.UTF8.GetString(requests[1].Body).Should().Contain("left behind");
+	}
 
 	[Test]
 	public async Task ARejectedItemStillReachesServerRejectionCallbackWithItsEvent()

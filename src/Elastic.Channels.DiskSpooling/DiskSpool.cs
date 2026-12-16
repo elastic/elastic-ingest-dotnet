@@ -232,6 +232,10 @@ public sealed partial class DiskSpool : IChannelSpool
 		public long Sequence { get; } = sequence;
 		public string Path { get; } = path;
 		public long Size { get; set; }
+		/// <summary>Where the first frame starts: the header and the target.</summary>
+		public long DataStart { get; set; } = SpoolFormat.HeaderSize;
+		/// <summary>Where the records of this segment are sent, or empty for the destination of the channel.</summary>
+		public string Target { get; set; } = "";
 		public bool Closed { get; set; }
 		public int Frames { get; set; }
 		public Stream? Writer { get; set; }

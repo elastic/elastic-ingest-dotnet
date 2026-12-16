@@ -114,6 +114,7 @@ namespace Elastic.Ingest.Elasticsearch
     protected virtual string BulkPathAndQuery { get; }
     string ChannelHash { get; protected set; }
     protected override TimeSpan DrainRequestTimeout { get; }
+    protected override string? RecordTarget { get; }
     protected abstract string RefreshTargets { get; }
     protected override bool SupportsRecords { get; }
     protected override bool AllItemsSucceeded(BulkResponse response)

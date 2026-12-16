@@ -8,6 +8,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Abstractions;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Channels.Spool;
@@ -189,11 +190,19 @@ public sealed partial class DiskSpool
 
 	private AppendResult TryAppend(RecordBatch batch, int frameLength)
 	{
-		if (SpoolFormat.HeaderSize + frameLength + 2L * SpoolFormat.CheckpointSlotSize > _mainMaxBytes)
+		var target = batch.Target ?? "";
+		var targetBytes = Encoding.UTF8.GetByteCount(target);
+		if (targetBytes > SpoolFormat.MaxTargetBytes)
+		{
+			// a destination that does not fit the header cannot be written down, so the batch cannot be durable
+			_stats.WriteFailures++;
+			return AppendResult.NotDurable;
+		}
+		if (SpoolFormat.HeaderLength(targetBytes) + frameLength + 2L * SpoolFormat.CheckpointSlotSize > _mainMaxBytes)
 			return AppendResult.NotDurable;
 		try
 		{
-			if (!Reserve(frameLength))
+			if (!Reserve(frameLength, target, targetBytes))
 				return AppendResult.Full;
 			var segment = _active!;
 			if (segment.Writer is null)
@@ -252,17 +261,21 @@ public sealed partial class DiskSpool
 	}
 
 	/// <summary>Makes room for a frame in the active segment, or in a new one. <c>false</c> when the directory is full.</summary>
-	private bool Reserve(int frameLength)
+	private bool Reserve(int frameLength, string target, int targetBytes)
 	{
 		_needsUnit = false;
 		while (true)
 		{
-			if (_active is { } current && current.Size > SpoolFormat.HeaderSize && current.Size + frameLength > _options.SegmentMaxBytes)
+			// a segment has one target: a batch for another one starts a segment of its own
+			if (
+				_active is { } current &&
+				((current.Size > current.DataStart && current.Size + frameLength > _options.SegmentMaxBytes) || current.Target != target)
+			)
 				CloseActive();
 			TryReclaim();
 
 			var needsSegment = _active is null;
-			var extra = needsSegment ? SpoolFormat.HeaderSize + frameLength : frameLength;
+			var extra = needsSegment ? SpoolFormat.HeaderLength(targetBytes) + frameLength : frameLength;
 			if (UsedBytes() + extra <= _mainMaxBytes)
 			{
 				if (!needsSegment)
@@ -270,7 +283,7 @@ public sealed partial class DiskSpool
 				var unit = TakeUnit();
 				if (unit is not null || _registration is null)
 				{
-					OpenNewSegment(unit);
+					OpenNewSegment(unit, target);
 					return true;
 				}
 				_needsUnit = true;
@@ -279,7 +292,7 @@ public sealed partial class DiskSpool
 				return false;
 			}
 			// nothing in the active segment is waiting for an export: let it go, it makes room
-			if (_active is { Frames: 0 } idle && idle.Size > SpoolFormat.HeaderSize)
+			if (_active is { Frames: 0 } idle && idle.Size > idle.DataStart)
 			{
 				CloseActive();
 				continue;
@@ -345,12 +358,13 @@ public sealed partial class DiskSpool
 		}
 	}
 
-	private void OpenNewSegment(GuaranteedBudget.Lease? unit)
+	private void OpenNewSegment(GuaranteedBudget.Lease? unit, string target)
 	{
 		var sequence = _nextSequence++;
 		var path = _fs.Path.Combine(_segmentsDirectory, sequence.ToString("D16", System.Globalization.CultureInfo.InvariantCulture) + ".seg");
-		var header = new byte[SpoolFormat.HeaderSize];
-		SpoolFormat.WriteHeader(header, sequence, Now.UtcTicks);
+		var targetBytes = Encoding.UTF8.GetBytes(target);
+		var header = new byte[SpoolFormat.HeaderLength(targetBytes.Length)];
+		SpoolFormat.WriteHeader(header, sequence, Now.UtcTicks, targetBytes);
 		FileSystemStream stream;
 		try
 		{
@@ -378,6 +392,8 @@ public sealed partial class DiskSpool
 		var segment = new Segment(sequence, path)
 		{
 			Size = header.Length,
+			DataStart = header.Length,
+			Target = target,
 			Writer = stream,
 			Unit = unit
 		};

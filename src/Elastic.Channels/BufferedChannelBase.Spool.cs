@@ -45,6 +45,13 @@ public abstract partial class BufferedChannelBase<TChannelOptions, TEvent, TResp
 		throw new NotSupportedException($"{GetType().Name} does not support records.");
 
 	/// <summary>
+	/// Where the records written now are sent, for example the bulk path and query. A spool keeps it with them, and a batch that waited across a
+	/// restart is exported to it as <see cref="RecordBatch.Target"/>, not to what the channel is configured with by then. <c>null</c> when
+	/// there is nothing to keep.
+	/// </summary>
+	protected virtual string? RecordTarget => null;
+
+	/// <summary>
 	/// Sends a batch of records once and returns what the destination answered. It must not return <c>null</c>.
 	/// <para>The body of the batch can be several slices: send them in order and do not join them.</para>
 	/// </summary>
@@ -229,7 +236,10 @@ public abstract partial class BufferedChannelBase<TChannelOptions, TEvent, TResp
 				ends[i] = writer.WrittenCount;
 				events[i] = @event;
 			}
-			return new RecordBatch(new ReadOnlySequence<byte>(writer.WrittenMemory), ends, events, writer);
+			return new RecordBatch(new ReadOnlySequence<byte>(writer.WrittenMemory), ends, events, writer)
+			{
+				Target = RecordTarget
+			};
 		}
 		catch
 		{

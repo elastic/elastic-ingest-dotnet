@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Abstractions;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Elastic.Channels.Spool;
@@ -200,7 +201,33 @@ public sealed partial class DiskSpool
 				TryDelete(path);
 				return null;
 			}
-			if (read < SpoolFormat.HeaderSize || !SpoolFormat.TryReadHeader(header, out var recorded) || recorded != sequence)
+			var target = "";
+			var dataStart = (long)SpoolFormat.HeaderSize;
+			var targetLength = 0;
+			var valid = read >= SpoolFormat.HeaderSize && SpoolFormat.TryReadHeader(header, out var recorded, out targetLength) && recorded == sequence;
+			if (valid)
+			{
+				var targetBytes = new byte[targetLength];
+				if (ReadFully(stream, targetBytes, targetLength) < targetLength)
+				{
+					if (isTail)
+					{
+						// the target was not written completely: nothing else was either
+						stream.Dispose();
+						TryDelete(path);
+						return null;
+					}
+					valid = false;
+				}
+				else if (!SpoolFormat.TargetMatches(header, targetBytes))
+					valid = false;
+				else
+				{
+					target = Encoding.UTF8.GetString(targetBytes);
+					dataStart = SpoolFormat.HeaderLength(targetLength);
+				}
+			}
+			if (!valid)
 			{
 				stream.Dispose();
 				Quarantine(path);
@@ -209,9 +236,11 @@ public sealed partial class DiskSpool
 
 			var segment = new Segment(sequence, path)
 			{
-				Size = length
+				Size = length,
+				DataStart = dataStart,
+				Target = target
 			};
-			var position = Math.Max(from, SpoolFormat.HeaderSize);
+			var position = Math.Max(from, dataStart);
 			var prefix = new byte[SpoolFormat.FramePrefixSize];
 			var validEnd = position;
 			while (position < length)

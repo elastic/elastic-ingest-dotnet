@@ -65,6 +65,9 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	}
 
 	/// <inheritdoc />
+	protected override string? RecordTarget => EffectiveBulkPathAndQuery;
+
+	/// <inheritdoc />
 	protected override async Task<BulkResponse> ExportRecordsAsync(RecordBatch batch, CancellationToken ctx = default)
 	{
 		ctx = ctx == default ? TokenSource.Token : ctx;
@@ -82,7 +85,7 @@ public abstract partial class IngestChannelBase<TDocument, TChannelOptions>
 	private Task<BulkResponse> SendRecordsAsync(RecordBatch batch, CancellationToken ctx) =>
 		Options.Transport.RequestAsync<BulkResponse>(
 			HttpMethod.POST,
-			EffectiveBulkPathAndQuery,
+			batch.Target ?? EffectiveBulkPathAndQuery,
 #if NETSTANDARD2_1_OR_GREATER || NET8_0_OR_GREATER
 			PostData.ReadOnlySequence(batch.Body),
 #else

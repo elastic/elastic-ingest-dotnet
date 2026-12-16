@@ -114,6 +114,8 @@ public sealed partial class DiskSpool
 				Signal();
 				continue;
 			}
+			lock (_gate)
+				batch.Target = _segments.TryGetValue(frame.Start.Segment, out var home) && home.Target.Length > 0 ? home.Target : null;
 			return new SpoolLease(batch, probe, probe ? 1 : null);
 		}
 	}
