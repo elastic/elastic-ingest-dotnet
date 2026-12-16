@@ -425,6 +425,11 @@ public abstract partial class BufferedChannelBase<TChannelOptions, TEvent, TResp
 				// the batch stays in the spool, which at least once delivery allows
 				channel.TryReport(e);
 			}
+			finally
+			{
+				// the memory of a leased batch, which the spool read for this export, goes back to where it came from
+				lease.Batch.Dispose();
+			}
 			Interlocked.Add(ref channel._persistedItems, -itemsInBuffer);
 			return itemsInBuffer;
 		}
