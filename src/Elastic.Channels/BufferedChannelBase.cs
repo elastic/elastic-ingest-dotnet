@@ -446,6 +446,10 @@ public abstract partial class BufferedChannelBase<TChannelOptions, TEvent, TResp
 		var completed = InChannel.Writer.TryComplete(error);
 		if (completed)
 		{
+			_completeRequested = true;
+			// A spool that has not recovered may have a backlog that needs the loops: the recovery finishes what this started.
+			if (_spool is not null && !_recovered.Task.IsCompleted)
+				return completed;
 			// from NotStarted the loops never ran and never will: there is nothing in the buffers to finish
 			_ = TryTransition(ChannelPhase.Running, ChannelPhase.Completing) || TryTransition(ChannelPhase.NotStarted, ChannelPhase.Completing);
 			SettleDrain();

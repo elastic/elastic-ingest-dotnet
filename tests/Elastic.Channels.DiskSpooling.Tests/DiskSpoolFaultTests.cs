@@ -118,6 +118,17 @@ public class DiskSpoolFaultTests
 	}
 
 	[Test]
+	public async Task AReadThatFailsOnceIsMadeAgainBeforeABatchIsCalledCorrupt()
+	{
+		var h = new SpoolHarness();
+		using var spool = await h.StartAsync();
+		await spool.AppendAsync(SpoolHarness.Batch("once"), CancellationToken.None);
+		h.Faulty.Fail("Read", ".seg", count: 1);
+		(await SpoolHarness.DrainAsync(spool)).Should().Equal("once");
+		spool.Statistics.CorruptBatches.Should().Be(0);
+	}
+
+	[Test]
 	public async Task AnUnreadableSegmentFileIsCountedAndTheRestKeepsGoing()
 	{
 		var h = new SpoolHarness();

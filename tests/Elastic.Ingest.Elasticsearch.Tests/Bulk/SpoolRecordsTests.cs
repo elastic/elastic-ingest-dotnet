@@ -145,7 +145,7 @@ public class SpoolRecordsTests
 	}
 
 	[Test]
-	public async Task ARequestThatFailedAsAWholeIsSentAgainUnlessItCanNeverBeAccepted()
+	public async Task ARequestThatFailedAsAWholeNeverEndsItsRecordsUnlessItCanNeverBeAccepted()
 	{
 		foreach (var (status, rejects) in new[] { (503, false), (429, false), (401, false), (500, false), (400, true), (413, true) })
 		{
@@ -155,11 +155,25 @@ public class SpoolRecordsTests
 			{
 				channel.TryWrite(Doc("a"));
 				channel.TryWrite(Doc("b"));
-				await Drain(channel);
+				if (rejects)
+					await Drain(channel);
+				else
+				{
+					// the destination is down: the batch is tried again and again, and never ends
+					var until = DateTime.UtcNow + Wait;
+					while (t.Requests.Count < 4 && DateTime.UtcNow < until)
+						await Task.Delay(5);
+					t.Requests.Count.Should().BeGreaterThanOrEqualTo(4, $"a {status} is tried again");
+					disk.Ended.Should().BeEmpty($"a {status} says nothing about the records");
+					disk.Pending.Should().Be(1);
+				}
 			}
-			t.Requests.Should().HaveCount(rejects ? 1 : 2, $"a {status} is {(rejects ? "final" : "tried again")}");
-			disk.Ended.Select(e => e.Outcome).Should().OnlyContain(o => o == (rejects ? RecordOutcome.Reject : RecordOutcome.Exhausted), $"for a {status}");
-			disk.Ended.Should().HaveCount(2);
+			if (rejects)
+			{
+				t.Requests.Should().HaveCount(1, $"a {status} is final");
+				disk.Ended.Select(e => e.Outcome).Should().OnlyContain(o => o == RecordOutcome.Reject);
+				disk.Ended.Should().HaveCount(2);
+			}
 		}
 	}
 

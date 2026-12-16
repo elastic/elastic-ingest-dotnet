@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="CsCheck" />
+    <PackageReference Include="System.IO.Abstractions.TestingHelpers" />
     <PackageReference Include="Elastic.Transport.VirtualizedCluster" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
@@ -22,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Elastic.Ingest.ElasticAgent\Elastic.Ingest.ElasticAgent.csproj" />
     <ProjectReference Include="..\..\src\Elastic.Ingest.Elasticsearch\Elastic.Ingest.Elasticsearch.csproj" />
+    <ProjectReference Include="..\..\src\Elastic.Channels.DiskSpooling\Elastic.Channels.DiskSpooling.csproj" />
   </ItemGroup>
 
 </Project>

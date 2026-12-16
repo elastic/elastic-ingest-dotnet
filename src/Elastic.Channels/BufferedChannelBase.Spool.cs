@@ -25,6 +25,8 @@ public abstract partial class BufferedChannelBase<TChannelOptions, TEvent, TResp
 	private long _persistedItems;
 	// the spool failed: batches are exported from memory only from then on
 	private volatile bool _spoolFaulted;
+	// the writer was completed: a channel that is still recovering its spool finishes the completion when it is done
+	private volatile bool _completeRequested;
 	// exports of batches the spool did not take, started by the inbound loop, which is the only one to touch the list
 	private readonly List<Task> _directExports = [];
 
@@ -94,6 +96,7 @@ public abstract partial class BufferedChannelBase<TChannelOptions, TEvent, TResp
 			_recovered.TrySetResult(true);
 			if (recovery.Records > 0)
 				EnsureStarted();
+			CompleteAfterRecovery();
 		}
 		catch (Exception e)
 		{
@@ -101,8 +104,16 @@ public abstract partial class BufferedChannelBase<TChannelOptions, TEvent, TResp
 			_spoolFaulted = true;
 			_recovered.TrySetResult(true);
 			TryReport(e);
+			CompleteAfterRecovery();
 		}
 		SettleDrain();
+	}
+
+	// TryComplete that came in while the spool recovered: the same transition it would have made, now that the loops had their chance to start
+	private void CompleteAfterRecovery()
+	{
+		if (_completeRequested)
+			_ = TryTransition(ChannelPhase.Running, ChannelPhase.Completing) || TryTransition(ChannelPhase.NotStarted, ChannelPhase.Completing);
 	}
 
 	// disposing the channel: what was appended is made durable, and the spool is closed
@@ -371,8 +382,9 @@ public abstract partial class BufferedChannelBase<TChannelOptions, TEvent, TResp
 			// an export that was cut short did not give up on its records: they are exported again
 			if (export.Cancelled)
 				return;
-			// a probe that failed as a whole says the destination is still down, and nothing about its records: they stay in the spool
-			if (export.Lease is { IsProbe: true } && export.RequestFailed)
+			// A request that failed as a whole says the destination is down, and nothing about its records: they stay in the spool, and
+			// the spool's circuit decides when they are tried again. Only a record the server answered for can run out of retries.
+			if (export.RequestFailed)
 				return;
 			foreach (var index in export.Map)
 				export.Final[index] = new RecordResult(RecordOutcome.Exhausted);
