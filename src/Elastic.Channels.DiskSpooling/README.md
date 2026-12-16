@@ -140,7 +140,7 @@ Recovery reads the checkpoint, deletes the segments before it, and scans the res
 | `MaxBytes` | 2 GiB | At least twice `SegmentMaxBytes`. |
 | `FullMode` | `Wait` | `Wait`, `DropNewest`, `DropOldest`. |
 | `Durability` | `FsyncInterval` | `OsBuffered` survives a crash of the process; `FsyncPerBatch` and `FsyncInterval` also a crash of the machine, the latter losing at most `FsyncInterval`. |
-| `MaxAge` | none | A batch older than this when its turn comes is not sent: it ends as expired, kept when `DeadLetterOn` has `Expired`. Checked when the reader reaches the batch, so an idle spool expires nothing. |
+| `MaxAge` | none | A batch older than this when its turn comes is not sent: it ends as expired, kept when `DeadLetterOn` has `Expired`. Checked when the reader reaches the batch, and while the circuit is open the wait ends when the next batch expires. A spool with nothing pending arms no timer. |
 | `DeadLetterOn`, `DeadLetterMaxBytes` | rejected and exhausted, a tenth of `MaxBytes` | See the dead letter queue. |
 | `Budget`, `BudgetGuarantee`, `BudgetWeight` | none, 0, 1 | See sharing the disk. |
 | `CheckpointInterval` | 1 s | |

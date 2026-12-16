@@ -131,4 +131,37 @@ public class DiskSpoolMaxAgeTests
 		spool.Statistics.ExpiredRecords.Should().Be(0);
 		spool.Statistics.PendingRecords.Should().Be(1, "what could not be kept is not thrown away");
 	}
+
+	[Test]
+	public async Task ABacklogBehindAnOpenCircuitExpiresWhileTheCircuitStaysOpen()
+	{
+		var h = new SpoolHarness();
+		using var spool = await h.StartAsync(o =>
+		{
+			o.MaxAge = Age;
+			o.CircuitThreshold = 1;
+			o.CircuitBackoff = TimeSpan.FromHours(1);
+			o.CircuitBackoffMax = TimeSpan.FromHours(1);
+			o.DeadLetterOn = DeadLetterReason.None;
+		});
+		await spool.AppendAsync(SpoolHarness.Batch("a"), CancellationToken.None);
+		await spool.AppendAsync(SpoolHarness.Batch("b"), CancellationToken.None);
+		var lease = (await spool.LeaseAsync(CancellationToken.None))!;
+		spool.Release(lease, true);
+		lease.Batch.Dispose();
+		spool.Statistics.Circuit.Should().Be(CircuitState.Open);
+
+		using var cts = new CancellationTokenSource();
+		var waiting = spool.LeaseAsync(cts.Token).AsTask();
+		await Task.Delay(50);
+		h.Time.Advance(Age + TimeSpan.FromSeconds(1));
+		for (var i = 0; i < 200 && spool.Statistics.ExpiredRecords < 2; i++)
+			await Task.Delay(25);
+
+		spool.Statistics.ExpiredRecords.Should().Be(2, "the backlog was older than MaxAge long before the circuit would let a probe through");
+		spool.Statistics.Circuit.Should().Be(CircuitState.Open);
+		cts.Cancel();
+		var ended = async () => await waiting;
+		await ended.Should().ThrowAsync<OperationCanceledException>();
+	}
 }

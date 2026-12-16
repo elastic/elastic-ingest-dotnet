@@ -64,6 +64,13 @@ public sealed partial class DiskSpool
 							break;
 						case ReaderCircuit.Decision.Wait:
 							wait = _circuit.OpenUntil - Now;
+							// the backlog still ages while the circuit is open: the wait ends when the next batch expires, which is the only timer the spool arms for it
+							if (_options.MaxAge is { } age)
+							{
+								var untilExpiry = TimeSpan.FromTicks(Math.Max(1, next.Ticks + age.Ticks - Now.UtcTicks + 1));
+								if (untilExpiry < wait)
+									wait = untilExpiry;
+							}
 							break;
 					}
 					if (frame is not null)
