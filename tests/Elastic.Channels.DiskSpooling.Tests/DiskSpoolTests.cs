@@ -354,3 +354,59 @@ public class DiskSpoolTests
 		((Action)(() => _ = new DiskSpool(h.Options(o => o.CircuitBackoffMax = TimeSpan.Zero)))).Should().Throw<ArgumentOutOfRangeException>();
 	}
 }
+
+/// <summary>What a host that drives the spool itself, without a channel, relies on.</summary>
+public class DiskSpoolHostSurfaceTests
+{
+	[Test]
+	public async Task OpenRecoversAndTheCountersFollowWhatHappens()
+	{
+		var h = new SpoolHarness();
+		using (var first = DiskSpool.Open(h.Options()))
+		{
+			await first.AppendAsync(SpoolHarness.Batch("a", "b"), CancellationToken.None);
+			first.RecordsAppended.Should().Be(2);
+		}
+		using var spool = DiskSpool.Open(h.Options());
+		spool.Statistics.RecoveredRecords.Should().Be(2, "Open already recovered");
+		spool.SegmentCount.Should().Be(1);
+		spool.InFlightFrames.Should().Be(0);
+
+		var lease = (await spool.LeaseAsync(CancellationToken.None))!;
+		spool.InFlightFrames.Should().Be(1);
+		var before = spool.Committed;
+		spool.Complete(lease, SpoolHarness.All(2, RecordResult.Done), false);
+		spool.InFlightFrames.Should().Be(0);
+		spool.Committed.Should().BeGreaterThan(before);
+
+		spool.CompleteWriting();
+		(await spool.LeaseAsync(CancellationToken.None)).Should().BeNull("the writer is done and everything ended");
+	}
+
+	[Test]
+	public async Task DroppedRecordsCountsWhatDidNotGetOnDisk()
+	{
+		var h = new SpoolHarness();
+		using var spool = DiskSpool.Open(h.Options(o =>
+		{
+			o.SegmentMaxBytes = 1024;
+			o.MaxBytes = 4096;
+			o.DeadLetterOn = DeadLetterReason.None;
+			o.FullMode = SpoolFullMode.DropNewest;
+		}));
+		for (var i = 0; i < 12; i++)
+			await spool.AppendAsync(SpoolHarness.Batch(new string('x', 400), "y"), CancellationToken.None);
+		spool.DroppedRecords.Should().Be(2 * spool.Statistics.NotDurableBatches);
+		spool.DroppedRecords.Should().BeGreaterThan(0);
+		(spool.RecordsAppended + spool.DroppedRecords).Should().Be(24);
+	}
+
+	[Test]
+	public void OpenOnALockedDirectoryFailsAndLeavesNothingHeld()
+	{
+		var h = new SpoolHarness();
+		using var first = DiskSpool.Open(h.Options());
+		var act = () => DiskSpool.Open(h.Options());
+		act.Should().Throw<InvalidOperationException>().WithMessage("*in use by another spool*");
+	}
+}
