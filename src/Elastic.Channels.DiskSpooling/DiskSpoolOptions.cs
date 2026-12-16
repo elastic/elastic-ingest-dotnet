@@ -21,6 +21,23 @@ public enum SpoolFullMode
 	DropOldest
 }
 
+/// <summary>Why a record is put in the dead letter queue.</summary>
+[Flags]
+public enum DeadLetterReason
+{
+	/// <summary>None: nothing is dead lettered.</summary>
+	None = 0,
+
+	/// <summary>The server refused the record and never will accept it.</summary>
+	Rejected = 1,
+
+	/// <summary>The record ran out of retries.</summary>
+	Exhausted = 2,
+
+	/// <summary>The spool was full and <see cref="SpoolFullMode.DropOldest"/> took the segment the record was in off the disk.</summary>
+	Evicted = 4
+}
+
 /// <summary>When the spool asks the operating system to write to the device.</summary>
 public enum SpoolDurability
 {
@@ -98,8 +115,19 @@ public sealed class DiskSpoolOptions
 	/// <summary>The longest the circuit stays open. Default 1 minute.</summary>
 	public TimeSpan CircuitBackoffMax { get; set; } = TimeSpan.FromMinutes(1);
 
+	/// <summary>Which records are kept in the dead letter queue, under <c>dlq/</c>. Default: rejected and out of retries. <see cref="DeadLetterReason.None"/> turns the queue off.</summary>
+	public DeadLetterReason DeadLetterOn { get; set; } = DeadLetterReason.Rejected | DeadLetterReason.Exhausted;
+
+	/// <summary>
+	/// The most the dead letter queue takes on disk, part of <see cref="MaxBytes"/>: the spool itself has the rest. When it is full the oldest
+	/// letters are dropped and counted. <c>null</c> is a tenth of <see cref="MaxBytes"/>, and at least 4 KiB.
+	/// </summary>
+	public long? DeadLetterMaxBytes { get; set; }
+
 	/// <summary>Called for every record that was rejected or ran out of retries, once, on the thread that completed its batch.</summary>
 	public Action<SpoolRecordEnd>? RecordEnded { get; set; }
+
+	internal long EffectiveDeadLetterMaxBytes => DeadLetterOn == DeadLetterReason.None ? 0 : Math.Max(DeadLetterMaxBytes ?? MaxBytes / 10, 4096);
 
 	internal void Validate()
 	{
@@ -109,6 +137,11 @@ public sealed class DiskSpoolOptions
 			throw new ArgumentOutOfRangeException(nameof(SegmentMaxBytes), "A segment is at least 1 KiB.");
 		if (MaxBytes < 2 * SegmentMaxBytes)
 			throw new ArgumentOutOfRangeException(nameof(MaxBytes), "MaxBytes is at least twice SegmentMaxBytes, or the spool cannot roll over.");
+		if (DeadLetterOn != DeadLetterReason.None && MaxBytes - EffectiveDeadLetterMaxBytes < 2 * SegmentMaxBytes)
+			throw new ArgumentOutOfRangeException(
+				nameof(DeadLetterMaxBytes),
+				"The spool needs room for two segments next to its dead letter queue: raise MaxBytes, or turn the queue off with DeadLetterOn."
+			);
 		if (CircuitThreshold < 1)
 			throw new ArgumentOutOfRangeException(nameof(CircuitThreshold), "The threshold is at least 1.");
 		if (CircuitBackoff <= TimeSpan.Zero || CircuitBackoffMax < CircuitBackoff)
@@ -145,6 +178,10 @@ public sealed class DiskSpoolStatistics
 	public long EvictedRecords { get; internal set; }
 	/// <summary>The bytes that recovery cut off the end of the last segment: a batch that was being written when the process died.</summary>
 	public long TruncatedBytes { get; internal set; }
+	/// <summary>The records that were put in the dead letter queue.</summary>
+	public long DeadLetteredRecords { get; internal set; }
+	/// <summary>The dead letters that the queue dropped to make room, the oldest first.</summary>
+	public long DeadLettersDropped { get; internal set; }
 	/// <summary>The batches that failed their checksum and were skipped.</summary>
 	public long CorruptBatches { get; internal set; }
 	/// <summary>The segments that were moved to the quarantine directory.</summary>

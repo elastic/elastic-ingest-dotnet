@@ -88,6 +88,33 @@ public sealed partial class DiskSpool
 		}
 	}
 
+	/// <summary>The next batch if there is one, without waiting and without the circuit. For the dead letter queue.</summary>
+	internal SpoolLease? LeaseNow()
+	{
+		while (true)
+		{
+			Frame? frame;
+			lock (_gate)
+			{
+				if (_disposed || !_recovered)
+					return null;
+				frame = NextAppended();
+				if (frame is null)
+					return null;
+				frame.State = FrameState.Leased;
+			}
+			var batch = ReadFrame(frame);
+			if (batch is not null)
+				return new SpoolLease(batch);
+			lock (_gate)
+			{
+				_stats.CorruptBatches++;
+				EndFrame(frame);
+			}
+			Signal();
+		}
+	}
+
 	private Frame? NextAppended()
 	{
 		for (var node = _frames.First; node is not null; node = node.Next)
@@ -189,28 +216,41 @@ public sealed partial class DiskSpool
 						new SpoolRecordEnd(results[i].Outcome, results[i].Status, results[i].Error.ToArray(), BuffersExtensions.ToArray(batch.Record(i)))
 					);
 
+		var failedToKeep = false;
 		lock (_gate)
 		{
 			if (_disposed)
 				return;
 			var frame = LeasedFrame(lease);
-			for (var i = 0; i < results.Count; i++)
+			if (_deadLetterSpool is not null && !KeepDeadLetters(frame, lease, results))
 			{
-				switch (results[i].Outcome)
-				{
-					case RecordOutcome.Done:
-						_stats.DoneRecords++;
-						break;
-					case RecordOutcome.Reject:
-						_stats.RejectedRecords++;
-						break;
-					default:
-						_stats.ExhaustedRecords++;
-						break;
-				}
+				// the letters are not safe: the batch is not over, and a disk that fails here counts against the circuit
+				frame.State = FrameState.Appended;
+				_circuit.Released(lease.IsProbe, true, Now);
+				ended = null;
+				failedToKeep = true;
 			}
-			EndFrame(frame);
-			_circuit.Completed(lease.IsProbe, requestFailed, Now);
+			else
+				for (var i = 0; i < results.Count; i++)
+				{
+					switch (results[i].Outcome)
+					{
+						case RecordOutcome.Done:
+							_stats.DoneRecords++;
+							break;
+						case RecordOutcome.Reject:
+							_stats.RejectedRecords++;
+							break;
+						default:
+							_stats.ExhaustedRecords++;
+							break;
+					}
+				}
+			if (!failedToKeep)
+			{
+				EndFrame(frame);
+				_circuit.Completed(lease.IsProbe, requestFailed, Now);
+			}
 		}
 		Signal();
 		if (ended is not null)
@@ -230,6 +270,30 @@ public sealed partial class DiskSpool
 			_circuit.Released(lease.IsProbe, requestFailed, Now);
 		}
 		Signal();
+	}
+
+	/// <summary>Writes the letters of the batch, synced, before the batch ends. <c>false</c> when the queue could not take them.</summary>
+	private bool KeepDeadLetters(Frame frame, SpoolLease lease, IReadOnlyList<RecordResult> results)
+	{
+		List<byte[]>? letters = null;
+		for (var i = 0; i < results.Count; i++)
+		{
+			var outcome = results[i].Outcome;
+			var reason = outcome == RecordOutcome.Reject ? DeadLetterReason.Rejected : DeadLetterReason.Exhausted;
+			if (outcome is not (RecordOutcome.Reject or RecordOutcome.Exhausted) || (_options.DeadLetterOn & reason) == 0)
+				continue;
+			var record = BuffersExtensions.ToArray(lease.Batch.Record(i));
+			(letters ??= []).Add(DeadLetterStore.Encode(reason, results[i].Status, results[i].Error.Span, record, frame.Start, Now.UtcTicks));
+		}
+		if (letters is null)
+			return true;
+		if (_deadLetterSpool!.AppendNow(DeadLetterStore.Batch(letters)) != SpoolAppend.Appended)
+		{
+			_stats.WriteFailures++;
+			return false;
+		}
+		_stats.DeadLetteredRecords += letters.Count;
+		return true;
 	}
 
 	private Frame LeasedFrame(SpoolLease lease)

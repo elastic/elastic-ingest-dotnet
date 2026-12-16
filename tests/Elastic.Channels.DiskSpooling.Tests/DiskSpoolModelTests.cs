@@ -61,6 +61,7 @@ public class DiskSpoolModelTests
 			{
 				o.SegmentMaxBytes = 1024;
 				o.MaxBytes = 3 * 1024;
+			o.DeadLetterOn = DeadLetterReason.None;
 				o.FullMode = SpoolFullMode.DropNewest;
 				o.Durability = SpoolDurability.FsyncPerBatch;
 			}

@@ -22,13 +22,15 @@ public sealed partial class DiskSpool
 	/// Takes the lock on the directory and reads what a former run left: the checkpoint, then every segment from it on.
 	/// Running it twice gives the same result as running it once.
 	/// </summary>
-	public ValueTask<SpoolRecovery> RecoverAsync(CancellationToken ctx)
+	public ValueTask<SpoolRecovery> RecoverAsync(CancellationToken ctx) => new(Recover(ctx));
+
+	internal SpoolRecovery Recover(CancellationToken ctx)
 	{
 		lock (_gate)
 		{
 			ThrowIfDisposed();
 			if (_recovered)
-				return new ValueTask<SpoolRecovery>(_recovery);
+				return _recovery;
 
 			_fs.Directory.CreateDirectory(_options.Directory);
 			_fs.Directory.CreateDirectory(_segmentsDirectory);
@@ -101,6 +103,7 @@ public sealed partial class DiskSpool
 			_stats.RecoveredRecords = records;
 			_recovery = new SpoolRecovery(records, batches);
 			_recovered = true;
+			_deadLetterSpool?.Recover(ctx);
 			try
 			{
 				Reclaim();
@@ -111,7 +114,7 @@ public sealed partial class DiskSpool
 			}
 		}
 		Signal();
-		return new ValueTask<SpoolRecovery>(_recovery);
+		return _recovery;
 	}
 
 	private SpoolPosition ReadCheckpoint()
