@@ -80,6 +80,40 @@ public class PipelineInputTests
 	}
 
 	[Test]
+	public async Task JitterTakesAPartOfTheWaitOffAndTheWaitsStillDoubleFromTheLengthWithoutIt()
+	{
+		using var dir = new PipelineHostTests.TempDir();
+		var time = new RecordingTimeProvider();
+		var draws = new Queue<double>([1.0, 0.0, 0.5]);
+		using var host = Host(dir.Path, time, out _, (_, _) => throw new InvalidOperationException("the source is down"),
+			new InputRestartOptions { Jitter = 0.5, JitterSource = () => draws.Dequeue() }).Build();
+		var input = await Started(host).ConfigureAwait(false);
+
+		await Waiting(time, 1).ConfigureAwait(false);
+		time.Advance(TimeSpan.FromMilliseconds(500));
+		await PipelineHostTests.Settled(() => input.Starts == 2, "restarted after 500 ms").ConfigureAwait(false);
+		await Waiting(time, 2).ConfigureAwait(false);
+		time.Advance(TimeSpan.FromSeconds(2));
+		await PipelineHostTests.Settled(() => input.Starts == 3, "restarted after 2 s").ConfigureAwait(false);
+		await Waiting(time, 3).ConfigureAwait(false);
+
+		// a second less half of it, then two seconds in full, then four less a quarter of it: a wait that was jittered is not what the next one doubles
+		time.DueTimes.Should().ContainInOrder(TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(3));
+	}
+
+	[Test]
+	[Arguments(-0.1)]
+	[Arguments(1.5)]
+	[Arguments(double.NaN)]
+	public void AJitterOutsideZeroToOneIsRefused(double jitter)
+	{
+		using var dir = new PipelineHostTests.TempDir();
+		var builder = Host(dir.Path, new FakeTimeProvider(), out _, (_, _) => Task.CompletedTask, new InputRestartOptions { Jitter = jitter });
+		var act = () => builder.Build();
+		act.Should().Throw<ArgumentOutOfRangeException>();
+	}
+
+	[Test]
 	public async Task AFailingLoopIsRestartedAfterWaitsThatDoubleOnTheClockOfTheHost()
 	{
 		using var dir = new PipelineHostTests.TempDir();
