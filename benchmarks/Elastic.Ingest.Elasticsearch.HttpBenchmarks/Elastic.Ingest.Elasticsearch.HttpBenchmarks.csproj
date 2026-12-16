@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Elastic.Ingest.Elasticsearch\Elastic.Ingest.Elasticsearch.csproj" />
+    <ProjectReference Include="..\..\src\Elastic.Channels.DiskSpooling\Elastic.Channels.DiskSpooling.csproj" />
     <ProjectReference Include="..\Performance.Common\Performance.Common.csproj" />
   </ItemGroup>
 

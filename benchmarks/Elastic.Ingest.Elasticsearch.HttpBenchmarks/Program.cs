@@ -4,6 +4,7 @@
 
 using System.Diagnostics;
 using Elastic.Channels;
+using Elastic.Channels.DiskSpooling;
 using Elastic.Ingest.Elasticsearch;
 using Elastic.Ingest.Elasticsearch.HttpBenchmarks;
 using Elastic.Ingest.Elasticsearch.Indices;
@@ -22,6 +23,7 @@ using Performance.Common;
 //   --batch LIST        OutboundBufferMaxSize values, e.g. 1000,5000
 //   --compression LIST  off,on
 //   --readonly LIST     false,true (UseReadOnlyMemory)
+//   --spool LIST        none | osbuffered | fsyncinterval | fsyncperbatch: the channel without a disk spool, or with one on a directory under the temp path (default none)
 //   --body              instead of the channel: the same batches as PostData.ReadOnlyMemory and as PostData.PipeWriter (uses --concurrency, --batch, --compression; --arm memory|pipe runs one, to measure its memory in a process of its own)
 //   --pull [ARM]       instead of the channel as above: a bounded array loaded pushed (push), pulled through the channel (channelpull) or a BulkSender (senderpull); all by default (uses --concurrency, --batch, --server-delay)
 //   --source-gen       with --pull: give the channel the source generated serializer context the sender always has
@@ -51,6 +53,8 @@ var concurrencies = List("--concurrency", "1,4,8").Select(int.Parse).ToArray();
 var batches = List("--batch", "1000,5000").Select(int.Parse).ToArray();
 var compressions = List("--compression", "off,on").Select(s => s == "on").ToArray();
 var readOnly = List("--readonly", "false,true").Select(bool.Parse).ToArray();
+var spools = List("--spool", "none");
+var spoolDirectories = new List<string>();
 
 using var http = new HttpClient();
 var serverPort = 19200 + Environment.ProcessId % 500;
@@ -79,25 +83,31 @@ try
 		return;
 	}
 
-	Console.WriteLine("| producers | concurrency | batch | gzip | readonly | events/s | MB/s | cpu % | cpu ms/1k | B/event | gen0 | gen2 | blocked % | drain ms | slot util % | server cpu ms/1k | server ops | accepted - written | reported | lost |");
-	Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+	Console.WriteLine("| producers | concurrency | batch | gzip | readonly | spool | events/s | MB/s | cpu % | cpu ms/1k | B/event | gen0 | gen2 | blocked % | drain ms | slot util % | server cpu ms/1k | server ops | accepted - written | reported | lost |");
+	Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
 
 	// one run to warm the JIT and the connections, not reported
-	await RunAsync(data.AsSpan(0, Math.Min(data.Length, 50_000)).ToArray(), 4, 4, 1000, false, false, report: false);
+	await RunAsync(data.AsSpan(0, Math.Min(data.Length, 50_000)).ToArray(), 4, 4, 1000, false, false, "none", report: false);
 	foreach (var producers in producerCounts)
 		foreach (var concurrency in concurrencies)
 			foreach (var batch in batches)
 				foreach (var gzip in compressions)
 					foreach (var ro in readOnly)
-						await RunAsync(data, producers, concurrency, batch, gzip, ro, report: true);
+						foreach (var spool in spools)
+							await RunAsync(data, producers, concurrency, batch, gzip, ro, spool, report: true);
 }
 finally
 {
 	server.Kill(true);
+	foreach (var directory in spoolDirectories)
+		if (Directory.Exists(directory))
+			Directory.Delete(directory, true);
 }
 
-async Task RunAsync(StockData[] data, int producers, int concurrency, int batch, bool gzip, bool useReadOnlyMemory, bool report)
+async Task RunAsync(StockData[] data, int producers, int concurrency, int batch, bool gzip, bool useReadOnlyMemory, string spool, bool report)
 {
+	var spoolDirectory = Path.Combine(Path.GetTempPath(), "spool-http-" + Guid.NewGuid().ToString("N"));
+	spoolDirectories.Add(spoolDirectory);
 	var baseline = await StatsAsync();
 	var settings = new TransportConfiguration(new SingleNodePool(new Uri($"http://127.0.0.1:{serverPort}")))
 	{
@@ -122,6 +132,19 @@ async Task RunAsync(StockData[] data, int producers, int concurrency, int batch,
 		UseReadOnlyMemory = useReadOnlyMemory,
 		DisableDiagnostics = true
 	};
+	if (!string.Equals(spool, "none", StringComparison.OrdinalIgnoreCase))
+		options.BufferOptions.Spool = new DiskSpool(new DiskSpoolOptions
+		{
+			Directory = spoolDirectory,
+			Durability = spool.ToLowerInvariant() switch
+			{
+				"osbuffered" => SpoolDurability.OsBuffered,
+				"fsyncperbatch" => SpoolDurability.FsyncPerBatch,
+				_ => SpoolDurability.FsyncInterval
+			},
+			// the benchmark measures the cost of the disk, not of waiting for it to have room
+			MaxBytes = 8L << 30
+		});
 #pragma warning restore CS0618
 	using var channel = new IngestChannel<StockData>(options);
 
@@ -143,7 +166,9 @@ async Task RunAsync(StockData[] data, int producers, int concurrency, int batch,
 			if (!channel.TryWrite(data[i]))
 			{
 				_ = Interlocked.Increment(ref blocked);
-				_ = await channel.WaitToWriteAsync(data[i]).ConfigureAwait(false);
+				// a write that was refused (the inbound buffer stayed full for the second the channel waits) is told to the caller: it is reported, not lost
+				if (!await channel.WaitToWriteAsync(data[i]).ConfigureAwait(false))
+					_ = Interlocked.Increment(ref reported);
 			}
 	})));
 	var written = clock.Elapsed;
@@ -162,7 +187,7 @@ async Task RunAsync(StockData[] data, int producers, int concurrency, int batch,
 	var bytes = stats.Bytes - baseline.Bytes;
 	Console.WriteLine(string.Join(" | ", new[]
 	{
-		"", producers.ToString(), concurrency.ToString(), batch.ToString(), gzip ? "on" : "off", useReadOnlyMemory ? "true" : "false",
+		"", producers.ToString(), concurrency.ToString(), batch.ToString(), gzip ? "on" : "off", useReadOnlyMemory ? "true" : "false", spool,
 		(data.Length / seconds).ToString("N0"),
 		(bytes / seconds / 1_000_000).ToString("N1"),
 		(cpu.TotalSeconds / seconds / Environment.ProcessorCount * 100).ToString("N0"),
