@@ -72,6 +72,12 @@ public sealed class Pipeline<TIn, TOut> : IPipeline where TIn : class where TOut
 	/// <summary>The time spent in the processor, on the clock of the host, for the cost of a pipeline.</summary>
 	public TimeSpan ProcessingTime => _core.ProcessingTime;
 
+	/// <summary>The batches that waited because the class was over its <see cref="PriorityClassOptions.MaxCpuCores"/>.</summary>
+	public long CpuThrottledBatches => _core.ThrottledBatches;
+
+	/// <summary>The time those batches waited, on the clock of the host.</summary>
+	public TimeSpan CpuThrottledTime => _core.ThrottledTime;
+
 	/// <summary>The estimated bytes of the events that were admitted and have not been taken by every output yet. Zero without a memory budget.</summary>
 	public long MemoryHeldBytes => _core.Admission?.HeldBytes ?? 0;
 
