@@ -209,6 +209,7 @@ public sealed class PipelineBuilder<TIn, TOut> where TIn : class where TOut : cl
 	private readonly List<(string Name, int Concurrency, bool Spooled, Func<OutputContext, IPipelineOutput<TOut>> Create)> _outputs = [];
 	private Action<PipelineInputOptions<TIn>>? _configureInput;
 	private Func<TIn, int>? _size;
+	private readonly List<(string Name, Func<IPipelineWriter<TIn>, CancellationToken, Task> Run, InputRestartOptions Restart)> _inputs = [];
 
 	internal PipelineBuilder(string name, string @class, BatchProcessor<TIn, TOut> processor, int processConcurrency)
 	{
@@ -222,6 +223,16 @@ public sealed class PipelineBuilder<TIn, TOut> where TIn : class where TOut : cl
 	public PipelineBuilder<TIn, TOut> AddOutput(string name, Func<OutputContext, IPipelineOutput<TOut>> create, int concurrency = 1, bool spooled = false)
 	{
 		_outputs.Add((name, concurrency, spooled, create));
+		return this;
+	}
+
+	/// <summary>
+	/// Adds an input that pulls: <paramref name="run"/> reads from somewhere and writes to the pipeline until it is cancelled, or returns when it has nothing more.
+	/// The host starts it after every output is up, restarts it when it throws (see <see cref="InputRestartOptions"/>), and stops it before anything is drained.
+	/// </summary>
+	public PipelineBuilder<TIn, TOut> AddInput(string name, Func<IPipelineWriter<TIn>, CancellationToken, Task> run, InputRestartOptions? restart = null)
+	{
+		_inputs.Add((name, run, restart ?? new InputRestartOptions()));
 		return this;
 	}
 
@@ -269,19 +280,26 @@ public sealed class PipelineBuilder<TIn, TOut> where TIn : class where TOut : cl
 			if (host.MemoryBudget is { } memory && _size != null)
 				admission = new MemoryAdmission<TIn>(memory, memory.Register(cls.MemoryGuaranteePerPipelineBytes, cls.MemoryWeight), _size);
 			var core = new PipelineCore<TIn, TOut>(_processor, outputs, host.TimeProvider, slots, _processConcurrency, admission, host.CpuBudgetOf(_class));
-			return new Pipeline<TIn, TOut>(_name, _class, core, () =>
-			{
-				var options = new PipelineInputOptions<TIn>
+			return new Pipeline<TIn, TOut>(
+				_name,
+				_class,
+				core,
+				() =>
 				{
-					DisableDiagnostics = true
-				};
-				options.BufferOptions.ExportMaxConcurrency = _processConcurrency;
-				options.BufferOptions.AdaptiveConcurrency = null;
-				options.BufferOptions.ExportMaxRetries = 0;
-				options.BufferOptions.TimeProvider = host.TimeProvider;
-				_configureInput?.Invoke(options);
-				return new PipelineInputChannel<TIn, TOut>(options, core);
-			});
+					var options = new PipelineInputOptions<TIn>
+					{
+						DisableDiagnostics = true
+					};
+					options.BufferOptions.ExportMaxConcurrency = _processConcurrency;
+					options.BufferOptions.AdaptiveConcurrency = null;
+					options.BufferOptions.ExportMaxRetries = 0;
+					options.BufferOptions.TimeProvider = host.TimeProvider;
+					_configureInput?.Invoke(options);
+					return new PipelineInputChannel<TIn, TOut>(options, core);
+				},
+				_inputs,
+				host.TimeProvider
+			);
 		}
 		catch
 		{
@@ -350,14 +368,19 @@ public sealed class PipelineHost : IHostedService, IDisposable
 	/// <inheritdoc />
 	public Task StartAsync(CancellationToken cancellationToken)
 	{
+		// the outputs first, so the spools of a former run are sending before anything new is read
 		foreach (var pipeline in _pipelines)
 			pipeline.Start();
+		foreach (var pipeline in _pipelines)
+			pipeline.StartInputs();
 		return Task.CompletedTask;
 	}
 
 	/// <inheritdoc />
 	public async Task StopAsync(CancellationToken cancellationToken)
 	{
+		// the inputs that pull stop first, all of them, so that nothing is written while the pipelines are drained
+		await Task.WhenAll(_pipelines.Select(p => p.StopInputsAsync(cancellationToken))).ConfigureAwait(false);
 		// highest class first: when the stop is cut short, what is left unflushed is the lowest class's
 		foreach (var pipeline in _pipelines.OrderByDescending(p => Options.Classes[p.PriorityClass].Priority))
 			await pipeline.DrainAsync(DrainTimeout, cancellationToken).ConfigureAwait(false);

@@ -93,6 +93,10 @@ The spools of a host do not share a disk budget yet: each has `SpoolMaxBytes` to
 
 A configuration the checks accept cannot make a limiter throw at registration, and cannot starve a class that has a guarantee.
 
+## Inputs that pull
+
+`AddInput(name, run)` on a pipeline declares a loop `(IPipelineWriter<TIn> pipeline, CancellationToken ct) => Task` that reads from somewhere and writes batches (or single events) to its pipeline. The host starts every output first, so the spools of a former run are sending before anything new is read, then the inputs; and on stop it cancels every input and waits for the loops first, so nothing is written while the pipelines are drained. A loop that throws is started again after a wait that doubles from `InitialBackoff` to `MaxBackoff`, on the clock of the host, and starts over from the short wait when the run before the failure lasted `HealthyAfter`. A loop that returns is finished and stays so. `Pipeline.Inputs` says how often each was started and what it failed with, and `OnFailure` is called with every exception. A pipeline's failing input does not touch another pipeline. There is no jitter: restarts of many inputs that failed together would line up, and the options have no knob for it yet.
+
 ## What it found
 
 **The limiter generalises.** `GuaranteedBudget` is the algorithm of `ExportConcurrencyLimiter` for any number of units, and the limiter is now a wrapper over it with its properties unchanged. A request for many units that is passed over can starve behind smaller ones. It does not matter for slots (always one) and would for bytes, which is why a batch's memory is one request.
@@ -105,7 +109,6 @@ A configuration the checks accept cannot make a limiter throw at registration, a
 
 ## What is not here
 
-- Inputs that pull, and a supervisor that restarts a failing one with a backoff.
 - `AddPipelineHost` and a strict `IConfiguration` binder (the sample binds `PipelineHostOptions` with the standard binder, which ignores a misspelled key).
 - A shared disk budget by class, see above.
 - A per-event memory lease is an allocation per event on the single event path. A lease per batch is cheaper and costs exactness; `WriteBatchAsync` already takes one for the whole batch.
