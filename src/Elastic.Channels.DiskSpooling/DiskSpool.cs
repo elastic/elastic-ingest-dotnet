@@ -61,6 +61,7 @@ public sealed partial class DiskSpool : IChannelSpool
 	private bool _disposed;
 	private bool _needsUnit;
 	private bool _unsynced;
+	private long _hotBytes;
 	private Meter? _meter;
 	private ITimer? _syncTimer;
 	private GuaranteedBudget.Lease? _spare;
@@ -100,7 +101,8 @@ public sealed partial class DiskSpool : IChannelSpool
 					FullMode = SpoolFullMode.DropOldest,
 					Durability = SpoolDurability.FsyncPerBatch,
 					CheckpointInterval = TimeSpan.Zero,
-					DeadLetterOn = DeadLetterReason.None
+					DeadLetterOn = DeadLetterReason.None,
+					HotCacheMaxBytes = 0
 				},
 				false
 			);
@@ -215,6 +217,7 @@ public sealed partial class DiskSpool : IChannelSpool
 		public int Count { get; } = count;
 		public long Ticks { get; set; }
 		public FrameState State { get; set; }
+		public RecordBatch? Hot { get; set; }
 	}
 
 	private enum FrameState
@@ -250,6 +253,7 @@ public sealed partial class DiskSpool : IChannelSpool
 			DeadLetteredRecords = _stats.DeadLetteredRecords,
 			DeadLettersDropped = _deadLetterSpool?.Statistics.EvictedRecords ?? 0,
 			Segments = _segments.Count,
+			HotBytes = _hotBytes,
 			BudgetUnits = _registration?.HeldUnits ?? 0,
 			UnbudgetedSegments = _registration is null ? 0 : _segments.Values.Count(s => s.Unit is null),
 			PendingRecords = pending,
@@ -344,6 +348,8 @@ public sealed partial class DiskSpool : IChannelSpool
 				}
 			}
 			_disposed = true;
+			foreach (var frame in _frames)
+				DropHot(frame);
 			_deadLetterSpool?.Dispose();
 			foreach (var segment in _segments.Values)
 			{

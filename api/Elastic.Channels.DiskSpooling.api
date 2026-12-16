@@ -83,6 +83,7 @@ namespace Elastic.Channels.DiskSpooling
     IFileSystem FileSystem { get; set; }
     TimeSpan FsyncInterval { get; set; }
     SpoolFullMode FullMode { get; set; }
+    long HotCacheMaxBytes { get; set; }
     TimeSpan? MaxAge { get; set; }
     long MaxBytes { get; set; }
     Action<SpoolRecordEnd>? RecordEnded { get; set; }
@@ -103,6 +104,7 @@ namespace Elastic.Channels.DiskSpooling
     long EvictedRecords { get; }
     long ExhaustedRecords { get; }
     long ExpiredRecords { get; }
+    long HotBytes { get; }
     long NotDurableBatches { get; }
     long NotDurableRecords { get; }
     long PendingRecords { get; }

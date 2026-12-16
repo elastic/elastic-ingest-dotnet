@@ -32,6 +32,12 @@ public sealed partial class DiskSpool
 			"By",
 			"What the directory of the spool takes on disk, the dead letter queue included"
 		);
+		_ = meter.CreateObservableUpDownCounter(
+			"elastic.channels.spool.hot.bytes",
+			() => Measure(Statistics.HotBytes),
+			"By",
+			"Memory held for batches that were appended and not leased yet, exported without a read from disk"
+		);
 		_ = meter.CreateObservableUpDownCounter("elastic.channels.spool.segments", () => Measure(Statistics.Segments), "{segment}", "Segment files on disk");
 		_ = meter.CreateObservableUpDownCounter(
 			"elastic.channels.spool.records.pending",

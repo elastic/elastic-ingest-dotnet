@@ -28,6 +28,7 @@ public sealed partial class DiskSpool
 			ctx.ThrowIfCancellationRequested();
 			Frame? frame = null;
 			Frame? expired = null;
+			RecordBatch? hot = null;
 			var probe = false;
 			TimeSpan? wait = null;
 			Task changed;
@@ -77,6 +78,13 @@ public sealed partial class DiskSpool
 					{
 						frame.State = FrameState.Leased;
 						_circuit.Leased(probe);
+						if (frame.Hot is { } kept)
+						{
+							// still in memory as it was written: it is exported from there, and the lease owns it from now on
+							hot = kept;
+							frame.Hot = null;
+							_hotBytes -= kept.Body.Length;
+						}
 					}
 				}
 			}
@@ -93,7 +101,7 @@ public sealed partial class DiskSpool
 				continue;
 			}
 
-			var batch = ReadFrame(frame);
+			var batch = hot ?? ReadFrame(frame);
 			if (batch is null)
 			{
 				// what is on disk is not what was written: it is skipped, and counted
@@ -142,6 +150,8 @@ public sealed partial class DiskSpool
 	/// <summary>Ends a batch that is older than <see cref="DiskSpoolOptions.MaxAge"/> without sending it. <c>false</c> when its letters could not be kept: it is not ended then.</summary>
 	private bool ExpireFrame(Frame frame)
 	{
+		lock (_gate)
+			DropHot(frame);
 		var batch = ReadFrame(frame);
 		lock (_gate)
 		{

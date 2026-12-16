@@ -119,6 +119,14 @@ public sealed class DiskSpoolOptions
 	/// </summary>
 	public TimeSpan? MaxAge { get; set; }
 
+	/// <summary>
+	/// The most memory the spool holds for batches that were appended and not leased yet. A batch within it is kept as it was written, with its events,
+	/// and is exported from that memory without being read back from disk, so the callbacks of the channel get the events of what was rejected or
+	/// ran out of retries. A batch beyond it, or one that is leased again after a restart or a failed request, is read from disk, and has no events.
+	/// <c>0</c> turns it off. Default 32 MiB.
+	/// </summary>
+	public long HotCacheMaxBytes { get; set; } = 32L * 1024 * 1024;
+
 	/// <summary>What happens when <see cref="MaxBytes"/> is reached.</summary>
 	public SpoolFullMode FullMode { get; set; } = SpoolFullMode.Wait;
 
@@ -167,6 +175,8 @@ public sealed class DiskSpoolOptions
 				nameof(DeadLetterMaxBytes),
 				"The spool needs room for two segments next to its dead letter queue: raise MaxBytes, or turn the queue off with DeadLetterOn."
 			);
+		if (HotCacheMaxBytes < 0)
+			throw new ArgumentOutOfRangeException(nameof(HotCacheMaxBytes), "The hot cache is not negative; 0 turns it off.");
 		if (MaxAge is { } maxAge && maxAge <= TimeSpan.Zero)
 			throw new ArgumentOutOfRangeException(nameof(MaxAge), "MaxAge is positive, or null for no limit.");
 		if (BudgetGuarantee < 0)
@@ -187,6 +197,8 @@ public sealed class DiskSpoolStatistics
 {
 	/// <summary>The bytes the directory takes on disk, which <see cref="DiskSpoolOptions.MaxBytes"/> bounds.</summary>
 	public long BytesOnDisk { get; internal set; }
+	/// <summary>The memory the spool holds for batches that were appended and not leased yet, which are exported without a read from disk.</summary>
+	public long HotBytes { get; internal set; }
 	/// <summary>The segment files on disk.</summary>
 	public int Segments { get; internal set; }
 	/// <summary>The units of the shared budget this spool holds: its segments, and one it keeps ready. <c>0</c> without a budget.</summary>

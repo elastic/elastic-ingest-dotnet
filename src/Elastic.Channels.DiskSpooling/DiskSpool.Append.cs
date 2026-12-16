@@ -47,7 +47,7 @@ public sealed partial class DiskSpool
 				var outcome = TryAppend(batch, frameLength);
 				if (outcome == AppendResult.Yes)
 				{
-					batch.Dispose();
+					KeepHot(batch);
 					break;
 				}
 				// DropOldest evicts its own segments before it waits, and only waits for a unit that is its own by guarantee
@@ -137,6 +137,27 @@ public sealed partial class DiskSpool
 			}
 			Signal();
 		});
+
+	// A batch that was written is kept as it is, within the budget, for the lease that follows. What it does not keep is disposed.
+	private void KeepHot(RecordBatch batch)
+	{
+		if (_byPosition.TryGetValue(batch.Start, out var node) && _options.HotCacheMaxBytes > 0 && _hotBytes + batch.Body.Length <= _options.HotCacheMaxBytes)
+		{
+			node.Value.Hot = batch;
+			_hotBytes += batch.Body.Length;
+			return;
+		}
+		batch.Dispose();
+	}
+
+	private void DropHot(Frame frame)
+	{
+		if (frame.Hot is not { } hot)
+			return;
+		frame.Hot = null;
+		_hotBytes -= hot.Body.Length;
+		hot.Dispose();
+	}
 
 	/// <summary>Appends without waiting: a batch that does not fit is <see cref="SpoolAppend.NotDurable"/>. For the dead letter queue.</summary>
 	internal SpoolAppend AppendNow(RecordBatch batch)
@@ -463,6 +484,7 @@ public sealed partial class DiskSpool
 			var frame = node.Value;
 			if (frame.Start.Segment == oldest.Sequence)
 			{
+				DropHot(frame);
 				if (frame.State == FrameState.Appended)
 					_stats.EvictedRecords += frame.Count;
 				_frames.Remove(node);
