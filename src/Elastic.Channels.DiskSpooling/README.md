@@ -66,6 +66,18 @@ var traces = new DiskSpoolOptions { Directory = "/var/spool/traces", Budget = di
 
 A spool is guaranteed its units and may borrow what nobody guarantees. A spool in `DropOldest` mode that borrowed gives its oldest idle segments back, as evicted, when a spool inside its guarantee needs one; a spool in `Wait` mode is never asked.
 
+## What it costs
+
+A batch of 1000 records of 200 bytes (200 KB), on the real file system of an Apple silicon laptop, short run of `dotnet run -c Release --project benchmarks/Elastic.Ingest.Elasticsearch.Benchmarks -- --disk-spool --short` (numbers move with the disk, run it on yours):
+
+| Durability | Append | Append, read back and end |
+|---|---|---|
+| `OsBuffered` | 35 µs | 99 µs |
+| `FsyncInterval` (default) | 137 µs | 129 µs |
+| `FsyncPerBatch` | 3.5 ms | 3.8 ms |
+
+An append allocates about 1 KB, whatever the size of the batch: the bytes are written from a pooled buffer. Reading a batch back allocates the result array of the caller and a pooled buffer.
+
 ## Metrics
 
 A spool publishes a `System.Diagnostics.Metrics.Meter` named `Elastic.Channels.DiskSpooling` (`DiskSpool.MeterName`). Every instrument is observed, so nothing is counted on the hot path, and each measurement has the `elastic.spool.directory` tag.
