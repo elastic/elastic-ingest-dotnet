@@ -37,6 +37,16 @@ public sealed class InputRestartOptions
 	/// <summary>An input that ran this long before it failed is healthy: its next wait is <see cref="InitialBackoff"/> again. Defaults to 30 seconds.</summary>
 	public TimeSpan HealthyAfter { get; set; } = TimeSpan.FromSeconds(30);
 
+	/// <summary>
+	/// How much of each wait may be taken off at random, from 0 to 1: a wait is its length times one minus <see cref="Jitter"/> times a random number from 0 up to
+	/// 1, so 0.5 makes a wait of two seconds anything from one to two. Inputs that failed together then do not start again together. Defaults to 0, no jitter, and
+	/// the waits are exact. The waits still double from the length without jitter.
+	/// </summary>
+	public double Jitter { get; set; }
+
+	/// <summary>The random numbers from 0 up to 1 that <see cref="Jitter"/> uses. A new <see cref="Random"/> of the input when null; for a test to choose them.</summary>
+	public Func<double>? JitterSource { get; set; }
+
 	/// <summary>Called with every exception the input fails with, before it waits. An exception it throws is ignored.</summary>
 	public Action<Exception>? OnFailure { get; set; }
 }
@@ -58,6 +68,7 @@ public sealed class PipelineInput : IDisposable
 	private volatile bool _running;
 	private volatile bool _completed;
 	private volatile Exception? _lastError;
+	private readonly Func<double>? _jitterSource;
 
 	internal PipelineInput(string name, Func<CancellationToken, Task> body, InputRestartOptions options, TimeProvider time)
 	{
@@ -65,6 +76,10 @@ public sealed class PipelineInput : IDisposable
 		_body = body;
 		_options = options;
 		_time = time;
+		if (options.Jitter is < 0 or > 1 || double.IsNaN(options.Jitter))
+			throw new ArgumentOutOfRangeException(nameof(options), options.Jitter, "The jitter of an input is from 0 to 1.");
+		if (options.Jitter > 0)
+			_jitterSource = options.JitterSource ?? new Random().NextDouble;
 	}
 
 	/// <summary>The name of the input.</summary>
@@ -154,7 +169,11 @@ public sealed class PipelineInput : IDisposable
 				backoff = _options.InitialBackoff;
 			try
 			{
-				await Delays.DelayAsync(_time, backoff, stop).ConfigureAwait(false);
+				await Delays.DelayAsync(
+					_time,
+					_jitterSource is null ? backoff : TimeSpan.FromTicks((long)(backoff.Ticks * (1 - _options.Jitter * _jitterSource()))),
+					stop
+				).ConfigureAwait(false);
 			}
 			catch (OperationCanceledException)
 			{

@@ -36,6 +36,11 @@ public sealed class RecordingTimeProvider : FakeTimeProvider
 	/// <summary>Timers created through <see cref="CreateTimer"/>.</summary>
 	public int TimersCreated => Volatile.Read(ref _created);
 
+	/// <summary>The due time of every timer created with one, in the order they were created.</summary>
+	public System.Collections.Generic.IReadOnlyCollection<TimeSpan> DueTimes => _due.ToArray();
+
+	private readonly ConcurrentQueue<TimeSpan> _due = new();
+
 	/// <summary>Calls of <c>Change</c> that set a due time, and timers created with one.</summary>
 	public int Arms => Volatile.Read(ref _arms);
 
@@ -44,7 +49,11 @@ public sealed class RecordingTimeProvider : FakeTimeProvider
 		Interlocked.Increment(ref _created);
 		var timer = new RecordingTimer(this, base.CreateTimer(callback, state, dueTime, period), callback, state);
 		// counted once the timer is set: a spec that moves the clock when it sees the arm must find the timer armed
-		if (dueTime != Timeout.InfiniteTimeSpan) Interlocked.Increment(ref _arms);
+		if (dueTime != Timeout.InfiniteTimeSpan)
+		{
+			Interlocked.Increment(ref _arms);
+			_due.Enqueue(dueTime);
+		}
 		_timers.Add(timer);
 		return timer;
 	}
