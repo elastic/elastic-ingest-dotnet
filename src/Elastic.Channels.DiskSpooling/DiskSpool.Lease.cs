@@ -475,6 +475,7 @@ public sealed partial class DiskSpool
 			_segments.Remove(oldest.Sequence);
 			oldest.Unit?.Dispose();
 			oldest.Unit = null;
+			SettleUnbudgeted();
 		}
 	}
 }

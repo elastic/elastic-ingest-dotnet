@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information
 
 using System;
+using System.Linq;
 using System.Diagnostics.Metrics;
 using System.Buffers;
 using System.Buffers.Binary;
@@ -250,6 +251,7 @@ public sealed partial class DiskSpool : IChannelSpool
 			DeadLettersDropped = _deadLetterSpool?.Statistics.EvictedRecords ?? 0,
 			Segments = _segments.Count,
 			BudgetUnits = _registration?.HeldUnits ?? 0,
+			UnbudgetedSegments = _registration is null ? 0 : _segments.Values.Count(s => s.Unit is null),
 			PendingRecords = pending,
 			AppendedBatches = _stats.AppendedBatches,
 			AppendedRecords = _stats.AppendedRecords,

@@ -109,7 +109,7 @@ Several spools, or other holders, can share the disk through one `GuaranteedBudg
 - `DropNewest`: the batch is not durable.
 - `DropOldest`: the spool evicts its own oldest segment first. When the spool is inside its guarantee and still has no unit it waits for one, and other spools in `DropOldest` mode that borrowed beyond their guarantee are asked to give units back. The one that is asked evicts its oldest closed segment, its records are dead lettered as evicted when that is on, and it never evicts a segment that has a batch in flight.
 
-Segments found by recovery take units when there are free ones: they are on disk whatever the budget says. The budget calls the give back handler while other spools hold their locks, so the handler only schedules the eviction on the pool.
+Segments found by recovery take units when there are free ones: they are on disk whatever the budget says. Those that find none are counted as `UnbudgetedSegments`, and take units, before any new segment does, at the next append or when a segment is deleted. The budget calls the give back handler while other spools hold their locks, so the handler only schedules the eviction on the pool.
 
 When a bound is reached, `FullMode` says what happens, and it is a transition of [the spool machine](#the-spool): `Wait` holds the inbound loop, so the inbound channel fills and `BoundedChannelFullMode` applies; `DropOldest` evicts the oldest sealed segment and counts its records; `DropNewest` exports the batch from memory only and counts it as not durable. A write error such as a full volume is treated as a full spool, and never throws into the application. The used bytes, the limit and the free space are metrics, so a spool that nears its limit shows before it is full.
 
