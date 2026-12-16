@@ -61,6 +61,12 @@ else if (args.Contains("--retry-buffer"))
 	if (args.Contains("--short")) config.AddJob(BenchmarkDotNet.Jobs.Job.ShortRun);
 	BenchmarkRunner.Run<RetryBufferBenchmarks>(config);
 }
+else if (args.Contains("--disk-spool"))
+{
+	// what a durable batch costs, by durability: dotnet run -c Release -- --disk-spool [--short]
+	if (args.Contains("--short")) config.AddJob(BenchmarkDotNet.Jobs.Job.ShortRun);
+	BenchmarkRunner.Run<DiskSpoolBenchmarks>(config);
+}
 else if (args.Contains("--bulk-sender"))
 {
 	// quick comparison run: dotnet run -c Release -- --bulk-sender [--short]
