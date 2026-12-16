@@ -32,6 +32,21 @@ using var channel = new IngestChannel<LogEvent>(options);
 
 One directory belongs to one channel in one process. A second spool on the same directory throws.
 
+## What happens when
+
+| Situation | What the spool does | What you see |
+|---|---|---|
+| The process crashes or is killed | A restart reads the checkpoint, cuts off a torn last frame and exports everything after the checkpoint, in the order it was written. | Duplicates: about one `CheckpointInterval` of batches, plus what was in flight. |
+| The machine loses power | With `FsyncInterval` (default) a batch is on disk after at most one interval; `FsyncPerBatch` syncs every batch. | At most the last `FsyncInterval` of appended batches is gone. |
+| Elasticsearch is down | After `CircuitThreshold` failed requests in a row it stops leasing. The backlog waits on disk, and one probe batch goes out each `CircuitBackoff`. | `circuit.state` is `1`; the disk fills towards `MaxBytes`. |
+| The directory reaches `MaxBytes` | `FullMode` decides: `Wait` pushes back on the channel, `DropNewest` exports from memory only, `DropOldest` evicts the oldest idle segment. | `records.not_durable` or `records.ended{outcome=evicted}` count up. |
+| The server rejects a document | The record ends as rejected and goes to the dead letter queue; the rest of the batch goes on. | `ServerRejectionCallback`, and a letter to read with `DeadLetters.ReadAsync`. |
+| A record runs out of retries | It ends as exhausted, and goes to the dead letter queue. | `ExportMaxRetriesCallback`, and a letter. |
+| You change the pipeline or the data stream | A backlog is sent to the bulk path and query it was written under, new events to the new one. | Two targets in flight for a while. |
+| A batch is older than `MaxAge` | It is not sent: it ends as expired. | `records.ended{outcome=expired}`. |
+| A file is damaged | A frame that fails its checksum is skipped and counted; a segment that cannot be read moves to `quarantine/`. | `batches.corrupt`, `Statistics.QuarantinedSegments`. |
+| A second process uses the directory | It throws `InvalidOperationException` when it recovers. | One directory belongs to one spool. |
+
 ## What it guarantees
 
 - **Durable at the batch.** The channel appends one batch per flush, in one write. `TryWrite` is unchanged and returns at once. A crash loses the events that were still in memory: at most one `OutboundBufferMaxLifetime` of events and what the inbound buffer holds.
@@ -56,6 +71,25 @@ The checkpoint, the place a restart begins, is two slots in `checkpoint`, writte
 Not covered: the spool syncs files, not directories, because .NET has no portable way to. After a power loss a segment created or deleted just before may be missing from, or still in, the directory; the first costs a batch that was never acknowledged, the second a segment that recovery deletes.
 
 A second spool on the same directory, in this process or another, throws `InvalidOperationException` when it recovers (a channel does that when it is built): the directory is locked, one directory belongs to one spool. Give each channel its own.
+
+## Options
+
+| Option | Default | |
+|---|---|---|
+| `SegmentMaxBytes` | 64 MiB | A batch is never split, so a larger one gets a segment of its own. |
+| `MaxBytes` | 2 GiB | At least twice `SegmentMaxBytes`. |
+| `FullMode` | `Wait` | `Wait`, `DropNewest`, `DropOldest`. |
+| `Durability` | `FsyncInterval` | `OsBuffered` survives a crash of the process; `FsyncPerBatch` and `FsyncInterval` also a crash of the machine, the latter losing at most `FsyncInterval`. |
+| `MaxAge` | none | A batch older than this when its turn comes is not sent: it ends as expired, kept when `DeadLetterOn` has `Expired`. Checked when the reader reaches the batch, and while the circuit is open the wait ends when the next batch expires. A spool with nothing pending arms no timer. |
+| `HotCacheMaxBytes` | 32 MiB | Memory for batches that were appended and not leased yet. Such a batch is sent from the memory it was written from, with no read from disk, and keeps its events, so `ServerRejectionCallback` and `ExportMaxRetriesCallback` get them. A batch over the budget, a batch that is retried and everything after a restart is read from disk, without events. `0` turns it off. |
+| `DeadLetterOn`, `DeadLetterMaxBytes` | rejected and exhausted, a tenth of `MaxBytes` | See the dead letter queue. |
+| `Budget`, `BudgetGuarantee`, `BudgetWeight` | none, 0, 1 | See sharing the disk. |
+| `CheckpointInterval` | 1 s | |
+| `CircuitThreshold`, `CircuitBackoff`, `CircuitBackoffMax` | 2, 1 s, 1 min | |
+| `FileSystem` | the real one | Every file access goes through `System.IO.Abstractions`. |
+| `TimeProvider` | system | Ages, intervals and the circuit. |
+
+`DiskSpool.Statistics` is a snapshot of what the spool counted: bytes on disk, segments, pending, appended, recovered, done, rejected, exhausted, expired, not durable, evicted, dead lettered, truncated, corrupt, quarantined, write failures, the state of the circuit, and the units of the budget it holds (`BudgetUnits`, and `UnbudgetedSegments` for segments of an earlier run that found no free unit and take one as soon as there is). The same numbers are published as metrics.
 
 ## Configure it from configuration
 
@@ -124,31 +158,6 @@ var traces = new DiskSpoolOptions { Directory = "/var/spool/traces", Budget = di
 
 A spool is guaranteed its units and may borrow what nobody guarantees. A spool in `DropOldest` mode that borrowed gives its oldest idle segments back, as evicted, when a spool inside its guarantee needs one; a spool in `Wait` mode is never asked.
 
-## What it costs
-
-A batch of 1000 records of 200 bytes (200 KB), on the real file system of an Apple silicon laptop, short run of `dotnet run -c Release --project benchmarks/Elastic.Ingest.Elasticsearch.Benchmarks -- --disk-spool --short` (numbers move with the disk, run it on yours):
-
-| Durability | Append | Append, read back and end |
-|---|---|---|
-| `OsBuffered` | 35 µs | 99 µs |
-| `FsyncInterval` (default) | 137 µs | 129 µs |
-| `FsyncPerBatch` | 3.5 ms | 3.8 ms |
-
-An append allocates about 1 KB, whatever the size of the batch: the bytes are written from a pooled buffer. Reading a batch back allocates the result array of the caller and a pooled buffer.
-
-Through a channel, against a local bulk server (`dotnet run -c Release --project benchmarks/Elastic.Ingest.Elasticsearch.HttpBenchmarks -- --events 1000000 --spool none,osbuffered,fsyncinterval,fsyncperbatch`, 4 producers, 4 exports at once, batches of 1000, 180 byte documents, the same laptop):
-
-| Spool | events/s | allocated per event | lost |
-|---|---|---|---|
-| none | 1,822,000 | 196 B | 0 |
-| `OsBuffered` | 677,000 | 268 B | 0 |
-| `FsyncInterval` | 699,000 | 268 B | 0 |
-| `FsyncPerBatch` | 190,000 | 267 B | 0 |
-
-A spool costs about two thirds of the throughput of a channel that is limited by a server that answers at once; with a real cluster the exports are the limit, not the disk. The 70 bytes per event it allocates more are the arrays a record batch needs (the ends, the events, the result of each record); the bytes themselves are pooled.
-
-In `FsyncPerBatch` the producers can outrun the disk: a write that waits more than a second for room in the inbound buffer is refused (`TryWrite` and `WaitToWriteAsync` return `false`), as with any full channel, and counts as reported, not lost.
-
 ## Metrics
 
 A spool publishes a `System.Diagnostics.Metrics.Meter` named `Elastic.Channels.DiskSpooling` (`DiskSpool.MeterName`). Every instrument is observed, so nothing is counted on the hot path, and each measurement has the `elastic.spool.directory` tag.
@@ -166,27 +175,35 @@ A spool publishes a `System.Diagnostics.Metrics.Meter` named `Elastic.Channels.D
 services.AddOpenTelemetry().WithMetrics(m => m.AddMeter("Elastic.Channels.DiskSpooling"));
 ```
 
+## What it costs
+
+A batch of 1000 records of 200 bytes (200 KB), on the real file system of an Apple silicon laptop, short run of `dotnet run -c Release --project benchmarks/Elastic.Ingest.Elasticsearch.Benchmarks -- --disk-spool --short` (numbers move with the disk, run it on yours):
+
+| Durability | Append | Append, read back and end |
+|---|---|---|
+| `OsBuffered` | 35 µs | 99 µs |
+| `FsyncInterval` (default) | 137 µs | 129 µs |
+| `FsyncPerBatch` | 3.5 ms | 3.8 ms |
+
+An append allocates about 1 KB, whatever the size of the batch: the bytes are written from a pooled buffer. Reading a batch back allocates the result array of the caller and a pooled buffer.
+
+Through a channel, against a local bulk server (`dotnet run -c Release --project benchmarks/Elastic.Ingest.Elasticsearch.HttpBenchmarks -- --events 1000000 --concurrency 4 --batch 5000 --spool none,osbuffered,fsyncinterval,fsyncperbatch`, 4 producers, 4 exports at once, batches of 5000, 180 byte documents, the same laptop, one run each):
+
+| Spool | events/s | allocated per event | lost |
+|---|---|---|---|
+| none | 2,272,000 | 211 B | 0 |
+| `OsBuffered` | 682,000 | 267 B | 0 |
+| `FsyncInterval` | 663,000 | 258 B | 0 |
+| `FsyncPerBatch` | 792,000 | 258 B | 0 |
+
+A spool costs about two thirds of the throughput of a channel that talks to a server that answers at once; with a real cluster the exports are the limit, not the disk. The four runs differ by more than the modes do (`FsyncPerBatch` is not faster than `OsBuffered`): take them as the same order of magnitude, and measure on your disk. Serving a batch from the hot cache instead of reading it back changed none of the numbers: the append and the batch arrays are the cost, not the read. The 70 bytes per event it allocates more are the arrays a record batch needs (the ends, the events, the result of each record); the bytes themselves are pooled.
+
+In `FsyncPerBatch` the producers can outrun the disk: a write that waits more than a second for room in the inbound buffer is refused (`TryWrite` and `WaitToWriteAsync` return `false`), as with any full channel, and counts as reported, not lost.
+
 ## How it is stored
 
 A directory holds `segments/{sequence}.seg`, a `checkpoint` file with two slots, a `.lock`, and a `dlq/` with the dead letters, a `quarantine/` for segments that cannot be read. A segment starts with a 64 byte header and the target its records are sent to (for Elasticsearch the bulk path and query, so a backlog is replayed with the settings it was written under, even after you change the configuration) and holds one frame per batch: a length, the number of records, a checksum, the end of each record, and the bytes. A segment closes when the next batch would take it past `SegmentMaxBytes`, and is deleted when all its frames ended and the checkpoint on disk is past it: the checkpoint is made durable first, then the file goes.
 
 Recovery reads the checkpoint, deletes the segments before it, and scans the rest. A torn last frame, which is what a crash leaves, is cut off. A frame in the middle whose checksum fails is skipped and counted. A segment with an unknown header is moved to `quarantine/`.
-
-| Option | Default | |
-|---|---|---|
-| `SegmentMaxBytes` | 64 MiB | A batch is never split, so a larger one gets a segment of its own. |
-| `MaxBytes` | 2 GiB | At least twice `SegmentMaxBytes`. |
-| `FullMode` | `Wait` | `Wait`, `DropNewest`, `DropOldest`. |
-| `Durability` | `FsyncInterval` | `OsBuffered` survives a crash of the process; `FsyncPerBatch` and `FsyncInterval` also a crash of the machine, the latter losing at most `FsyncInterval`. |
-| `MaxAge` | none | A batch older than this when its turn comes is not sent: it ends as expired, kept when `DeadLetterOn` has `Expired`. Checked when the reader reaches the batch, and while the circuit is open the wait ends when the next batch expires. A spool with nothing pending arms no timer. |
-| `HotCacheMaxBytes` | 32 MiB | Memory for batches that were appended and not leased yet. Such a batch is sent from the memory it was written from, with no read from disk, and keeps its events, so `ServerRejectionCallback` and `ExportMaxRetriesCallback` get them. A batch over the budget, a batch that is retried and everything after a restart is read from disk, without events. `0` turns it off. |
-| `DeadLetterOn`, `DeadLetterMaxBytes` | rejected and exhausted, a tenth of `MaxBytes` | See the dead letter queue. |
-| `Budget`, `BudgetGuarantee`, `BudgetWeight` | none, 0, 1 | See sharing the disk. |
-| `CheckpointInterval` | 1 s | |
-| `CircuitThreshold`, `CircuitBackoff`, `CircuitBackoffMax` | 2, 1 s, 1 min | |
-| `FileSystem` | the real one | Every file access goes through `System.IO.Abstractions`. |
-| `TimeProvider` | system | Ages, intervals and the circuit. |
-
-`DiskSpool.Statistics` is a snapshot of what the spool counted: bytes on disk, segments, pending, appended, recovered, done, rejected, exhausted, expired, not durable, evicted, dead lettered, truncated, corrupt, quarantined, write failures, the state of the circuit, and the units of the budget it holds (`BudgetUnits`, and `UnbudgetedSegments` for segments of an earlier run that found no free unit and take one as soon as there is). The same numbers are published as metrics.
 
 For the design, with the state machines, see [the design page](https://github.com/elastic/elastic-ingest-dotnet/blob/main/docs/architecture/disk-spool.md).
