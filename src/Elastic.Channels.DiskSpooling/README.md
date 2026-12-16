@@ -41,6 +41,22 @@ One directory belongs to one channel in one process. A second spool on the same 
 - **Nothing is lost silently.** A record the server refuses, or one that ran out of retries, ends: it is counted, handed to `DiskSpoolOptions.RecordEnded`, and kept in the dead letter queue (`DeadLetterOn`, default rejected and exhausted; evicted can be added). The letter is synced before the batch ends, so after a crash it can be there twice, not zero times. `spool.DeadLetters.ReadAsync`, `ReplayAsync` (puts records back in the spool) and `AcknowledgeAsync` work it. The queue is part of `MaxBytes` (`DeadLetterMaxBytes`, default a tenth) and drops its oldest letters, counted, when full.
 - **An outage is not a loss.** After `CircuitThreshold` failed requests in a row the spool stops leasing, and the backlog waits on disk. It lets one batch through, with one attempt, when `CircuitBackoff` has passed, and closes when that one is delivered.
 
+## When it is on disk, and after a restart
+
+| `Durability` | A batch survives | Cost of an append (200 KB batch) |
+|---|---|---|
+| `OsBuffered` | a crash of the process | 35 µs |
+| `FsyncInterval` (default) | a crash of the machine, except the last `FsyncInterval` (1 s): a write inside the interval is synced by a timer when it ends, and an idle spool arms none | 137 µs |
+| `FsyncPerBatch` | a crash of the machine | 3.5 ms |
+
+The checkpoint, the place a restart begins, is two slots in `checkpoint`, written at most once per `CheckpointInterval` (1 s) and on rollover, flush and dispose, and synced unless the mode is `OsBuffered`. A torn or damaged slot falls back to the other, which means more records are sent again, not fewer. A segment is deleted only after the checkpoint on disk has passed it.
+
+**After a restart nothing has to be done.** The channel recovers the spool when it is built: the directory is locked, the checkpoint is read, a torn last frame is cut off, a frame that fails its checksum is skipped and counted, and a segment that cannot be read is moved to `quarantine/`. A channel that finds a backlog starts exporting it at once, without a write, in the order it was written. What was acknowledged after the last checkpoint is sent again: at most about one `CheckpointInterval` of batches, plus what was in flight.
+
+Not covered: the spool syncs files, not directories, because .NET has no portable way to. After a power loss a segment created or deleted just before may be missing from, or still in, the directory; the first costs a batch that was never acknowledged, the second a segment that recovery deletes.
+
+A second spool on the same directory, in this process or another, throws `InvalidOperationException` when it recovers (a channel does that when it is built): the directory is locked, one directory belongs to one spool. Give each channel its own.
+
 ## Configure it from configuration
 
 `DiskSpoolConfiguration.Read` reads the options from an `IConfiguration` section, key by key and without reflection, and rejects a key it does not know. The channel reader of `Elastic.Ingest.Extensions.DependencyInjection` accepts a `Spool` section next to the buffer keys and leaves it to this reader:
@@ -53,6 +69,24 @@ One directory belongs to one channel in one process. A second spool on the same 
 services.AddIngestChannel<LogEvent>(context, section, (_, o) =>
     o.BufferOptions.Spool = new DiskSpool(DiskSpoolConfiguration.Read(section.GetSection("Spool"))));
 ```
+
+## The dead letter queue
+
+```csharp
+var spool = new DiskSpool(new DiskSpoolOptions { Directory = dir, DeadLetterOn = DeadLetterReason.Rejected | DeadLetterReason.Exhausted | DeadLetterReason.Expired });
+// ... the channel runs; later, in an admin command or a job:
+var letters = await spool.DeadLetters!.ReadAsync(100, ct);
+foreach (var letter in letters)
+    Console.WriteLine($"{letter.Reason} {letter.Status} {Encoding.UTF8.GetString(letter.Record.Span)} {Encoding.UTF8.GetString(letter.Error.Span)}");
+await spool.DeadLetters.AcknowledgeAsync(letters, ct); // done with these: their segments can go
+
+// or put the ones that ran out of retries back in the spool, to be sent again
+var replayed = await spool.DeadLetters.ReplayAsync(100, l => l.Reason == DeadLetterReason.Exhausted, ct);
+```
+
+`ReplayAsync` reads up to the number of letters, appends the ones the predicate picks as new batches and acknowledges every letter it read, picked or not; when the spool cannot take them, it throws and acknowledges nothing.
+
+A channel owns the spool it is given and disposes it, so read the letters while the channel runs, or open the spool again when it does not.
 
 ## Share the disk between spools
 
@@ -106,11 +140,14 @@ Recovery reads the checkpoint, deletes the segments before it, and scans the res
 | `MaxBytes` | 2 GiB | At least twice `SegmentMaxBytes`. |
 | `FullMode` | `Wait` | `Wait`, `DropNewest`, `DropOldest`. |
 | `Durability` | `FsyncInterval` | `OsBuffered` survives a crash of the process; `FsyncPerBatch` and `FsyncInterval` also a crash of the machine, the latter losing at most `FsyncInterval`. |
+| `MaxAge` | none | A batch older than this when its turn comes is not sent: it ends as expired, kept when `DeadLetterOn` has `Expired`. Checked when the reader reaches the batch, so an idle spool expires nothing. |
+| `DeadLetterOn`, `DeadLetterMaxBytes` | rejected and exhausted, a tenth of `MaxBytes` | See the dead letter queue. |
+| `Budget`, `BudgetGuarantee`, `BudgetWeight` | none, 0, 1 | See sharing the disk. |
 | `CheckpointInterval` | 1 s | |
 | `CircuitThreshold`, `CircuitBackoff`, `CircuitBackoffMax` | 2, 1 s, 1 min | |
 | `FileSystem` | the real one | Every file access goes through `System.IO.Abstractions`. |
 | `TimeProvider` | system | Ages, intervals and the circuit. |
 
-`DiskSpool.Statistics` is a snapshot of what the spool counted: bytes on disk, pending, appended, done, rejected, exhausted, not durable, evicted, truncated, corrupt and quarantined.
+`DiskSpool.Statistics` is a snapshot of what the spool counted: bytes on disk, segments, pending, appended, recovered, done, rejected, exhausted, expired, not durable, evicted, dead lettered, truncated, corrupt, quarantined, write failures, the state of the circuit, and the units of the budget it holds (`BudgetUnits`, and `UnbudgetedSegments` for segments of an earlier run that found no free unit and take one as soon as there is). The same numbers are published as metrics.
 
 For the design, with the state machines, see [the design page](https://github.com/elastic/elastic-ingest-dotnet/blob/main/docs/architecture/disk-spool.md).
