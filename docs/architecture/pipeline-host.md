@@ -66,7 +66,7 @@ A class (`critical`, `normal` and `bulk` by default) is a name with, per budget,
 | Processing | `ProcessSlots` | a batch being processed | guarantee per pipeline, a cap | `ExportConcurrencyLimiter` |
 | Processing time | `MaxCpuCores` of the class (optional) | a second of processor time | a share in cores and a burst, for all pipelines of the class together | a token bucket on the host's clock (`CpuBudget`) |
 | Memory | `MemoryMaxBytes` (optional) | a byte of the estimate of an event | guarantee per pipeline, a weight | `GuaranteedBudget` (`BudgetOrder.Weighted`) |
-| Disk | `DiskMaxBytes` | a byte | `SpoolMaxBytes` for each spool, `SpoolFullMode` | the spool's own `MaxBytes`, and the guards |
+| Disk | `DiskMaxBytes` | a segment (`SegmentBytes`) | `SpoolGuaranteeSegments` and `SpoolWeight` for each spool, `SpoolMaxBytes` as its ceiling, `SpoolFullMode` | `GuaranteedBudget` (`BudgetOrder.Weighted`), taken by the spool itself (`DiskSpoolOptions.Budget`) |
 
 The guarantee is a reservation, not a priority order: what is guaranteed to a class is kept free for it while it holds less, so a lower class that fills the budget fills what the others do not guarantee. A class that borrowed gives back as it releases; the budget does not take it away.
 
@@ -80,7 +80,7 @@ With `MemoryMaxBytes` set, every pipeline says how big an event is (`MeasuredBy`
 
 ### Disk
 
-The spools of a host do not share a disk budget yet: each has `SpoolMaxBytes` to itself, and the guards add them all up and refuse a host whose spools could together take more than `DiskMaxBytes`. That is a static split by class. A shared budget with borrowing, and a lower class giving back to a higher one, needs the spool to take a budget; it is the design of the earlier spike (`GuaranteedBudget` has the reclaim callback for it) and is not built into the spool on main.
+The spools of a host share `DiskMaxBytes`, counted in segments of `SegmentBytes`: `PipelineHost.DiskBudget` is a `GuaranteedBudget` of `DiskMaxBytes / SegmentBytes` units, and every spool opened with `OutputContext.OpenSpool` registers in it with the `SpoolGuaranteeSegments` and `SpoolWeight` of its class. A spool takes a segment when it opens one and gives it back when the segment is deleted, so the budget holds exactly the segments of all spools. A segment that is not guaranteed is borrowed from what the others do not use, in proportion to the weights. When the disk is spent, what a spool does depends on its `SpoolFullMode`: `Wait` waits for a segment, `DropNewest` refuses the batch, and `DropOldest` evicts its own oldest segment, and is asked to give back segments it borrowed when a spool inside its guarantee needs one. `SpoolMaxBytes` stays as the ceiling of one spool, and the ceilings may add up to more than the disk. The guarantees may not: they are what a class is promised however full the disk is.
 
 ### The checks
 
@@ -89,7 +89,7 @@ The spools of a host do not share a disk budget yet: each has `SpoolMaxBytes` to
 - the class of every channel is configured, and a channel's concurrency is within the cap of its class;
 - the export guarantees of all output channels add up to no more than `ExportSlots`, the processing guarantees to no more than `ProcessSlots`;
 - with a memory budget, every pipeline has a size estimate, and the guarantees add up to no more than `MemoryMaxBytes`;
-- every spool of a class is at least three segments (two to write and read, and the dead letter queue's share), and all spools together are within `DiskMaxBytes`.
+- every spool of a class is guaranteed at least three segments and may grow to at least three (two to write and read, and the dead letter queue's share), and the guarantees of all spools together fit the segments of `DiskMaxBytes`.
 
 A configuration the checks accept cannot make a limiter throw at registration, and cannot starve a class that has a guarantee.
 
@@ -113,5 +113,4 @@ A configuration the checks accept cannot make a limiter throw at registration, a
 
 ## What is not here
 
-- A shared disk budget by class, see above.
 - A per-event memory lease is an allocation per event on the single event path. A lease per batch is cheaper and costs exactness; `WriteBatchAsync` already takes one for the whole batch.

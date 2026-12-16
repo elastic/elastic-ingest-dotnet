@@ -30,10 +30,20 @@ public sealed class PriorityClassOptions
 	public int Priority { get; set; }
 
 	/// <summary>
-	/// The most a spool of the class may take on disk. Each spool has this much to itself: the spools of a host do not share a disk budget yet, so the guards
-	/// add them all up and refuse a host whose spools could together take more than <see cref="PipelineHostOptions.DiskMaxBytes"/>.
+	/// The most a spool of the class may take on disk. It is a ceiling, not a share: the spools of a host share <see cref="PipelineHostOptions.DiskMaxBytes"/>,
+	/// and a spool takes a segment of it only when one is free or inside its guarantee (<see cref="SpoolGuaranteeSegments"/>). The ceilings may add up to more
+	/// than the disk, that is the point of sharing it.
 	/// </summary>
 	public long SpoolMaxBytes { get; set; } = 256L * 1024 * 1024;
+
+	/// <summary>
+	/// The segments of the disk budget kept free for each spool of the class while it holds fewer. At least three: two to write and read, and room for the
+	/// dead letters. The guarantees of all spools together must fit the disk.
+	/// </summary>
+	public int SpoolGuaranteeSegments { get; set; } = 3;
+
+	/// <summary>The share of the segments nobody is guaranteed, relative to the spools of other classes, that each spool of the class may borrow. At least 1.</summary>
+	public int SpoolWeight { get; set; } = 1;
 
 	/// <summary>What a spool of the class does when it is full: wait, drop the batch that does not fit, or drop its oldest unread segments.</summary>
 	public Channels.DiskSpooling.SpoolFullMode SpoolFullMode { get; set; } = Channels.DiskSpooling.SpoolFullMode.Wait;
@@ -168,11 +178,13 @@ public static class PipelineHostGuards
 				errors.Add($"Class '{name}': CpuBurst must be positive when MaxCpuCores is set.");
 			if (cls.MemoryWeight < 1)
 				errors.Add($"Class '{name}': MemoryWeight must be at least 1.");
+			if (cls.SpoolWeight < 1)
+				errors.Add($"Class '{name}': SpoolWeight must be at least 1.");
 			if (cls.MemoryGuaranteePerPipelineBytes < 0)
 				errors.Add($"Class '{name}': MemoryGuaranteePerPipelineBytes cannot be negative.");
 		}
 
-		long export = 0, process = 0, disk = 0, memory = 0;
+		long export = 0, process = 0, diskSegments = 0, memory = 0;
 		var measured = new HashSet<string>(channels.Where(c => c.Role == ChannelRole.Memory).Select(c => c.Name));
 		foreach (var channel in channels)
 		{
@@ -207,7 +219,11 @@ public static class PipelineHostGuards
 						);
 					break;
 				case ChannelRole.Spool:
-					disk += cls.SpoolMaxBytes;
+					diskSegments += cls.SpoolGuaranteeSegments;
+					if (cls.SpoolGuaranteeSegments < 3)
+						errors.Add(
+							$"'{channel.Name}' has a spool whose class '{channel.Class}' guarantees {cls.SpoolGuaranteeSegments} segments: at least three are needed, two to write and read and room for the dead letters."
+						);
 					// two segments to write and read, and the dead letter queue's tenth of the spool
 					if (options.SegmentBytes >= 1024 && cls.SpoolMaxBytes < 3 * options.SegmentBytes)
 						errors.Add(
@@ -223,8 +239,14 @@ public static class PipelineHostGuards
 			errors.Add($"The processing guarantees of the input channels add up to {process}, more than the {options.ProcessSlots} processing slots.");
 		if (options.MemoryMaxBytes > 0 && memory > options.MemoryMaxBytes)
 			errors.Add($"The memory guarantees of the input channels add up to {memory} bytes, more than the {options.MemoryMaxBytes} of MemoryMaxBytes.");
-		if (disk > options.DiskMaxBytes)
-			errors.Add($"The spools of the host may take {disk} bytes between them, more than the {options.DiskMaxBytes} of DiskMaxBytes.");
+		if (diskSegments > 0 && options.SegmentBytes > 0)
+		{
+			var segments = options.DiskMaxBytes / options.SegmentBytes;
+			if (diskSegments > segments)
+				errors.Add(
+					$"The guarantees of the spools add up to {diskSegments} segments, more than the {segments} segments of DiskMaxBytes ({options.DiskMaxBytes} bytes of {options.SegmentBytes})."
+				);
+		}
 		return errors;
 	}
 

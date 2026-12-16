@@ -60,6 +60,8 @@ public static class PipelineHostConfiguration
 		options.MaxConcurrency = reader.Int("MaxConcurrency", options.MaxConcurrency);
 		options.Priority = reader.Int("Priority", options.Priority);
 		options.SpoolMaxBytes = reader.Long("SpoolMaxBytes", options.SpoolMaxBytes);
+		options.SpoolGuaranteeSegments = reader.Int("SpoolGuaranteeSegments", options.SpoolGuaranteeSegments);
+		options.SpoolWeight = reader.Int("SpoolWeight", options.SpoolWeight);
 		options.SpoolFullMode = reader.Enum("SpoolFullMode", options.SpoolFullMode);
 		options.MaxCpuCores = reader.Double("MaxCpuCores", options.MaxCpuCores);
 		options.CpuBurst = reader.TimeSpan("CpuBurst", options.CpuBurst);

@@ -107,7 +107,8 @@ public sealed class OutputContext
 	}
 
 	/// <summary>
-	/// Creates the spool of this output, in its own directory, as large as the class allows a spool to be. Give it to the channel with
+	/// Creates the spool of this output, in its own directory, on the disk budget of the host with the guarantee and the weight of its class, and no larger
+	/// than the class allows a spool to be. Give it to the channel with
 	/// <c>BufferOptions.Spool</c>: the channel recovers it when it starts, and the output is sent again from where an earlier run stopped.
 	/// </summary>
 	public DiskSpool OpenSpool() =>
@@ -116,6 +117,9 @@ public sealed class OutputContext
 			Directory = Path.Combine(_host.Options.SpoolDirectory, Pipeline, Output),
 			SegmentMaxBytes = _host.Options.SegmentBytes,
 			MaxBytes = ClassOptions.SpoolMaxBytes,
+			Budget = _host.DiskBudget,
+			BudgetGuarantee = ClassOptions.SpoolGuaranteeSegments,
+			BudgetWeight = ClassOptions.SpoolWeight,
 			FullMode = ClassOptions.SpoolFullMode,
 			TimeProvider = TimeProvider
 		});
@@ -328,6 +332,8 @@ public sealed class PipelineHost : IHostedService, IDisposable
 		ProcessLimiter = new ExportConcurrencyLimiter(options.ProcessSlots);
 		if (options.MemoryMaxBytes > 0)
 			MemoryBudget = new GuaranteedBudget(options.MemoryMaxBytes, BudgetOrder.Weighted);
+		if (options.SegmentBytes > 0 && options.DiskMaxBytes / options.SegmentBytes > 0)
+			DiskBudget = new GuaranteedBudget(options.DiskMaxBytes / options.SegmentBytes, BudgetOrder.Weighted);
 		foreach (var entry in options.Classes)
 			if (entry.Value.MaxCpuCores > 0)
 				_cpu[entry.Key] = new CpuBudget(entry.Value.MaxCpuCores, entry.Value.CpuBurst, timeProvider);
@@ -350,6 +356,9 @@ public sealed class PipelineHost : IHostedService, IDisposable
 
 	/// <summary>The bytes the input channels may hold between them, or null when the host has no memory budget.</summary>
 	public GuaranteedBudget? MemoryBudget { get; }
+
+	/// <summary>The segments of <see cref="PipelineHostOptions.DiskMaxBytes"/> the spools of all pipelines share, one unit a segment. Null when the disk holds less than a segment.</summary>
+	public GuaranteedBudget? DiskBudget { get; }
 
 	/// <summary>The pipelines.</summary>
 	public IReadOnlyList<IPipeline> Pipelines => _pipelines;
