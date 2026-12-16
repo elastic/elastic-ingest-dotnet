@@ -194,6 +194,7 @@ public sealed partial class DiskSpool
 	{
 		var payloadLength = (int)batch.Body.Length;
 		var endsLength = 4 * batch.Count;
+		var ticks = Now.UtcTicks;
 		var buffer = ArrayPool<byte>.Shared.Rent(frameLength);
 		try
 		{
@@ -204,7 +205,7 @@ public sealed partial class DiskSpool
 			var payload = buffer.AsSpan(SpoolFormat.FramePrefixSize + endsLength, payloadLength);
 			batch.Body.CopyTo(payload);
 			var checksum = SpoolFormat.Checksum(ends, payload);
-			SpoolFormat.WritePrefix(buffer, frameLength, batch.Count, Now.UtcTicks, checksum);
+			SpoolFormat.WritePrefix(buffer, frameLength, batch.Count, ticks, checksum);
 
 			segment.Writer!.Write(buffer, 0, frameLength);
 			segment.Writer.Flush();
@@ -214,7 +215,10 @@ public sealed partial class DiskSpool
 		{
 			ArrayPool<byte>.Shared.Return(buffer);
 		}
-		var frame = new Frame(segment.Sequence, segment.Size, frameLength, batch.Count);
+		var frame = new Frame(segment.Sequence, segment.Size, frameLength, batch.Count)
+		{
+			Ticks = ticks
+		};
 		segment.Size += frameLength;
 		segment.Frames++;
 		var node = _frames.AddLast(frame);

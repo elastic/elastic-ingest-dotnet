@@ -32,6 +32,7 @@ namespace Elastic.Channels.DiskSpooling
     Rejected = 1
     Exhausted = 2
     Evicted = 4
+    Expired = 8
 
   sealed class DeadLetterStore
     long Count { get; }
@@ -76,6 +77,7 @@ namespace Elastic.Channels.DiskSpooling
     IFileSystem FileSystem { get; set; }
     TimeSpan FsyncInterval { get; set; }
     SpoolFullMode FullMode { get; set; }
+    TimeSpan? MaxAge { get; set; }
     long MaxBytes { get; set; }
     Action<SpoolRecordEnd>? RecordEnded { get; set; }
     long SegmentMaxBytes { get; set; }
@@ -94,6 +96,7 @@ namespace Elastic.Channels.DiskSpooling
     long DoneRecords { get; }
     long EvictedRecords { get; }
     long ExhaustedRecords { get; }
+    long ExpiredRecords { get; }
     long NotDurableBatches { get; }
     long NotDurableRecords { get; }
     long PendingRecords { get; }

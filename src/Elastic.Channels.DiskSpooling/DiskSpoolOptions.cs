@@ -35,7 +35,10 @@ public enum DeadLetterReason
 	Exhausted = 2,
 
 	/// <summary>The spool was full and <see cref="SpoolFullMode.DropOldest"/> took the segment the record was in off the disk.</summary>
-	Evicted = 4
+	Evicted = 4,
+
+	/// <summary>The record was older than <see cref="DiskSpoolOptions.MaxAge"/> when it was its turn to be exported.</summary>
+	Expired = 8
 }
 
 /// <summary>When the spool asks the operating system to write to the device.</summary>
@@ -109,6 +112,13 @@ public sealed class DiskSpoolOptions
 	/// <summary>The share of the borrowed units of <see cref="Budget"/>, relative to the other registrations, when the budget is weighted. At least 1. Default 1.</summary>
 	public int BudgetWeight { get; set; } = 1;
 
+	/// <summary>
+	/// The longest a batch waits on disk. A batch that is older when it is its turn to be exported is not sent: its records are counted as expired,
+	/// and kept in the dead letter queue when <see cref="DeadLetterOn"/> has <see cref="DeadLetterReason.Expired"/>. Age is that of the batch
+	/// when it was appended, and survives a restart. <c>null</c>, the default, keeps batches until they are exported.
+	/// </summary>
+	public TimeSpan? MaxAge { get; set; }
+
 	/// <summary>What happens when <see cref="MaxBytes"/> is reached.</summary>
 	public SpoolFullMode FullMode { get; set; } = SpoolFullMode.Wait;
 
@@ -157,6 +167,8 @@ public sealed class DiskSpoolOptions
 				nameof(DeadLetterMaxBytes),
 				"The spool needs room for two segments next to its dead letter queue: raise MaxBytes, or turn the queue off with DeadLetterOn."
 			);
+		if (MaxAge is { } maxAge && maxAge <= TimeSpan.Zero)
+			throw new ArgumentOutOfRangeException(nameof(MaxAge), "MaxAge is positive, or null for no limit.");
 		if (BudgetGuarantee < 0)
 			throw new ArgumentOutOfRangeException(nameof(BudgetGuarantee), "A guarantee is not negative.");
 		if (BudgetWeight < 1)
@@ -197,6 +209,8 @@ public sealed class DiskSpoolStatistics
 	public long NotDurableBatches { get; internal set; }
 	/// <summary>The records of those batches.</summary>
 	public long NotDurableRecords { get; internal set; }
+	/// <summary>The records that were older than <see cref="DiskSpoolOptions.MaxAge"/> when their turn came.</summary>
+	public long ExpiredRecords { get; internal set; }
 	/// <summary>The records that <see cref="SpoolFullMode.DropOldest"/> took off the disk.</summary>
 	public long EvictedRecords { get; internal set; }
 	/// <summary>The bytes that recovery cut off the end of the last segment: a batch that was being written when the process died.</summary>

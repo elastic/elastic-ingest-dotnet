@@ -66,6 +66,8 @@ internal static class SpoolFormat
 		BinaryPrimitives.WriteUInt64LittleEndian(destination.Slice(16), checksum);
 	}
 
+	public static long ReadTicks(ReadOnlySpan<byte> source) => BinaryPrimitives.ReadInt64LittleEndian(source.Slice(8));
+
 	public static void ReadPrefix(ReadOnlySpan<byte> source, out uint frameLength, out uint count, out ulong checksum)
 	{
 		frameLength = BinaryPrimitives.ReadUInt32LittleEndian(source);
