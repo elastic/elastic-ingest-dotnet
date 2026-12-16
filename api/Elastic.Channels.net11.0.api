@@ -58,6 +58,7 @@ namespace Elastic.Channels
     int MaxConcurrency { get; }
     TChannelOptions Options { get; }
     bool OutboundStarted { get; }
+    protected virtual string? RecordTarget { get; }
     protected virtual bool SupportsRecords { get; }
     protected CancellationTokenSource TokenSource { get; }
     protected virtual void ClassifyRecords(TResponse response, RecordBatch batch, Span<RecordResult> results)
@@ -273,6 +274,7 @@ namespace Elastic.Channels.Spool
     ReadOnlySpan<int> Ends { get; }
     object[]? Events { get; }
     SpoolPosition Start { get; set; }
+    string? Target { get; set; }
     void Dispose()
     ReadOnlySequence<byte> Record(int index)
     RecordBatch Select(ReadOnlySpan<bool> keep)

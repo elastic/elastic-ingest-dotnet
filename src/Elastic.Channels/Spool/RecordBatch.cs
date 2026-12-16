@@ -51,6 +51,13 @@ public sealed class RecordBatch : IDisposable
 	/// <summary>The events the records were written from, in the same order, or <c>null</c> when they are not in memory any more.</summary>
 	public object[]? Events { get; }
 
+	/// <summary>
+	/// Where the records are sent, as the channel names it (for Elasticsearch the bulk path and query), or <c>null</c> for the destination the
+	/// channel has now. A spool keeps it with the records and gives it back on a lease, so that a record that waited across a restart, or across a
+	/// change of configuration, goes where it was written for.
+	/// </summary>
+	public string? Target { get; set; }
+
 	/// <summary>Where the batch starts in the spool, once it was appended.</summary>
 	public SpoolPosition Start { get; set; }
 
@@ -81,13 +88,15 @@ public sealed class RecordBatch : IDisposable
 			return new RecordBatch(Body, _ends, Events)
 			{
 				Start = Start,
-				End = End
+				End = End,
+				Target = Target
 			};
 		if (kept == 0)
 			return new RecordBatch(ReadOnlySequence<byte>.Empty, [], Events is null ? null : [])
 			{
 				Start = Start,
-				End = End
+				End = End,
+				Target = Target
 			};
 
 		var ends = new int[kept];
@@ -110,7 +119,8 @@ public sealed class RecordBatch : IDisposable
 		return new RecordBatch(chain.ToSequence(), ends, events)
 		{
 			Start = Start,
-			End = End
+			End = End,
+			Target = Target
 		};
 	}
 
