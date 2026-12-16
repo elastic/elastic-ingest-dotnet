@@ -15,6 +15,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- the spool that is a list in memory, the same one the channel tests use -->
+    <Compile Include="..\Elastic.Channels.Tests\Spool\InMemoryChannelSpool.cs" Link="Spool\InMemoryChannelSpool.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Elastic.Ingest.ElasticAgent\Elastic.Ingest.ElasticAgent.csproj" />
     <ProjectReference Include="..\..\src\Elastic.Ingest.Elasticsearch\Elastic.Ingest.Elasticsearch.csproj" />
   </ItemGroup>
