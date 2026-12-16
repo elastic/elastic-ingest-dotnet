@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information
 
 using System;
+using System.Diagnostics.Metrics;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -59,11 +60,15 @@ public sealed partial class DiskSpool : IChannelSpool
 	private bool _disposed;
 	private bool _needsUnit;
 	private bool _unsynced;
+	private Meter? _meter;
 	private ITimer? _syncTimer;
 	private GuaranteedBudget.Lease? _spare;
 
 	/// <summary>Creates a spool. Nothing is touched on disk until <see cref="RecoverAsync"/>, which the channel calls.</summary>
-	public DiskSpool(DiskSpoolOptions options)
+	public DiskSpool(DiskSpoolOptions options) : this(options, true)
+	{ }
+
+	private DiskSpool(DiskSpoolOptions options, bool publishMetrics)
 	{
 		options.Validate();
 		_options = options;
@@ -75,24 +80,29 @@ public sealed partial class DiskSpool : IChannelSpool
 		_checkpointPath = _fs.Path.Combine(options.Directory, "checkpoint");
 		_lockPath = _fs.Path.Combine(options.Directory, ".lock");
 		_mainMaxBytes = options.MaxBytes - options.EffectiveDeadLetterMaxBytes;
+		if (publishMetrics)
+			_meter = CreateMeter();
 		if (options.Budget is { } budget)
 			_registration = budget.Register(options.BudgetGuarantee, options.BudgetWeight, options.FullMode == SpoolFullMode.DropOldest ? GiveUnitsBack : null);
 		if (options.DeadLetterOn != DeadLetterReason.None)
 		{
 			// the queue is a spool of its own, in dlq/: the same recovery, checkpoint, rollover and bounds, and it never waits
 			var limit = options.EffectiveDeadLetterMaxBytes;
-			_deadLetterSpool = new DiskSpool(new DiskSpoolOptions
-			{
-				Directory = _fs.Path.Combine(options.Directory, "dlq"),
-				FileSystem = options.FileSystem,
-				TimeProvider = options.TimeProvider,
-				SegmentMaxBytes = Math.Max(1024, Math.Min(options.SegmentMaxBytes, limit / 2)),
-				MaxBytes = limit,
-				FullMode = SpoolFullMode.DropOldest,
-				Durability = SpoolDurability.FsyncPerBatch,
-				CheckpointInterval = TimeSpan.Zero,
-				DeadLetterOn = DeadLetterReason.None
-			});
+			_deadLetterSpool = new DiskSpool(
+				new DiskSpoolOptions
+				{
+					Directory = _fs.Path.Combine(options.Directory, "dlq"),
+					FileSystem = options.FileSystem,
+					TimeProvider = options.TimeProvider,
+					SegmentMaxBytes = Math.Max(1024, Math.Min(options.SegmentMaxBytes, limit / 2)),
+					MaxBytes = limit,
+					FullMode = SpoolFullMode.DropOldest,
+					Durability = SpoolDurability.FsyncPerBatch,
+					CheckpointInterval = TimeSpan.Zero,
+					DeadLetterOn = DeadLetterReason.None
+				},
+				false
+			);
 			DeadLetters = new DeadLetterStore(this, _deadLetterSpool);
 		}
 	}
@@ -343,6 +353,8 @@ public sealed partial class DiskSpool : IChannelSpool
 			_spare = null;
 			_syncTimer?.Dispose();
 			_syncTimer = null;
+			_meter?.Dispose();
+			_meter = null;
 			_registration?.Dispose();
 			_lock?.Dispose();
 			_lock = null;
