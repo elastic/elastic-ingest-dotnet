@@ -174,6 +174,8 @@ public sealed class DiskSpoolStatistics
 	public long ExhaustedRecords { get; internal set; }
 	/// <summary>The records of batches that were not persisted, because the spool was full or a write failed.</summary>
 	public long NotDurableBatches { get; internal set; }
+	/// <summary>The records of those batches.</summary>
+	public long NotDurableRecords { get; internal set; }
 	/// <summary>The records that <see cref="SpoolFullMode.DropOldest"/> took off the disk.</summary>
 	public long EvictedRecords { get; internal set; }
 	/// <summary>The bytes that recovery cut off the end of the last segment: a batch that was being written when the process died.</summary>

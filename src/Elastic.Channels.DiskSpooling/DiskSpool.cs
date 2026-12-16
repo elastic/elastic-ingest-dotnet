@@ -93,6 +93,63 @@ public sealed partial class DiskSpool : IChannelSpool
 	/// <summary>The dead letter queue, or <c>null</c> when <see cref="DiskSpoolOptions.DeadLetterOn"/> is none. It is usable once the spool recovered.</summary>
 	public DeadLetterStore? DeadLetters { get; }
 
+	/// <summary>Creates a spool and recovers it: the directory is locked and what a former run left is found, before this returns. For a host that drives the spool itself.</summary>
+	public static DiskSpool Open(DiskSpoolOptions options)
+	{
+		var spool = new DiskSpool(options);
+		try
+		{
+			spool.Recover(CancellationToken.None);
+		}
+		catch
+		{
+			spool.Dispose();
+			throw;
+		}
+		return spool;
+	}
+
+	/// <summary>The same as <see cref="CompleteAdding"/>: the writer is done, and the reader is told when everything ended.</summary>
+	public void CompleteWriting() => CompleteAdding();
+
+	/// <summary>The records that were appended in this run.</summary>
+	public long RecordsAppended => Statistics.AppendedRecords;
+
+	/// <summary>The records that did not get on disk (<see cref="SpoolAppend.NotDurable"/>) or were evicted from it, in this run.</summary>
+	public long DroppedRecords
+	{
+		get
+		{
+			lock (_gate)
+				return _stats.NotDurableRecords + _stats.EvictedRecords;
+		}
+	}
+
+	/// <summary>The batches that failed their checksum and were skipped.</summary>
+	public long CorruptFrames => Statistics.CorruptBatches;
+
+	/// <summary>The batches that are leased and have not ended.</summary>
+	public int InFlightFrames
+	{
+		get
+		{
+			lock (_gate)
+			{
+				var n = 0;
+				foreach (var frame in _frames)
+					if (frame.State == FrameState.Leased)
+						n++;
+				return n;
+			}
+		}
+	}
+
+	/// <summary>The segment files on disk.</summary>
+	public int SegmentCount => Statistics.Segments;
+
+	/// <summary>The commit cursor: every batch before it reached an end.</summary>
+	public SpoolPosition Committed => Commit;
+
 	/// <summary>What the spool counted since it was created.</summary>
 	public DiskSpoolStatistics Statistics
 	{
@@ -181,6 +238,7 @@ public sealed partial class DiskSpool : IChannelSpool
 			RejectedRecords = _stats.RejectedRecords,
 			ExhaustedRecords = _stats.ExhaustedRecords,
 			NotDurableBatches = _stats.NotDurableBatches,
+			NotDurableRecords = _stats.NotDurableRecords,
 			EvictedRecords = _stats.EvictedRecords,
 			TruncatedBytes = _stats.TruncatedBytes,
 			CorruptBatches = _stats.CorruptBatches,

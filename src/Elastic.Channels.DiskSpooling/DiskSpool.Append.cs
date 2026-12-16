@@ -52,6 +52,7 @@ public sealed partial class DiskSpool
 				if (outcome == AppendResult.NotDurable || _options.FullMode != SpoolFullMode.Wait)
 				{
 					_stats.NotDurableBatches++;
+					_stats.NotDurableRecords += batch.Count;
 					return SpoolAppend.NotDurable;
 				}
 			}
@@ -73,6 +74,7 @@ public sealed partial class DiskSpool
 			if (TryAppend(batch, frameLength) != AppendResult.Yes)
 			{
 				_stats.NotDurableBatches++;
+				_stats.NotDurableRecords += batch.Count;
 				return SpoolAppend.NotDurable;
 			}
 			batch.Dispose();
